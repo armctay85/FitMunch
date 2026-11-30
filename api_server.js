@@ -1813,10 +1813,14 @@ router.get('/workout-plans', authMiddleware, async (req, res) => {
 
 router.post('/workout-plans', authMiddleware, async (req, res) => {
   try {
-    const { name, description, level, frequency, workouts } = stripNames(req.body || {});
+    const raw = req.body || {};
+    const { name, description, level, frequency, workouts } = stripNames(raw);
+    // `name` is stored without < > (a trainer plan can be assigned to a client).
+    // owner_title keeps the saver's own title so Home can escape it on render.
+    const ownerTitle = typeof raw.name === 'string' ? raw.name : null;
     const r = await _pool.query(
-      'INSERT INTO workout_plans (user_id, name, description, level, frequency, workouts) VALUES ($1,$2,$3,$4,$5,$6) RETURNING *',
-      [req.user.userId, name, description, level, frequency||3, JSON.stringify(workouts||[])]
+      'INSERT INTO workout_plans (user_id, name, description, level, frequency, workouts, owner_title) VALUES ($1,$2,$3,$4,$5,$6,$7) RETURNING *',
+      [req.user.userId, name, description, level, frequency||3, JSON.stringify(workouts||[]), ownerTitle]
     );
     res.json({ success: true, plan: r.rows[0] });
   } catch (err) { sendApiError(res, err); }
@@ -1824,14 +1828,16 @@ router.post('/workout-plans', authMiddleware, async (req, res) => {
 
 router.put('/workout-plans/:id', authMiddleware, async (req, res) => {
   try {
-    const { name, description, level, frequency, workouts } = stripNames(req.body || {});
+    const raw = req.body || {};
+    const { name, description, level, frequency, workouts } = stripNames(raw);
+    const ownerTitle = typeof raw.name === 'string' ? raw.name : null;
     const r = await _pool.query(
       `UPDATE workout_plans SET name=COALESCE($1,name), description=COALESCE($2,description),
        level=COALESCE($3,level), frequency=COALESCE($4,frequency),
-       workouts=COALESCE($5,workouts), updated_at=NOW()
+       workouts=COALESCE($5,workouts), owner_title=COALESCE($8, owner_title), updated_at=NOW()
        WHERE id=$6 AND user_id=$7 RETURNING *`,
       [name, description, level, frequency, workouts ? JSON.stringify(workouts) : null,
-       req.params.id, req.user.userId]
+       req.params.id, req.user.userId, ownerTitle]
     );
     if (!r.rows[0]) return res.status(404).json({ error: 'Plan not found' });
     res.json({ success: true, plan: r.rows[0] });
@@ -2824,7 +2830,17 @@ router.get('/portal/me', authMiddleware, async (req, res) => {
       [req.user.userId]
     );
     const mealAssignment = assigned.rows.find(r => r.plan_type === 'meal');
-    const workoutAssignment = assigned.rows.find(r => r.plan_type === 'workout');
+    let workoutPlan = assigned.rows.find(r => r.plan_type === 'workout') || null;
+    // No active trainer assignment: the client's own latest saved program.
+    // An assignment still wins. Another user's row is never read.
+    if (!workoutPlan) {
+      const own = await _pool.query(
+        `SELECT id, user_id, COALESCE(owner_title, name) AS workout_plan_name, description, level, frequency, workouts, created_at
+         FROM workout_plans WHERE user_id=$1 ORDER BY created_at DESC, id DESC LIMIT 1`,
+        [req.user.userId]
+      );
+      workoutPlan = own.rows[0] || null;
+    }
     // Shopping lists
     const lists = await _pool.query('SELECT * FROM shopping_lists WHERE user_id=$1 ORDER BY created_at DESC LIMIT 5', [req.user.userId]);
     // Recent logs
@@ -2840,7 +2856,7 @@ router.get('/portal/me', authMiddleware, async (req, res) => {
       user: publicUser(user, { subscriptionTier: user ? effectiveTier(user) : 'free' }),
       profile: publicProfile(profile),
       mealPlan: mealAssignment,
-      workoutPlan: workoutAssignment,
+      workoutPlan,
       shoppingLists: lists.rows,
       recentMeals: meals,
       recentWorkouts: workouts,

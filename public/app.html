@@ -655,6 +655,7 @@ html.fm-guest #app-gate{align-items:flex-start;min-height:100vh;padding:24px 16p
  <button class="sb-item active" onclick="nav('portal-home')" id="nav-portal-home"><span class="sb-icon">🏠</span>Home</button>
  <button class="sb-item" data-nav="ai-coach" onclick="nav('ai-coach')"><span class="sb-icon">🤖</span>AI Coach</button>
  <button class="sb-item" onclick="nav('portal-plan')" id="nav-portal-plan"><span class="sb-icon">📋</span>My Plan</button>
+ <button class="sb-item" onclick="nav('workout-plans')" id="nav-workout-plans-c"><span class="sb-icon">🏋️</span>Workout Planner</button>
  <div class="sb-section-label">Log</div>
  <button class="sb-item" onclick="nav('portal-meals')" id="nav-portal-meals"><span class="sb-icon">🥗</span>Log Meals</button>
  <button class="sb-item" onclick="nav('portal-workouts')" id="nav-portal-workouts"><span class="sb-icon">🏋️</span>Log Workout</button>
@@ -2387,6 +2388,7 @@ function setupMobileNav(role) {
  ];
  const clientMore = [
  {id:'portal-plan', icon:'📋', label:'My Plan'},
+ {id:'workout-plans', icon:'🏋️', label:'Workout Planner'},
  {id:'portal-progress', icon:'📈', label:'Progress'},
  {id:'portal-shopping', icon:'🛒', label:'Shopping'},
  {id:'portal-favourites',icon:'❤️', label:'Favourites'},
