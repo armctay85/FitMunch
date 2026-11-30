@@ -1,6 +1,7 @@
 
 module.exports = {
   testEnvironment: 'node',
+  setupFiles: ['./jest.eqa-root.js'],
   setupFilesAfterEnv: ['./jest.setup.js'],
   testMatch: [
     '**/test_audit_p2.js',

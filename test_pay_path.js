@@ -395,8 +395,8 @@ describe('iOS ASC review blockers (source contract)', () => {
     expect(paywall).not.toMatch(/errorMessage!/);
   });
 
-  it('build number is 11 and UITests cover Upgrade + Take a photo', () => {
-    expect(project).toMatch(/CURRENT_PROJECT_VERSION:\s*"11"/);
+  it('build number is 12 and UITests cover Upgrade + Take a photo', () => {
+    expect(project).toMatch(/CURRENT_PROJECT_VERSION:\s*"12"/);
     expect(project).toMatch(/MARKETING_VERSION:\s*"1\.0"/);
     expect(guards).toContain('testUpgradeOpensPaywallWithoutCrashing');
     expect(guards).toContain('testTakePhotoDoesNotCrashWhenCameraMissing');

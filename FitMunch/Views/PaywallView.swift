@@ -220,6 +220,7 @@ struct PaywallView: View {
                     )
                 }
             }
+            .accessibilityElement(children: .contain)
             .accessibilityIdentifier("paywall-plans")
         }
     }
