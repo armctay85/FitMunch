@@ -134,6 +134,7 @@ module.exports = {
     '**/test_ai_allergen_stopgap_r6.js',
     '**/test_ai_allergen_stopgap_r6_pg.js',
     '**/test_ios_b12_allergy_cases.js',
+    '**/eqa_ios_b12_paywall_ids.js',
     '**/test_eqa_ci5_delete_pg.js',
     '**/test_eqa_ci7_round_complete.js',
     '**/test_eqa_ci9_web_concurrency.js',
