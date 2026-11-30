@@ -50,8 +50,9 @@ describe('A$0', () => {
 describe('copy', () => {
   it('the jargon line is plain English and the number comes from the usage limit, not a typed 10', () => {
     expect(app).not.toMatch(/runs out fast|once the loop sticks/i);
-    expect(app).toContain('id="home-free-ai">Free includes AI actions a month');
-    expect(app).toContain('id="billing-free-ai">Free includes AI actions a month');
+    expect(app).toContain('id="home-free-ai" hidden>');
+    expect(app).toContain('id="billing-free-ai" hidden>');
+    expect(app).not.toMatch(/id="(?:home|billing)-free-ai"[^>]*>\s*Free includes\s+AI actions/);
     expect(app).not.toMatch(/Free includes \d+ AI actions/);
     expect(app).toContain('paintFreeAiLine(r.freeMonthly != null ? r.freeMonthly : r.limit)');
     expect(read('public', 'pricing.html')).toContain('data-free-ai');
@@ -330,7 +331,7 @@ describe('weekly review: honest empty state', () => {
     expect(i).toBeLessThan(api.indexOf("feature: 'weekly_review'"));
     expect(i).toBeLessThan(api.indexOf('const denied = consentResponse(user && user.settings);', i));
     const route = api.slice(api.indexOf("router.get('/ai/weekly-review'"), api.indexOf("router.get('/portal/me'"));
-    expect(route).toMatch(/getMealLogsForPeriod\(req\.user\.userId, mealSince, new Date\(\)\)/);
+    expect(route).toMatch(/getMealLogsForPeriod\(req\.user\.userId, mealSince, localDayEnd\(\)\)/);
     const mealLine = route.split('\n').find((line) => line.includes('getMealLogsForPeriod'));
     expect(mealLine).not.toMatch(/\.catch/);
     expect(route).toContain('USAGE_STORE_DOWN');

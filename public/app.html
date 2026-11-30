@@ -1,20 +1,26 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
+<link rel="icon" href="/favicon.ico" sizes="any"/>
+<link rel="icon" type="image/svg+xml" href="/favicon.svg"/>
+<link rel="icon" type="image/png" href="/favicon-16.png" sizes="16x16"/>
+<link rel="icon" type="image/png" href="/favicon-32.png" sizes="32x32"/>
+<link rel="icon" type="image/png" href="/favicon-48.png" sizes="48x48"/>
+<link rel="apple-touch-icon" href="/apple-touch-icon.png"/>
+<link rel="manifest" href="/app_manifest.json"/>
 <meta charset="UTF-8"/>
 <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
 <title>FitMunch - Your AI Health Partner</title>
-<link rel="icon" type="image/svg+xml" href="/assets/logo.svg"/>
-<link rel="apple-touch-icon" href="/assets/apple-touch-icon.png"/>
 <link rel="preload" href="/fonts/bricolage-grotesque-800.woff2" as="font" type="font/woff2" crossorigin/>
 <link rel="preload" href="/fonts/literata-400.woff2" as="font" type="font/woff2" crossorigin/>
 <link rel="stylesheet" href="/css/fm-fonts.css?v=b02c36607739"/>
 <link rel="stylesheet" href="/css/fm-tokens.css?v=39dcf7777ed5"/>
 <script src="/js/chart.umd.min.js?v=84d0e233daba"></script>
-<script src="/js/fm-targets.js?v=ef3a49db2f5a"></script>
+<script src="/js/fm-targets.js?v=1b151ef97c15"></script>
 <script src="/js/fm-item-name.js?v=e88e8ebb27f3"></script>
 <script src="/js/fm-week-wow.js?v=17ebe9d7753e"></script>
 <script src="/js/fm-home-week.js?v=cbb2c5cef0c6"></script>
+<script src="/js/fm-dates.js?v=5a6fe6c4acb3"></script>
 <style>
 /* App-only contrast: brand green and muted text meet WCAG AA on light surfaces */
 :root{--leaf:#15803d;--leaf2:#166534;--mute2:#56655d}
@@ -551,7 +557,7 @@ html.fm-guest #app-gate{align-items:flex-start;min-height:100vh;padding:24px 16p
 
 <div id="app-gate">
  <div class="gate-card fr-card">
-  <a class="fr-brand" href="/"><img src="/assets/logo.svg" alt="" width="28" height="28"/>FitMunch</a>
+  <a class="fr-brand" href="/"><img src="/assets/logo-small.svg" alt="" width="28" height="28"/>FitMunch</a>
   <div id="fr-step-1">
    <h1 id="goal">Build your first week</h1>
    <p>Goal, weight and training come first. The next screen is one day and the rest of the week, worked out from those numbers.</p>
@@ -608,7 +614,7 @@ html.fm-guest #app-gate{align-items:flex-start;min-height:100vh;padding:24px 16p
 <!-- TOP NAV -->
 <nav class="topnav">
  <a href="/" class="nav-logo">
- <div class="logo-m"><img src="/assets/logo.svg" alt="FitMunch" width="28" height="28" style="display:block;width:100%;height:100%"/></div>
+ <div class="logo-m"><img src="/assets/logo-small.svg" alt="FitMunch" width="28" height="28" style="display:block;width:100%;height:100%"/></div>
  <span class="logo-w">Fit<span>Munch</span></span>
  </a>
  <div class="nav-spacer"></div>
@@ -672,7 +678,7 @@ html.fm-guest #app-gate{align-items:flex-start;min-height:100vh;padding:24px 16p
  </div>
  <div id="home-upgrade-nudge" class="trial-banner" hidden role="region" aria-label="Start the 14-day trial">
   <div class="trial-banner-copy">
-   <strong id="home-free-ai">Free includes AI actions a month</strong>
+   <strong id="home-free-ai" hidden></strong>
    <p>Start the 14-day trial, then <span data-fm-price="premiumMonthly"></span>. Cancel before the trial ends and you are not charged.</p>
   </div>
   <button type="button" class="trial-banner-btn" id="home-upgrade-cta" onclick="startCheckout('premium', this)">Start the 14-day trial</button>
@@ -1084,7 +1090,7 @@ html.fm-guest #app-gate{align-items:flex-start;min-height:100vh;padding:24px 16p
 
 <!-- ══ BILLING ══ -->
 <div class="view" id="view-billing">
- <div class="view-header"><div><div class="view-title">Upgrade to Premium</div><div class="view-sub">Unlimited scans, coach and weekly plans. 14-day trial, card on file. Cancel before the trial ends and you are not charged.</div></div></div>
+ <div class="view-header"><div><div class="view-title">Upgrade to Premium</div><div class="view-sub">Unlimited scans, coach and weekly plans. 14-day free trial. Cancel anytime.</div></div></div>
  <div class="scroll-body">
  <div id="billing-usage" style="max-width:700px;margin-bottom:14px"></div>
  <div id="billing-coach" hidden style="max-width:700px;margin-bottom:24px">
@@ -1119,10 +1125,10 @@ html.fm-guest #app-gate{align-items:flex-start;min-height:100vh;padding:24px 16p
  <li><strong>Unlimited</strong> AI coach chat</li>
  <li><strong>Unlimited</strong> meal and workout plans</li>
  <li><strong>Unlimited</strong> receipt scans and weekly reviews</li>
- <li>14-day trial (card on file, cancel anytime)</li>
+ <li>14-day trial (cancel anytime)</li>
  </ul>
  <button class="btn btn-green" style="display:block;width:100%;margin-top:10px" onclick="startCheckout('premium', this)">Start Premium trial</button>
- <div style="font-size:.72rem;color:var(--text3);text-align:center;margin-top:8px">Opens Stripe checkout</div>
+ <div style="font-size:.72rem;color:var(--text3);text-align:center;margin-top:8px">Opens secure card payment</div>
  </div>
  </div>
  <div class="card">
@@ -1131,14 +1137,14 @@ html.fm-guest #app-gate{align-items:flex-start;min-height:100vh;padding:24px 16p
  <div class="billing-price" style="font-size:1.8rem;font-weight:600;letter-spacing:-.04em;font-family:'IBM Plex Mono',monospace">A$0<span style="font-size:.85rem;font-weight:500;color:var(--text2)"> forever</span></div>
  <ul style="font-size:.78rem;color:var(--text2);margin:10px 0;padding-left:18px;line-height:1.9">
  <li>Meal, workout and progress logging</li>
- <li id="billing-free-ai">Free includes AI actions a month</li>
+ <li id="billing-free-ai" hidden></li>
  <li>Shopping lists and favourites</li>
  </ul>
  <button class="btn btn-ghost2" style="display:block;width:100%;margin-top:10px" disabled>Current free plan</button>
  </div>
  </div>
  </div>
- <p style="max-width:700px;margin:16px 0 0;font-size:.8rem;color:var(--text2)">Already subscribed? Update the card or cancel in Stripe Billing.</p>
+ <p style="max-width:700px;margin:16px 0 0;font-size:.8rem;color:var(--text2)">Already subscribed? Update the card or cancel in Billing.</p>
  <button type="button" class="btn btn-ghost2" id="billing-update-card" style="display:block;width:100%;max-width:700px;min-height:44px;margin-top:8px" onclick="openBillingPortal(this)">Update your card</button>
  </div>
 </div>
@@ -1203,7 +1209,7 @@ html.fm-guest #app-gate{align-items:flex-start;min-height:100vh;padding:24px 16p
  <div style="width:44px;height:44px;border-radius:50%;background:rgba(34,197,94,.15);display:flex;align-items:center;justify-content:center;font-size:18px;flex-shrink:0;border:1px solid rgba(34,197,94,.3)">🧠</div>
  <div style="flex:1">
  <div style="font-size:.75rem;font-weight:700;text-transform:uppercase;letter-spacing:.6px;color:#d1fae5;margin-bottom:6px">AI Coach · Today's Tip</div>
- <div id="ai-coach-text" style="font-size:1rem;color:#f8fafc;line-height:1.5">Loading your personalized tip…</div>
+ <div id="ai-coach-text" style="font-size:1rem;color:#f8fafc;line-height:1.5">Tap refresh for today's tip.</div>
  </div>
  <button id="ai-coach-refresh" type="button" onclick="refreshAiCoaching()" style="background:transparent;border:none;cursor:pointer;color:#d1fae5;font-size:1rem;flex-shrink:0;min-width:44px;min-height:44px;display:inline-flex;align-items:center;justify-content:center" title="Refresh tip">↻</button>
  </div>
@@ -1510,6 +1516,7 @@ html.fm-guest #app-gate{align-items:flex-start;min-height:100vh;padding:24px 16p
  </div>
  </div>
  <div id="scan-ppd" style="margin:8px 0 12px;font-size:.78rem;font-weight:700;color:var(--text2)"></div>
+ <div id="scan-left-out" style="margin:0 0 12px;font-size:.78rem;font-weight:700;color:var(--text2)"></div>
  <!-- Macro bar -->
  <div class="card" style="margin-bottom:14px">
  <div class="card-body" style="display:grid;grid-template-columns:repeat(3,1fr);gap:10px;text-align:center">
@@ -1833,7 +1840,7 @@ html.fm-guest #app-gate{align-items:flex-start;min-height:100vh;padding:24px 16p
  <div id="ob-step-2" style="display:none">
  <p style="font-size:.82rem;color:var(--text2);line-height:1.6;margin-bottom:12px" id="ob-explain"></p>
  <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px">
- <div class="form-field"><label class="form-label" for="ob-cals">Calories a day</label><input id="ob-cals" class="form-input" type="number" min="1200" max="5000" oninput="onboardRebalance()"/></div>
+ <div class="form-field"><label class="form-label" for="ob-cals">Calories a day</label><input id="ob-cals" class="form-input" type="number" min="1200" max="4500" oninput="onboardRebalance()"/></div>
  <div class="form-field"><label class="form-label" for="ob-prot">Protein (g a day)</label><input id="ob-prot" class="form-input" type="number" min="40" max="350" oninput="onboardRebalance()"/></div>
  </div>
  <p style="font-size:.8rem;color:var(--text2);margin:0 0 14px" id="ob-macros"></p>
@@ -1935,7 +1942,7 @@ const S = {
  portalData: null,
  inviteLink: null,
  todayMeals: [],
- mealsDate: new Date().toISOString().split('T')[0],
+ mealsDate: fmLocalDate(),
 };
 
 // AI routes run only after the account has said Allow (enforced server-side too).
@@ -2221,7 +2228,7 @@ async function boot() {
  const params = new URLSearchParams(location.search);
  let returnKind = '';
  let returnSync = null;
- // Returning from Stripe checkout: sync tier from Stripe directly so the
+ // Returning from checkout: sync the tier from the payment record so the
  // upgrade shows even if the webhook is delayed or misrouted.
  if (params.get('subscribed') === '1') {
   try { returnSync = await API('/stripe/sync-subscription', { method: 'POST' }); } catch (_) {}
@@ -3234,8 +3241,9 @@ async function loadPortalHome() {
  const cta = document.getElementById('pm-cals-cta');
  if (cta) cta.style.display = S.goals?.targetCalories ? 'none' : '';
  await loadHomeWeek();
- // Load AI coaching insight (non-blocking)
- loadAiCoaching(todayMeals, r.recentMeals||[]);
+ // The tip waits for a tap, so a Home reload does not spend an AI action.
+ const coachCard = document.getElementById('ai-coach-card');
+ if (coachCard) coachCard.style.display = '';
  }
 }
 
@@ -3516,7 +3524,7 @@ async function logMealEntry() {
  if (!foodName) { toast('Search or type a food name', 'error'); return; }
  const body = {
  userId: S.user.id,
- date: new Date(S.mealsDate).toISOString(),
+ date: fmMealDateIso(S.mealsDate),
  mealType: document.getElementById('lm-meal').value,
  foodName,
  calories: parseInt(document.getElementById('lm-cals').value)||0,
@@ -3956,6 +3964,11 @@ function renderScanResults(data) {
     ? (missing === 1 ? '1 price could not be read' : missing + ' prices could not be read')
     : '';
  }
+ const leftEl = document.getElementById('scan-left-out');
+ if (leftEl) {
+  const leftN = Number(data.nutritionUnknownCount) || 0;
+  leftEl.textContent = leftN > 0 ? (leftN + ' left out') : '';
+ }
 
  // Store scan data globally for logging
  S.lastScan = data;
@@ -3973,13 +3986,16 @@ function renderScanResults(data) {
   : ('A$' + Number(item.price).toFixed(2));
  const contains = Array.isArray(item.contains) ? item.contains.filter(x => typeof x === 'string' && x.trim()) : [];
  const badge = contains.length ? `<span class="allergen-badge">contains ${escapeHtml(contains.join(', '))}</span> ` : (item.unchecked ? '<span class="allergen-note-badge">Not checked</span> ' : '');
- const basis = item.nutrition && item.nutrition.basis ? ` (${escapeHtml(item.nutrition.basis)})` : '';
+ const unknownNut = !item.nutrition || item.nutritionStatus === 'unknown';
+ const basis = !unknownNut && item.nutrition.basis ? ` (${escapeHtml(item.nutrition.basis)})` : '';
+ const nutHtml = unknownNut
+  ? `<span style="font-size:.72rem;color:var(--text3);font-family:'IBM Plex Mono',monospace">nutrition unknown</span>`
+  : `<span style="font-size:.72rem;color:var(--leaf2);font-weight:600;font-family:'IBM Plex Mono',monospace">${escapeHtml(item.nutrition.protein)}g P</span><span style="font-size:.72rem;color:var(--text3);font-family:'IBM Plex Mono',monospace">${escapeHtml(item.nutrition.calories)} cal${basis}</span>`;
  html += `<label style="display:flex;align-items:center;gap:10px;padding:8px 14px;border-bottom:1px dashed var(--border);cursor:pointer">
- <input type="checkbox" class="scan-item-cb" data-idx="${idx}" style="accent-color:var(--leaf);width:16px;height:16px;flex-shrink:0"${(contains.length || item.unchecked) ? '' : ' checked'}/>
+ <input type="checkbox" class="scan-item-cb" data-idx="${idx}" style="accent-color:var(--leaf);width:16px;height:16px;flex-shrink:0"${(contains.length || item.unchecked || unknownNut) ? '' : ' checked'}/>
  <span style="flex:1;font-size:.8rem;font-weight:500">${badge}${escapeHtml(window.FMItemName?FMItemName.displayName(item.name):item.name)}</span>
  <span style="font-size:.72rem;color:var(--text3);font-family:'IBM Plex Mono',monospace">${escapeHtml(priceLabel)}</span>
- <span style="font-size:.72rem;color:var(--leaf2);font-weight:600;font-family:'IBM Plex Mono',monospace">${escapeHtml(item.nutrition.protein)}g P</span>
- <span style="font-size:.72rem;color:var(--text3);font-family:'IBM Plex Mono',monospace">${escapeHtml(item.nutrition.calories)} cal${basis}</span>
+ ${nutHtml}
  </label>`;
  });
  }
@@ -4030,7 +4046,12 @@ async function logScannedItems() {
  if (!checked.length) { toast('Select at least one item', 'warn'); return; }
  const mealType = document.getElementById('scan-meal-type').value;
  let logged = 0;
+ const skipped = [];
  for (const item of checked) {
+ if (!item.nutrition || item.nutritionStatus === 'unknown') {
+ skipped.push(item.name);
+ continue;
+ }
  const body = {
  userId: S.user.id,
  date: new Date().toISOString(),
@@ -4045,10 +4066,19 @@ async function logScannedItems() {
  const r = await API('/meals/log', { method:'POST', body: JSON.stringify(body) });
  if (r.success) logged++;
  }
+ const skippedNote = skipped.length
+  ? (skipped.length === 1
+    ? `${skipped[0]} wasn't logged because its nutrition is unknown.`
+    : `${skipped.length} items weren't logged because their nutrition is unknown.`)
+  : '';
  if (logged) {
- toast(`✅ ${logged} item${logged!==1?'s':''} logged to ${mealType}!`);
+ toast(skippedNote
+  ? `✅ ${logged} item${logged!==1?'s':''} logged to ${mealType}. ${skippedNote}`
+  : `✅ ${logged} item${logged!==1?'s':''} logged to ${mealType}!`);
  document.querySelectorAll('.scan-item-cb').forEach(cb => cb.checked = false);
  document.getElementById('cb-select-all').checked = false;
+ } else if (skippedNote) {
+ toast(skippedNote, 'warn');
  } else {
  toast('Could not log items - try again', 'error');
  }
@@ -4229,12 +4259,13 @@ function onboardRenderWeek(plan, note, targets) {
 }
 async function onboardBuildWeek() {
  const r = onboardRebalance();
- if (!(r.calories >= 1200 && r.calories <= 5000) || !(r.protein >= 40 && r.protein <= 350)) { toast('Calories 1200-5000 and protein 40-350 g', 'warn'); return; }
+ if (!(r.calories >= 1200 && r.calories <= 4500) || !(r.protein >= 40 && r.protein <= 350)) { toast('Calories 1200-4500 and protein 40-350 g', 'warn'); return; }
  const btn = document.getElementById('ob-build'); btn.disabled = true; btn.textContent = 'Building...';
  const fitnessGoal = OB.input.goal;
  try {
  const saved = await API('/user/profile', { method:'POST', body: JSON.stringify({ fitnessGoal, targetCalories: r.calories, targetProtein: r.protein, targetCarbs: r.carbs, targetFat: r.fat }) });
  if (!saved || !saved.success) throw new Error('targets not saved');
+ await API('/user/profile', { method:'POST', body: JSON.stringify({ age: OB.input.age, heightCm: OB.input.heightCm, weightKg: OB.input.weightKg }) });
  if (OB.input.weightKg) await API('/progress/log', { method:'POST', body: JSON.stringify({ userId: S.user.id, date: new Date().toISOString(), weight: parseFloat(OB.input.weightKg) }) });
  // Keep the goal weight so the curve comes back after a reload. The server checks it against the weight just logged.
  try { await API('/user/goal-weight', { method:'POST', body: JSON.stringify({ goalWeightKg: OB.goalKg }) }); if (S.user) S.user.goalWeightKg = OB.goalKg; } catch (_) { /* optional */ }
@@ -4327,22 +4358,41 @@ async function onboardDone() {
 
 function freeAiActionsLine(limit) {
  const n = Number(limit);
- if (!Number.isFinite(n) || n < 0) return '';
+ if (!Number.isFinite(n) || n < 1) return '';
  return 'Free includes ' + n + ' AI actions a month';
 }
 function paintFreeAiLine(limit) {
  const line = freeAiActionsLine(limit);
  if (!line) return;
  ['home-free-ai', 'billing-free-ai'].forEach((id) => {
- const el = document.getElementById(id);
- if (el) el.textContent = line;
+  const el = document.getElementById(id);
+  if (!el) return;
+  el.textContent = line;
+  el.hidden = false;
+  el.removeAttribute('hidden');
  });
 }
 async function fillFreeAiLine() {
- try {
- const r = await API('/ai/usage');
- if (r && r.success) paintFreeAiLine(r.freeMonthly != null ? r.freeMonthly : r.limit);
- } catch (_) {}
+ async function readUsage() {
+  const res = await fetch('/api/ai/usage', { headers: { Authorization: 'Bearer ' + (S.token || ''), Accept: 'application/json' } });
+  let body = null;
+  try { body = await res.json(); } catch (err) { body = null; }
+  const retry = res.headers && typeof res.headers.get === 'function' ? res.headers.get('Retry-After') : null;
+  return { status: res.status, body: body, retryAfter: retry };
+ }
+ let res = await readUsage();
+ if (res.status === 429 || (res.status >= 500 && res.status <= 599)) {
+  let sec = 1;
+  if (res.retryAfter != null && res.retryAfter !== '') {
+   const wait = Number(res.retryAfter);
+   if (Number.isFinite(wait) && wait >= 0) sec = Math.min(wait, 5);
+  }
+  await new Promise(function (resolve) { setTimeout(resolve, sec * 1000); });
+  res = await readUsage();
+ }
+ if (!res || res.status !== 200 || !res.body || res.body.success !== true) return;
+ const r = res.body;
+ paintFreeAiLine(r.freeMonthly != null ? r.freeMonthly : r.limit);
 }
 let S_homeWeekWarns = [];
 function homeMealHeadsUp(name) {
@@ -5099,7 +5149,7 @@ function maybeUpgrade(r) {
 
 // Coach plans show only for trainer accounts, first in Billing, with the
 // current plan marked, the client count against the Coach Solo cap and a
-// link to the Stripe billing portal.
+// link to the billing page.
 async function loadCoachBilling() {
  const box = document.getElementById('billing-coach');
  if (!box) return;
@@ -5452,7 +5502,7 @@ async function generateWorkoutPlan() {
  throw new Error(r.error || 'Generation failed');
  }
  S_activeWorkoutPlan = r.plan;
- renderGeneratedWorkoutPlan(r.plan);
+ renderGeneratedWorkoutPlan(r.plan, r.notice);
  toast('Program ready! 💪');
  } catch (err) {
  toast('Could not generate program: ' + err.message, 'error');
@@ -5462,9 +5512,9 @@ async function generateWorkoutPlan() {
  }
 }
 
-function renderGeneratedWorkoutPlan(plan) {
+function renderGeneratedWorkoutPlan(plan, notice) {
  document.getElementById('wpg-plan-name').textContent = plan.planName || 'Your program';
- document.getElementById('wpg-plan-summary').textContent = plan.summary || '';
+ document.getElementById('wpg-plan-summary').textContent = [plan.summary || '', notice || ''].filter((s) => s && String(s).trim()).join(' ');
  const byDay = {};
  (plan.workouts || []).forEach(w => { const d = w.day || 1; (byDay[d] = byDay[d] || []).push(w); });
  document.getElementById('wpg-days-out').innerHTML = Object.keys(byDay).sort((a,b)=>a-b).map(d => `

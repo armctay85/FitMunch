@@ -34,7 +34,7 @@ const {
 const { eq, and, desc, gte } = require('drizzle-orm');
 const { consentResponse, choiceFromSettings } = require('./lib/ai-data-consent');
 const { shoppingCategory } = require('./lib/grocery-aisle');
-const { loggedSydneyDays, mealsInReviewWindow } = require('./lib/review-window');
+const { loggedSydneyDays, mealsInReviewWindow, localDayEnd, sydneyDay } = require('./lib/review-window');
 const { Pool } = require('pg');
 const { sendApiError, publicClientError } = require('./lib/public-error');
 const { sanitizeAnalyticsPayload, sanitizeUrlField, UTM_KEYS } = require('./lib/url-redact');
@@ -155,10 +155,32 @@ function isRealIsoDate(value) {
   return true;
 }
 
+function finiteProfileNumber(v) {
+  if (typeof v === 'number' && Number.isFinite(v)) return v;
+  if (typeof v === 'string' && v.trim() !== '') {
+    const n = Number(v);
+    if (Number.isFinite(n)) return n;
+  }
+  return undefined;
+}
+
 router.post('/user/profile', authMiddleware, async (req, res) => {
   try {
     const profileData = { ...req.body };
     delete profileData.userId; // ignore body userId — use token
+    // Onboarding sends age, heightCm and weightKg. Storage columns are age, height and weight.
+    const ageN = finiteProfileNumber(profileData.age);
+    if (ageN !== undefined) profileData.age = ageN;
+    const heightN = finiteProfileNumber(profileData.height);
+    const heightCm = finiteProfileNumber(profileData.heightCm);
+    if (heightN !== undefined) profileData.height = heightN;
+    else if (heightCm !== undefined) profileData.height = heightCm;
+    const weightN = finiteProfileNumber(profileData.weight);
+    const weightKg = finiteProfileNumber(profileData.weightKg);
+    if (weightN !== undefined) profileData.weight = weightN;
+    else if (weightKg !== undefined) profileData.weight = weightKg;
+    delete profileData.heightCm;
+    delete profileData.weightKg;
     // #127a: filters must be a string or a list of strings; any other shape would hide an allergy.
     for (const k of ['allergies', 'dietaryPreferences']) {
       const filterError = dietGuard.filterSaveError(profileData[k]);
@@ -1147,9 +1169,9 @@ const EXPORT_TABLES = ['meal_logs', 'workout_logs', 'progress_logs', 'meal_plans
 const EXPORT_QUERIES = [
   ...EXPORT_TABLES.map((t) => ({ key: t, from: t, where: 'user_id=$1', order: 'id' })),
   { key: 'ai_usage', from: 'ai_usage_monthly', where: 'user_id=$1::text', order: 'month, feature' },
-  { key: 'pt_clients', from: 'pt_clients', where: '(pt_id=$1 OR client_id=$1)', order: 'id' },
+  { key: 'pt_clients', from: 'pt_clients', where: '(pt_id=$1 OR client_id=$1)', order: 'pt_id, client_id' },
   { key: 'plan_assignments', from: 'plan_assignments', where: '(pt_id=$1 OR client_id=$1)', order: 'id' },
-  { key: 'client_invitations', from: 'client_invitations', where: 'pt_id=$1', order: 'id' },
+  { key: 'client_invitations', from: 'client_invitations', where: 'pt_id=$1', order: 'created_at, token' },
 ];
 const EXPORT_PAGE_ROWS = 1000;
 async function exportAllRows(q, userId) {
@@ -1398,7 +1420,7 @@ router.get('/clients/:clientId', authMiddleware, requireTrainer, async (req, res
     if (!owns.rows[0]) return res.status(403).json({ error: 'Not your client' });
     const user = await getUserById(req.params.clientId);
     const profile = await getProfile(req.params.clientId);
-    const meals = await getMealLogsForPeriod(req.params.clientId, new Date(Date.now()-30*86400000), new Date());
+    const meals = await getMealLogsForPeriod(req.params.clientId, new Date(Date.now()-30*86400000), localDayEnd());
     const workouts = await getRecentWorkouts(req.params.clientId, 20);
     const progress = await getProgressHistory(req.params.clientId, 20);
     const plans = await _pool.query(
@@ -1830,6 +1852,7 @@ const mealSafety = require('./lib/meal-safety');
 const aiClient = require('./lib/ai-client');
 const aiUsage = require('./lib/ai-usage');
 const dietGuard = require('./lib/diet-guard');
+const workoutBuilder = require('./lib/workout-builder');
 
 /** A model string, or '' when the provider sent a number, array, object, or blank. Never calls trim on a non-string. */
 function modelText(value) {
@@ -2091,9 +2114,6 @@ async function buildCoachContext(userId, profile, context = {}, filters, aiFilte
   if (Array.isArray(filters) && filters.length && !dietGuard.unreadable(filters)) {
     lines.push(`Active diet and allergy filters: ${filters.filter((f) => f && f !== dietGuard.UNREADABLE).slice(0, 16).join(', ')}`);
   }
-  if (Number.isFinite(Number(ctx.todayCalories))) {
-    lines.push(`Today so far: ${Math.round(Number(ctx.todayCalories))} kcal${Number.isFinite(Number(ctx.todayProtein)) ? `, ${Math.round(Number(ctx.todayProtein))} g protein` : ''}`);
-  }
   if (num(ctx.streak)) lines.push(`Logging streak: ${num(ctx.streak)} days`);
   try {
     const plan = await coachPlanFor(userId);
@@ -2109,10 +2129,32 @@ async function buildCoachContext(userId, profile, context = {}, filters, aiFilte
   } catch (_) { /* plan context is optional */ }
   try {
     const since = new Date(Date.now() - 7 * 86400000);
-    const [logged, workouts] = await Promise.all([
-      getMealLogsForPeriod(userId, since, new Date()).catch(() => []),
-      getRecentWorkouts(userId, 5).catch(() => []),
-    ]);
+    const workoutRead = getRecentWorkouts(userId, 5).catch(() => []);
+    let logged = [];
+    let mealReadFailed = false;
+    try {
+      const rows = await getMealLogsForPeriod(userId, since, localDayEnd());
+      logged = Array.isArray(rows) ? rows : [];
+    } catch (err) {
+      mealReadFailed = true;
+      console.error('[coach] meal log read failed', err && err.code ? err.code : 'Error');
+    }
+    const workouts = await workoutRead;
+    if (!mealReadFailed) {
+      const todayLabel = sydneyDay(new Date());
+      let todayKcal = 0;
+      let todayProt = 0;
+      for (const m of logged) {
+        const raw = m && m.date;
+        const dt = raw instanceof Date ? raw : new Date(raw);
+        if (Number.isNaN(dt.getTime()) || sydneyDay(dt) !== todayLabel) continue;
+        todayKcal += Number(m.calories) || 0;
+        todayProt += Number(m.protein) || 0;
+      }
+      const protShown = Math.round(todayProt * 10) / 10;
+      const protText = Number.isInteger(protShown) ? String(protShown) : protShown.toFixed(1);
+      lines.push(`Today so far: ${Math.round(todayKcal)} kcal, ${protText} g protein`);
+    }
     const bits = [];
     for (const m of (logged || []).slice(0, 12)) {
       const name = String(m.foodName || m.name || '').trim().slice(0, 80);
@@ -2469,9 +2511,16 @@ router.post('/ai/workout-plan', authMiddleware, async (req, res) => {
     if (wpUnread || dietGuard.savedFilters(wpProfile).length) {
       return res.json({ success: true, plan: dietGuard.safeWorkoutPlan({ daysPerWeek, level }), source: 'fixed', provider: null });
     }
-    if (!aiClient.hasProvider()) {
-      return res.status(503).json({ success: false, error: 'AI is not configured on this server.' });
-    }
+    const builtInput = { goal, level, daysPerWeek, equipment, sessionMinutes };
+    const serveBuilt = async (gate) => {
+      if (gate && gate.allowed) {
+        await aiUsage.refundAiCall(gate, { userId: String(req.user.userId), feature: 'workout_plan' });
+      }
+      const built = workoutBuilder.buildWorkoutPlan(builtInput);
+      res.locals.aiFailed = true;
+      return res.json({ success: true, plan: built.plan, source: 'builder', notice: built.notice, provider: null });
+    };
+    if (!aiClient.hasProvider()) return serveBuilt(null);
     const gate = await aiUsage.checkAndConsume({ userId: String(req.user.userId), tier, feature: 'workout_plan' });
     if (!gate.allowed && gate.unavailable) {
       res.set('Retry-After', '3');
@@ -2489,9 +2538,22 @@ router.post('/ai/workout-plan', authMiddleware, async (req, res) => {
     aiUsage.refundSmokeOnFailure(gate, res);
 
     const days = Math.min(Math.max(parseInt(daysPerWeek, 10) || 3, 1), 7);
+    const profileLines = [];
+    if (wpProfile && typeof wpProfile === 'object') {
+      const put = (label, value) => {
+        if (value === undefined || value === null || value === '') return;
+        profileLines.push(`${label}: ${value}`);
+      };
+      put('Age', wpProfile.age);
+      put('Height cm', wpProfile.height);
+      put('Weight kg', wpProfile.weight);
+      put('Sex', wpProfile.gender || wpProfile.sex);
+      put('Calorie target', wpProfile.targetCalories);
+    }
+    const profileBlock = profileLines.length ? `${profileLines.join('\n')}\n` : '';
     const prompt = `You are an Australian strength and conditioning coach building a weekly program.
 
-Goal: ${goal}
+${profileBlock}Goal: ${goal}
 Experience level: ${level}
 Training days per week: ${days}
 Equipment: ${equipment}
@@ -2512,18 +2574,21 @@ Return ONLY valid JSON, no markdown:
 }
 Each element of "workouts" is ONE exercise with a "day" number (1-${days}). Give 4-7 exercises per day. "name" is the exercise name prefixed by nothing. Include a short warm-up note in "notes" of each day's first exercise.`;
 
-    const r = await aiClient.chatJson({
-      messages: [{ role: 'user', content: prompt }],
-      maxTokens: 4000,
-      temperature: 0.6,
-      route: '/ai/workout-plan',
-    });
-    if (!r.ok) {
-      return res.status(502).json({ success: false, error: publicClientError(r.error, 'ai_error'), provider: r.provider || null });
+    let r;
+    try {
+      r = await aiClient.chatJson({
+        messages: [{ role: 'user', content: prompt }],
+        maxTokens: 4000,
+        temperature: 0.6,
+        route: '/ai/workout-plan',
+      });
+    } catch (err) {
+      console.error('[ai/workout-plan]', err && err.message);
+      r = { ok: false };
     }
-    const plan = r.data;
-    if (!plan.workouts || !Array.isArray(plan.workouts)) {
-      return res.status(502).json({ success: false, error: 'Invalid plan structure from AI' });
+    const plan = r && r.data;
+    if (!r || !r.ok || !plan || !Array.isArray(plan.workouts) || plan.workouts.length === 0) {
+      return serveBuilt(gate);
     }
     res.locals.aiAnswered = true;
     res.json({ success: true, plan, provider: r.provider, remaining: gate.remaining });
@@ -2572,7 +2637,7 @@ router.get('/ai/weekly-review', authMiddleware, async (req, res) => {
     if (!unreadableReview) {
       let meals;
       try {
-        meals = await getMealLogsForPeriod(req.user.userId, mealSince, new Date());
+        meals = await getMealLogsForPeriod(req.user.userId, mealSince, localDayEnd());
       } catch (_) {
         res.set('Retry-After', '3');
         return res.status(503).json({ success: false, error: MEAL_LOG_DOWN });
@@ -2763,7 +2828,7 @@ router.get('/portal/me', authMiddleware, async (req, res) => {
     // Shopping lists
     const lists = await _pool.query('SELECT * FROM shopping_lists WHERE user_id=$1 ORDER BY created_at DESC LIMIT 5', [req.user.userId]);
     // Recent logs
-    const meals = await getMealLogsForPeriod(req.user.userId, new Date(Date.now()-7*86400000), new Date());
+    const meals = await getMealLogsForPeriod(req.user.userId, new Date(Date.now()-7*86400000), localDayEnd());
     const workouts = await getRecentWorkouts(req.user.userId, 10);
     const progress = await getProgressHistory(req.user.userId, 10);
     const favs = await _pool.query('SELECT * FROM favourites WHERE user_id=$1 ORDER BY created_at DESC', [req.user.userId]);
