@@ -145,6 +145,8 @@ module.exports = {
     '**/test_eqa_round_d.js',
     '**/test_eqa_round_e.js',
     '**/test_eqa_round_h.js',
+    '**/test_eqa_fm12_workout.js',
+    '**/test_eqa_fm12_workout_pg.js',
   ],
   testPathIgnorePatterns: ['/node_modules/', '/dist/'],
   collectCoverage: true,
