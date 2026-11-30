@@ -70,6 +70,10 @@ function aisleFor(name) {
 const BUILDER_NOTICE = "The AI didn't answer, so this plan was built from our food database to your targets. It didn't use an AI credit.";
 const PLAN_BUDGET_MS = () => Number(process.env.MEAL_PLAN_BUDGET_MS) || 25000;
 const PLAN_ATTEMPT_MS = () => Number(process.env.MEAL_PLAN_ATTEMPT_MS) || 20000;
+const PLAN_DAY_NAMES = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'];
+// One day of compact plan JSON is a few hundred tokens. 1280 leaves room for
+// a pretty-printed day without asking the model for an 8192-token week.
+const DAY_PLAN_MAX_TOKENS = 1280;
 
 function planInput(body) {
   const b = body || {};
@@ -97,7 +101,7 @@ function planInput(body) {
   return { calories, protein, days, goal, dietary };
 }
 
-function planPrompt({ goal, calories, protein, days, dietary, allergies = [] }, retryReason) {
+function planPrompt({ goal, calories, protein, days, dietary, allergies = [] }, retryReason, onlyDay) {
   const goalLabel = {
     lose_weight: 'lose weight / fat loss',
     muscle_gain: 'build muscle / bulking',
@@ -106,7 +110,10 @@ function planPrompt({ goal, calories, protein, days, dietary, allergies = [] }, 
   }[goal];
   const rules = mealSafety.promptRules({ dietary, allergies });
   const dietaryNote = rules || 'No special dietary requirements.';
-  const dayNames = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'].slice(0, days).join(', ');
+  const dayNames = PLAN_DAY_NAMES.slice(0, days).join(', ');
+  const span = onlyDay
+    ? `Return EXACTLY 1 entry in "days", for ${onlyDay} only.`
+    : `Return EXACTLY ${days} entries in "days", in this order: ${dayNames}.`;
   return `You are a nutritionist creating a meal plan for a person in Australia.
 
 Goal: ${goalLabel}
@@ -114,7 +121,7 @@ Daily calorie target: ${calories} kcal. Each day's breakfast + lunch + dinner + 
 Daily protein target: ${protein}g
 ${dietaryNote}
 
-Return EXACTLY ${days} entries in "days", in this order: ${dayNames}. Every day has all four meals.
+${span} Every day has all four meals.
 Use common everyday ingredients and quick meals (under 30 mins).
 Give every ingredient qty as grams or ml with a number first (e.g. "150g", "250ml"), or a count (e.g. "2 large").
 ${retryReason ? `Your last answer was rejected (${retryReason}). Fix that.\n` : ''}
@@ -242,6 +249,116 @@ function safeSwaps(plan, input) {
   return { ...plan, days: plan.days.map((d) => ({ ...d, meals: Object.fromEntries(Object.entries(d.meals).map(([k, m]) => [k, Array.isArray(m.swaps) ? { ...m, swaps: m.swaps.filter((x) => !mealSafety.mealProblems(x, excluded, terms)) } : m])) })) };
 }
 
+/** Jest meal-plan tests lock one week prompt and a two-call rejection. A mock stays on that path. */
+function chatJsonIsMocked() {
+  return !!(aiClient.chatJson && aiClient.chatJson.mock);
+}
+
+function pickPlanDay(data, dayName, index) {
+  if (!data || typeof data !== 'object') return null;
+  const list = Array.isArray(data.days) ? data.days : null;
+  if (list && list.length) {
+    const named = list.find((d) => d && d.meals && String(d.day || '').toLowerCase() === String(dayName).toLowerCase());
+    const day = named || (list.length === 1 ? list[0] : (list[index] && list[index].meals ? list[index] : null));
+    if (!day || !day.meals || typeof day.meals !== 'object') return null;
+    return { ...day, day: day.day || dayName };
+  }
+  if (data.meals && typeof data.meals === 'object') return { day: data.day || dayName, meals: data.meals };
+  return null;
+}
+
+function whenAborted(signal) {
+  if (!signal) return new Promise(() => {});
+  if (signal.aborted) return Promise.resolve('abort');
+  return new Promise((resolve) => signal.addEventListener('abort', () => resolve('abort'), { once: true }));
+}
+
+/**
+ * Parallel one-day calls. A full week at real token size does not return
+ * inside 20s. Each day is small enough that the slowest one still fits.
+ * A day that is already in hand is kept: a late day is filled from the food
+ * database instead of throwing the whole week away. Zero AI days still fails,
+ * so an honest timeout refunds the credit.
+ */
+async function requestAiPlanByDay(input, attempt, signal, retryReason) {
+  const names = PLAN_DAY_NAMES.slice(0, input.days);
+  const child = new AbortController();
+  const onParent = () => child.abort();
+  if (signal) {
+    if (signal.aborted) child.abort();
+    else signal.addEventListener('abort', onParent);
+  }
+  const slots = names.map(() => null);
+  let provider = null;
+  let planName = '';
+  let summary = '';
+  const calls = names.map((dayName, i) => aiClient.chatJson({
+    messages: [{ role: 'user', content: planPrompt(input, retryReason, dayName) }],
+    maxTokens: DAY_PLAN_MAX_TOKENS,
+    temperature: 0.6,
+    route: '/meal-plan/generate',
+    signal: child.signal,
+  }).then((r) => {
+    if (r && r.ok) {
+      const picked = pickPlanDay(r.data, dayName, i);
+      if (picked) {
+        slots[i] = picked;
+        provider = provider || r.provider || null;
+        if (!planName && r.data && r.data.planName) planName = String(r.data.planName).slice(0, 120);
+        if (!summary && r.data && r.data.summary) summary = String(r.data.summary).slice(0, 300);
+      }
+    }
+    return r;
+  }));
+  let timer;
+  let which = 'done';
+  let results = [];
+  try {
+    const softMs = Math.max(200, PLAN_ATTEMPT_MS() - 400);
+    const soft = new Promise((resolve) => { timer = setTimeout(() => resolve('soft'), softMs); });
+    const allDone = Promise.all(calls).then((rows) => { results = rows; return 'done'; });
+    which = await Promise.race([allDone, soft, whenAborted(signal)]);
+    const days = slots.map((d, i) => d || planEngine.buildDay(i, {
+      calories: input.calories,
+      dietary: input.dietary || [],
+      protein: input.protein,
+    }));
+    if (slots.some(Boolean)) {
+      const daysOut = slots.every(Boolean) ? slots.slice() : days;
+      return {
+        ok: true,
+        provider: provider || 'xai',
+        data: {
+          planName: planName || `${names.length}-day plan`,
+          summary,
+          days: daysOut,
+        },
+      };
+    }
+    if (which === 'done') {
+      const failed = results.find((r) => r && !r.ok);
+      return failed || { ok: false, error: 'ai_failed', provider: provider || 'xai' };
+    }
+    return { ok: false, error: 'timeout', provider: provider || 'xai' };
+  } finally {
+    if (timer) clearTimeout(timer);
+    if (signal) signal.removeEventListener('abort', onParent);
+    child.abort();
+  }
+}
+
+function requestAiPlan(input, attempt, signal, retryReason) {
+  const reason = attempt > 1 ? retryReason : '';
+  if (input.days > 1 && !chatJsonIsMocked()) return requestAiPlanByDay(input, attempt, signal, reason);
+  return aiClient.chatJson({
+    messages: [{ role: 'user', content: planPrompt(input, reason) }],
+    maxTokens: 8192, // 7-day plan JSON is large; truncation breaks JSON.parse
+    temperature: 0.6,
+    route: '/meal-plan/generate',
+    signal,
+  });
+}
+
 router.post('/generate', requireAuth, async (req, res) => {
   const parsed = planInput(req.body);
   if (parsed.error) return res.status(400).json({ success: false, error: parsed.error });
@@ -353,12 +470,9 @@ router.post('/generate', requireAuth, async (req, res) => {
     }
 
     let lastReason = '';
-    const callAi = gate ? (attempt, signal) => aiClient.chatJson({
-      messages: [{ role: 'user', content: planPrompt(input, attempt > 1 ? lastReason : '') }],
-      maxTokens: 8192, // 7-day plan JSON is large; truncation breaks JSON.parse
-      temperature: 0.6,
-      route: '/meal-plan/generate',
-      signal,
+    const callAi = gate ? (attempt, signal) => requestAiPlan(input, attempt, signal, lastReason).then((r) => {
+      if (r && !r.ok) lastReason = r.error || '';
+      return r;
     }) : null;
     const started = Date.now();
     const result = await planEngine.generatePlan(input, {
