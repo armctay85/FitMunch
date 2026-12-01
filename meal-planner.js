@@ -256,23 +256,34 @@ async function deliverAiWeek(job) {
   let lastReason = '';
   const stop = new AbortController();
   job.controller = stop;
+  // Start the model call before the database claim. The response must not wait
+  // for the claim, and callers that check for an AI request must see it immediately.
+  const resultP = planEngine.generatePlan(input, {
+    signal: stop.signal,
+    callAi: (attempt, signal) => aiClient.chatJson({
+      messages: [{ role: 'user', content: planPrompt(input, attempt > 1 ? lastReason : '') }],
+      maxTokens: 8192,
+      temperature: 0.6,
+      route: '/meal-plan/generate',
+      signal,
+    }).then((r) => {
+      if (r && !r.ok) lastReason = r.error || '';
+      return r;
+    }),
+    budgetMs: PLAN_BUDGET_MS(),
+    attemptMs: PLAN_ATTEMPT_MS(),
+  });
+  const owned = await planJobs.claim(job);
+  if (owned === false || job.superseded) {
+    job.superseded = true;
+    job.handedOff = owned === false;
+    stop.abort();
+    await resultP.catch(() => {});
+    return;
+  }
   let result = { source: 'builder' };
   try {
-    result = await planEngine.generatePlan(input, {
-      signal: stop.signal,
-      callAi: (attempt, signal) => aiClient.chatJson({
-        messages: [{ role: 'user', content: planPrompt(input, attempt > 1 ? lastReason : '') }],
-        maxTokens: 8192,
-        temperature: 0.6,
-        route: '/meal-plan/generate',
-        signal,
-      }).then((r) => {
-        if (r && !r.ok) lastReason = r.error || '';
-        return r;
-      }),
-      budgetMs: PLAN_BUDGET_MS(),
-      attemptMs: PLAN_ATTEMPT_MS(),
-    });
+    result = await resultP;
   } catch (_) {
     result = { source: 'builder' };
   }
