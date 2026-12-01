@@ -655,6 +655,7 @@ html.fm-guest #app-gate{align-items:flex-start;min-height:100vh;padding:24px 16p
  <button class="sb-item active" onclick="nav('portal-home')" id="nav-portal-home"><span class="sb-icon">🏠</span>Home</button>
  <button class="sb-item" data-nav="ai-coach" onclick="nav('ai-coach')"><span class="sb-icon">🤖</span>AI Coach</button>
  <button class="sb-item" onclick="nav('portal-plan')" id="nav-portal-plan"><span class="sb-icon">📋</span>My Plan</button>
+ <button class="sb-item" onclick="nav('workout-plans')" id="nav-workout-plans-c"><span class="sb-icon">🏋️</span>Workout Planner</button>
  <div class="sb-section-label">Log</div>
  <button class="sb-item" onclick="nav('portal-meals')" id="nav-portal-meals"><span class="sb-icon">🥗</span>Log Meals</button>
  <button class="sb-item" onclick="nav('portal-workouts')" id="nav-portal-workouts"><span class="sb-icon">🏋️</span>Log Workout</button>
@@ -2387,6 +2388,7 @@ function setupMobileNav(role) {
  ];
  const clientMore = [
  {id:'portal-plan', icon:'📋', label:'My Plan'},
+ {id:'workout-plans', icon:'🏋️', label:'Workout Planner'},
  {id:'portal-progress', icon:'📈', label:'Progress'},
  {id:'portal-shopping', icon:'🛒', label:'Shopping'},
  {id:'portal-favourites',icon:'❤️', label:'Favourites'},
@@ -2586,6 +2588,7 @@ async function openAssignModal() {
  const plans = type === 'meal' ? S.mealPlans : S.workoutPlans;
  if (!plans.length) await (type === 'meal' ? loadMealPlans() : loadWorkoutPlans());
  const list = type === 'meal' ? S.mealPlans : S.workoutPlans;
+ // Assigning a plan to a client uses the stripped name. The owner's own list shows owner_title.
  sel.innerHTML = list.length ? list.map(p => `<option value="${escapeHtml(p.id)}">${escapeHtml(p.name)}</option>`).join('') : '<option>No plans yet - create one first</option>';
 }
 
@@ -2872,7 +2875,7 @@ function editWpAddExercise() {
 function openEditWorkoutPlan(planId) {
  const p = S.workoutPlans.find(x=>x.id===planId); if (!p) return;
  _editWpId = planId; _editWpExCount = 0;
- document.getElementById('edit-wp-title').textContent = 'Edit: ' + p.name;
+ document.getElementById('edit-wp-title').textContent = 'Edit: ' + ((typeof p.owner_title === 'string' && p.owner_title.trim()) ? p.owner_title : p.name);
  const list = document.getElementById('edit-wp-exercises');
  list.innerHTML = '';
  const exs = Array.isArray(p.workouts) ? p.workouts : (typeof p.workouts === 'string' ? JSON.parse(p.workouts||'[]') : []);
@@ -2900,6 +2903,7 @@ async function loadWorkoutPlans() {
  return;
  }
  grid.innerHTML = S.workoutPlans.map(p => {
+ const title = (typeof p.owner_title === 'string' && p.owner_title.trim()) ? p.owner_title : (p.name || '');
  const exs = Array.isArray(p.workouts) ? p.workouts : (typeof p.workouts === 'string' ? JSON.parse(p.workouts||'[]') : []);
  const dayGroups = {};
  exs.forEach(e => { if (!dayGroups[e.day]) dayGroups[e.day]=[]; dayGroups[e.day].push(e); });
@@ -2909,13 +2913,13 @@ async function loadWorkoutPlans() {
  }</div>`
  ).join('');
  return `<div class="plan-card">
- <div class="plan-card-name">${escapeHtml(p.name)}</div>
+ <div class="plan-card-name">${escapeHtml(title)}</div>
  <div class="plan-card-meta">${escapeHtml(p.level||'intermediate')} · ${escapeHtml(p.frequency||3)} days/week</div>
  ${p.description ? `<div style="font-size:.75rem;color:var(--text3);margin-top:4px">${escapeHtml(p.description)}</div>` : ''}
  ${exs.length ? `<div style="margin-top:8px;max-height:160px;overflow-y:auto">${exHtml}</div>` : `<div style="font-size:.75rem;color:var(--text3);margin-top:8px;font-style:italic">No exercises yet - tap below to add.</div>`}
  <div class="plan-card-footer" style="flex-wrap:wrap;gap:6px">
  <span class="tag tag-blue">Workout</span>
- <button class="btn btn-ghost2 btn-sm" onclick="openExerciseBuilder(${Number(p.id)},${escapeHtml(JSON.stringify(String(p.name||'Plan')))},${Number(p.frequency)||3})">💪 Exercises</button>
+ <button class="btn btn-ghost2 btn-sm" onclick="openExerciseBuilder(${Number(p.id)},${escapeHtml(JSON.stringify(String(title||'Plan')))},${Number(p.frequency)||3})">💪 Exercises</button>
  <button class="btn btn-red btn-sm" style="margin-left:auto" onclick="deleteWorkoutPlan(${Number(p.id)}, event)">✕</button>
  </div>
  </div>`;
