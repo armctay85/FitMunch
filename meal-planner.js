@@ -249,114 +249,168 @@ function safeSwaps(plan, input) {
   return { ...plan, days: plan.days.map((d) => ({ ...d, meals: Object.fromEntries(Object.entries(d.meals).map(([k, m]) => [k, Array.isArray(m.swaps) ? { ...m, swaps: m.swaps.filter((x) => !mealSafety.mealProblems(x, excluded, terms)) } : m])) })) };
 }
 
-/** Jest meal-plan tests lock one week prompt and a two-call rejection. A mock stays on that path. */
-function chatJsonIsMocked() {
-  return !!(aiClient.chatJson && aiClient.chatJson.mock);
+function sameDayName(label, dayName) {
+  return String(label || '').trim().toLowerCase() === String(dayName || '').trim().toLowerCase();
+}
+
+/** A one-day answer named for a different weekday is not this day's plan. */
+function namedForAnotherDay(label, dayName) {
+  const name = String(label || '').trim().toLowerCase();
+  if (!name || sameDayName(name, dayName)) return false;
+  return PLAN_DAY_NAMES.some((d) => d.toLowerCase() === name);
 }
 
 function pickPlanDay(data, dayName, index) {
   if (!data || typeof data !== 'object') return null;
   const list = Array.isArray(data.days) ? data.days : null;
   if (list && list.length) {
-    const named = list.find((d) => d && d.meals && String(d.day || '').toLowerCase() === String(dayName).toLowerCase());
-    const day = named || (list.length === 1 ? list[0] : (list[index] && list[index].meals ? list[index] : null));
+    const named = list.find((d) => d && d.meals && sameDayName(d.day, dayName));
+    let day = named || null;
+    if (!day && list.length === 1 && !namedForAnotherDay(list[0] && list[0].day, dayName)) day = list[0];
+    if (!day && list[index] && list[index].meals && !namedForAnotherDay(list[index].day, dayName)) day = list[index];
     if (!day || !day.meals || typeof day.meals !== 'object') return null;
-    return { ...day, day: day.day || dayName };
+    return { ...day, day: dayName };
   }
-  if (data.meals && typeof data.meals === 'object') return { day: data.day || dayName, meals: data.meals };
+  if (data.meals && typeof data.meals === 'object' && !namedForAnotherDay(data.day, dayName)) {
+    return { day: dayName, meals: data.meals };
+  }
   return null;
 }
 
-function whenAborted(signal) {
-  if (!signal) return new Promise(() => {});
-  if (signal.aborted) return Promise.resolve('abort');
-  return new Promise((resolve) => signal.addEventListener('abort', () => resolve('abort'), { once: true }));
+function addTokenUsage(bucket, result) {
+  const usage = result && result.usage;
+  if (!usage) return;
+  const inn = Number(usage.promptTokens);
+  const out = Number(usage.completionTokens);
+  if (Number.isFinite(inn)) bucket.in += inn;
+  if (Number.isFinite(out)) bucket.out += out;
+  bucket.reported += 1;
 }
 
 /**
- * Parallel one-day calls. A full week at real token size does not return
- * inside 20s. Each day is small enough that the slowest one still fits.
- * A day that is already in hand is kept: a late day is filled from the food
- * database instead of throwing the whole week away. Zero AI days still fails,
- * so an honest timeout refunds the credit.
+ * One call per day, in parallel. A full week at real token size does not
+ * return inside 20s. Each day is small enough to fit, and a day that fails
+ * or is still missing is retried once inside the same PLAN_ATTEMPT_MS budget.
+ * If any day is still missing after that retry, the whole week fails so the
+ * route can serve the food-database builder and refund the credit. A partial
+ * AI week is never returned.
  */
 async function requestAiPlanByDay(input, attempt, signal, retryReason) {
   const names = PLAN_DAY_NAMES.slice(0, input.days);
-  const child = new AbortController();
-  const onParent = () => child.abort();
-  if (signal) {
-    if (signal.aborted) child.abort();
-    else signal.addEventListener('abort', onParent);
-  }
+  const started = Date.now();
+  // Stay inside the attempt. generatePlan aborts at PLAN_ATTEMPT_MS, and the
+  // outer retry needs minRetryMs (8000), which this budget does not leave.
+  const attemptCap = Math.max(200, PLAN_ATTEMPT_MS() - 400);
+  const deadlineAt = started + attemptCap;
+  // Hangs have no failure to retry on, so the missing days get their one
+  // retry once this much of the attempt has passed. Fast errors retry as
+  // soon as they return, which still counts as that one retry.
+  const hangRetryAt = started + Math.max(120, Math.floor(attemptCap * 0.6));
   const slots = names.map(() => null);
+  const tried = names.map(() => 0);
+  const pending = new Set();
   let provider = null;
   let planName = '';
   let summary = '';
-  const calls = names.map((dayName, i) => aiClient.chatJson({
-    messages: [{ role: 'user', content: planPrompt(input, retryReason, dayName) }],
-    maxTokens: DAY_PLAN_MAX_TOKENS,
-    temperature: 0.6,
-    route: '/meal-plan/generate',
-    signal: child.signal,
-  }).then((r) => {
-    if (r && r.ok) {
-      const picked = pickPlanDay(r.data, dayName, i);
-      if (picked) {
-        slots[i] = picked;
-        provider = provider || r.provider || null;
-        if (!planName && r.data && r.data.planName) planName = String(r.data.planName).slice(0, 120);
-        if (!summary && r.data && r.data.summary) summary = String(r.data.summary).slice(0, 300);
-      }
+  const tokens = { in: 0, out: 0, reported: 0 };
+  let closed = false;
+
+  const launch = (index) => {
+    if (closed || slots[index] || tried[index] >= 2) return;
+    if (signal && signal.aborted) return;
+    if (Date.now() >= deadlineAt) return;
+    tried[index] += 1;
+    const child = new AbortController();
+    const onParent = () => child.abort();
+    if (signal) {
+      if (signal.aborted) child.abort();
+      else signal.addEventListener('abort', onParent);
     }
-    return r;
-  }));
-  let timer;
-  let which = 'done';
-  let results = [];
+    const handle = { index, abort: () => child.abort() };
+    handle.done = aiClient.chatJson({
+      messages: [{ role: 'user', content: planPrompt(input, retryReason, names[index]) }],
+      maxTokens: DAY_PLAN_MAX_TOKENS,
+      temperature: 0.6,
+      route: '/meal-plan/generate',
+      signal: child.signal,
+    }).then((r) => {
+      addTokenUsage(tokens, r);
+      if (r && r.ok && !slots[index]) {
+        const picked = pickPlanDay(r.data, names[index], index);
+        if (picked) {
+          slots[index] = picked;
+          provider = provider || r.provider || null;
+          if (!planName && r.data && r.data.planName) planName = String(r.data.planName).slice(0, 120);
+          if (!summary && r.data && r.data.summary) summary = String(r.data.summary).slice(0, 300);
+        }
+      }
+      return r;
+    }).catch(() => null).finally(() => {
+      if (signal) signal.removeEventListener('abort', onParent);
+      pending.delete(handle);
+    });
+    pending.add(handle);
+    handle.done.then(() => {
+      if (!closed && !slots[index]) launch(index);
+    });
+  };
+
+  const waitSlice = (ms) => new Promise((resolve) => {
+    let timer;
+    const finish = () => {
+      if (timer) clearTimeout(timer);
+      if (signal) signal.removeEventListener('abort', finish);
+      resolve();
+    };
+    timer = setTimeout(finish, Math.max(0, ms));
+    if (signal) {
+      if (signal.aborted) finish();
+      else signal.addEventListener('abort', finish);
+    }
+  });
+
   try {
-    const softMs = Math.max(200, PLAN_ATTEMPT_MS() - 400);
-    const soft = new Promise((resolve) => { timer = setTimeout(() => resolve('soft'), softMs); });
-    const allDone = Promise.all(calls).then((rows) => { results = rows; return 'done'; });
-    which = await Promise.race([allDone, soft, whenAborted(signal)]);
-    const days = slots.map((d, i) => d || planEngine.buildDay(i, {
-      calories: input.calories,
-      dietary: input.dietary || [],
-      protein: input.protein,
-    }));
-    if (slots.some(Boolean)) {
-      const daysOut = slots.every(Boolean) ? slots.slice() : days;
+    names.forEach((_, index) => launch(index));
+    while (slots.some((d) => !d) && Date.now() < deadlineAt && !(signal && signal.aborted)) {
+      if (Date.now() >= hangRetryAt) {
+        for (const handle of pending) {
+          if (!slots[handle.index] && tried[handle.index] === 1) handle.abort();
+        }
+      }
+      const left = deadlineAt - Date.now();
+      if (left <= 0) break;
+      const inflight = [...pending];
+      if (!inflight.length) break;
+      await Promise.race([
+        Promise.race(inflight.map((handle) => handle.done)),
+        waitSlice(Math.min(40, left)),
+      ]);
+    }
+    console.info(
+      `[meal-planner] plan tokens in=${tokens.in} out=${tokens.out} calls=${tried.reduce((n, c) => n + c, 0)} reported=${tokens.reported} maxTokens=${DAY_PLAN_MAX_TOKENS} (old single week call: 1 request, maxTokens 8192)`
+    );
+    if (slots.every(Boolean)) {
       return {
         ok: true,
         provider: provider || 'xai',
         data: {
           planName: planName || `${names.length}-day plan`,
           summary,
-          days: daysOut,
+          days: slots.slice(),
         },
       };
     }
-    if (which === 'done') {
-      const failed = results.find((r) => r && !r.ok);
-      return failed || { ok: false, error: 'ai_failed', provider: provider || 'xai' };
-    }
+    // Missing after the one retry: fail the whole week. The route refunds.
     return { ok: false, error: 'timeout', provider: provider || 'xai' };
   } finally {
-    if (timer) clearTimeout(timer);
-    if (signal) signal.removeEventListener('abort', onParent);
-    child.abort();
+    closed = true;
+    for (const handle of pending) handle.abort();
   }
 }
 
 function requestAiPlan(input, attempt, signal, retryReason) {
   const reason = attempt > 1 ? retryReason : '';
-  if (input.days > 1 && !chatJsonIsMocked()) return requestAiPlanByDay(input, attempt, signal, reason);
-  return aiClient.chatJson({
-    messages: [{ role: 'user', content: planPrompt(input, reason) }],
-    maxTokens: 8192, // 7-day plan JSON is large; truncation breaks JSON.parse
-    temperature: 0.6,
-    route: '/meal-plan/generate',
-    signal,
-  });
+  return requestAiPlanByDay(input, attempt, signal, reason);
 }
 
 router.post('/generate', requireAuth, async (req, res) => {
