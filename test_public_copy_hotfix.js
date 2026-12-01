@@ -44,6 +44,52 @@ describe('public copy hotfix', () => {
     expect(visibleText(html)).toContain('Your subscription is charged to your Apple ID within 24 hours before renewal. Manage or cancel it in Settings > Apple ID > Subscriptions.');
   });
 
+  // EQA lock FM-78 (1 Dec 2026). FM-79 not gated: iOS PaywallView.swift:275 and
+  // SettingsViewModel.swift:138 open this /terms page, so the Apple ID paragraph stays
+  // locked above until Drew rules on iOS-scoped wording.
+  const FM78_PAGES = ['refund.html', 'terms.html'];
+
+  test('FM-78: refund and terms visible text carries no "Stripe"', () => {
+    const hits = [];
+    for (const page of FM78_PAGES) {
+      const text = visibleText(fs.readFileSync(path.join(PUBLIC, page), 'utf8'));
+      const m = text.match(/[^.]*\bstripe\b[^.]*\.?/gi);
+      if (m) hits.push(...m.map((x) => `${page}: ${x.trim()}`));
+    }
+    expect(hits).toEqual([]);
+  });
+
+  test('FM-78: the swapped line reads "Payments are processed with secure card payment." on both pages', () => {
+    for (const page of FM78_PAGES) {
+      const text = visibleText(fs.readFileSync(path.join(PUBLIC, page), 'utf8'));
+      expect(text).toContain('Payments are processed with secure card payment.');
+      expect(text).toContain('No GST is charged.');
+    }
+  });
+
+  test('FM-78: terms Payments paragraph keeps its trial, cancel and refund wording', () => {
+    const text = visibleText(fs.readFileSync(path.join(PUBLIC, 'terms.html'), 'utf8'));
+    for (const s of [
+      'Paid plans start with a 14-day trial.',
+      'Cancel before the trial ends and you are not charged.',
+      'Cancel anytime in billing; access continues to the end of the paid period.',
+      'Refunds after a charge are at our discretion.',
+    ]) expect(text).toContain(s);
+  });
+
+  test('FM-78: privacy still discloses Stripe as the payments processor', () => {
+    const text = visibleText(fs.readFileSync(path.join(PUBLIC, 'privacy.html'), 'utf8'));
+    expect(text).toContain('Payments: Stripe.');
+  });
+
+  test('FM-78: refund and terms carry no em dash and no "Pty Ltd"', () => {
+    for (const page of FM78_PAGES) {
+      const raw = fs.readFileSync(path.join(PUBLIC, page), 'utf8');
+      expect(raw).not.toMatch(/\u2014|&mdash;|&#8212;|&#x2014;/i);
+      expect(visibleText(raw)).not.toMatch(/Pty\.? Ltd/i);
+    }
+  });
+
   test('the only GST sentence in any public file is "No GST is charged."', () => {
     const hits = [];
     for (const f of FILES) {
