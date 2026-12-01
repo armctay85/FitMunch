@@ -1,3 +1,4 @@
+import StoreKitTest
 import XCTest
 
 /// Brand screens for build 12. One pass writes auth, onboarding, today, plan,
@@ -6,6 +7,7 @@ import XCTest
 final class BrandScreenCaptureUITests: XCTestCase {
     private let shotDir = "/tmp/fitmunch-b12-brand-shots"
     private let headline = "Eat to your goals with every shop"
+    private var storeKit: SKTestSession?
 
     override func setUpWithError() throws {
         continueAfterFailure = false
@@ -61,6 +63,7 @@ final class BrandScreenCaptureUITests: XCTestCase {
         save(tabs, name: "me")
         tabs.terminate()
 
+        try startAustraliaCatalog()
         let paywall = launch([ReviewLaunchArgument.flag])
         XCTAssertTrue(paywall.tabBars.firstMatch.waitForExistence(timeout: 25), "Paywall launch had no tabs")
         openUpgradePaywall(in: paywall)
@@ -189,6 +192,24 @@ final class BrandScreenCaptureUITests: XCTestCase {
         let start = element.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: startY))
         let end = element.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: endY))
         start.press(forDuration: 0.05, thenDragTo: end)
+    }
+
+    /// The GitHub simulator stays on the US storefront, which prices Annual at
+    /// $99.99. The same AU catalog session the storefront gate uses is what
+    /// puts 149.99 on the paywall for this capture.
+    private func startAustraliaCatalog() throws {
+        let url = try XCTUnwrap(
+            Bundle(for: BrandScreenCaptureUITests.self)
+                .url(forResource: "FitMunchProducts", withExtension: "storekit"),
+            "FitMunchProducts.storekit is not in the UI test bundle"
+        )
+        let created = try SKTestSession(contentsOf: url)
+        created.disableDialogs = true
+        created.resetToDefaultState()
+        created.clearTransactions()
+        created.storefront = "AUS"
+        created.locale = Locale(identifier: "en_AU")
+        storeKit = created
     }
 
     private func launch(_ arguments: [String]) -> XCUIApplication {
