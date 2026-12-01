@@ -94,7 +94,7 @@ final class BrandScreenCaptureUITests: XCTestCase {
                 "Feature row missing: \(identifier)"
             )
         }
-        let annual = paywall.buttons["paywall-plan-fitmunch_annual"]
+        let annual = paywall.buttons["paywall-plan-fitmunch_annual"].firstMatch
         scrollPaywall(until: annual, in: paywall, timeout: 22)
         XCTAssertTrue(annual.waitForExistence(timeout: 25), "Annual card missing")
         let laidOut = Date().addingTimeInterval(4)
