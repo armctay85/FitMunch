@@ -125,7 +125,7 @@ describe('Trust bar 4: one Stripe trial story', () => {
       expect(res.text).not.toContain('No credit card');
     }
     const refund = await request(app).get('/refund').expect(200);
-    expect(refund.text).toContain('Payments are processed by Stripe.');
+    expect(refund.text).toContain('Payments are processed with secure card payment.');
     expect(refund.text).toContain('It is not a 14-day refund after a paid charge');
     expect(refund.text).toContain('support@fitmunch.com.au');
     expect(refund.text).toContain('No GST is charged.');

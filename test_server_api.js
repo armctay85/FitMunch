@@ -86,7 +86,7 @@ describe('Server API shell', () => {
 
   it('refund, terms, privacy, and PT pages share the Stripe trial story', async () => {
     const refund = await request(app).get('/refund').expect(200);
-    expect(refund.text).toContain('Payments are processed by Stripe.');
+    expect(refund.text).toContain('Payments are processed with secure card payment.');
     expect(refund.text).toContain('support@fitmunch.com.au');
     expect(refund.text).not.toContain('14-day refund window');
 
