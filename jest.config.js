@@ -149,6 +149,8 @@ module.exports = {
     '**/test_eqa_fm12_workout_pg.js',
     '**/test_eqa_fm12_dietguard.js',
     '**/test_eqa_fm12_equipment_level.js',
+    '**/test_eqa_fm01_timeout.js',
+    '**/test_eqa_fm01_r2.js',
   ],
   testPathIgnorePatterns: ['/node_modules/', '/dist/'],
   collectCoverage: true,
