@@ -11,6 +11,7 @@ const aiClient = require('./lib/ai-client');
 const aiUsage  = require('./lib/ai-usage');
 const { sendApiError } = require('./lib/public-error');
 const planEngine = require('./lib/meal-plan-engine');
+const planJobs = require('./lib/meal-plan-job');
 const mealSafety = require('./lib/meal-safety');
 const dietGuard = require('./lib/diet-guard');
 const { shoppingAisle } = require('./lib/grocery-aisle');
@@ -67,7 +68,7 @@ function aisleFor(name) {
 // function limit): one AI attempt, one retry if there's time, then a plan
 // built from the local food DB. Every day is checked against the calorie
 // target (±5%) before it's returned.
-const BUILDER_NOTICE = "The AI didn't answer, so this plan was built from our food database to your targets. It didn't use an AI credit.";
+const BUILDER_NOTICE = "This is a basic plan from our food database, built to your targets. It didn't use an AI credit.";
 const PLAN_BUDGET_MS = () => Number(process.env.MEAL_PLAN_BUDGET_MS) || 25000;
 const PLAN_ATTEMPT_MS = () => Number(process.env.MEAL_PLAN_ATTEMPT_MS) || 20000;
 
@@ -234,6 +235,87 @@ function unreadPlan(res) {
   });
 }
 
+function planSnapshot(input) {
+  return {
+    calories: input.calories,
+    protein: input.protein,
+    days: input.days,
+    goal: input.goal,
+    dietary: Array.isArray(input.dietary) ? input.dietary.slice() : [],
+    allergies: Array.isArray(input.allergies) ? input.allergies.slice() : [],
+  };
+}
+
+/**
+ * Runs after the response. Charges one credit only when every day came back
+ * as AI. A timeout, a provider error, or a lost race keeps the basic plan
+ * and does not leave a charge behind.
+ */
+async function deliverAiWeek(job) {
+  const input = job.input || {};
+  let lastReason = '';
+  const stop = new AbortController();
+  job.controller = stop;
+  let result = { source: 'builder' };
+  try {
+    result = await planEngine.generatePlan(input, {
+      signal: stop.signal,
+      callAi: (attempt, signal) => aiClient.chatJson({
+        messages: [{ role: 'user', content: planPrompt(input, attempt > 1 ? lastReason : '') }],
+        maxTokens: 8192,
+        temperature: 0.6,
+        route: '/meal-plan/generate',
+        signal,
+      }).then((r) => {
+        if (r && !r.ok) lastReason = r.error || '';
+        return r;
+      }),
+      budgetMs: PLAN_BUDGET_MS(),
+      attemptMs: PLAN_ATTEMPT_MS(),
+    });
+  } catch (_) {
+    result = { source: 'builder' };
+  }
+  let source = 'builder';
+  let plan = null;
+  let charged = null;
+  if (!job.superseded && result && result.source && result.source !== 'builder' && result.plan) {
+    try {
+      const gate = await aiUsage.checkAndConsume({
+        userId: String(job.userId),
+        tier: job.tier || 'free',
+        feature: 'meal_plan',
+      });
+      if (job.superseded) {
+        if (gate && gate.allowed) {
+          try { await aiUsage.refundAiCall(gate, { userId: String(job.userId), feature: 'meal_plan' }); } catch (_) {}
+        }
+      } else if (gate && gate.allowed) {
+        charged = gate;
+        plan = safePlan(result.plan, input);
+        source = 'ai';
+      }
+    } catch (_) {
+      source = 'builder';
+      plan = null;
+      charged = null;
+    }
+  }
+  if (job.superseded) {
+    source = 'builder';
+    plan = null;
+    charged = null;
+  }
+  job.status = 'done';
+  job.source = source;
+  job.plan = source === 'ai' ? plan : null;
+  job.notice = source === 'ai' ? null : BUILDER_NOTICE;
+  const claim = await planJobs.finish(job);
+  if (claim === false && charged) {
+    try { await aiUsage.refundAiCall(charged, { userId: String(job.userId), feature: 'meal_plan' }); } catch (_) {}
+  }
+}
+
 function safeSwaps(plan, input) {
   const excluded = mealSafety.excludedFlags(input);
   // r9: typed allergies with no flag ("banana", "lupin") are checked on swaps too.
@@ -331,9 +413,12 @@ router.post('/generate', requireAuth, async (req, res) => {
       saved = null;
     }
     if (saved === null || saved.length) return await filteredPlan(saved || [], !!(stored && stored.pastBudget));
+    let tier = 'free';
     if (hasAi) {
-      // Free-tier gating — plan generation is a heavyweight AI call.
-      const tier = await userTier(req.user.userId);
+      // The allowance is checked up front so a capped account still gets a 429.
+      // The credit is given back before the response. It is taken again only
+      // when the background job actually delivers an AI week.
+      tier = await userTier(req.user.userId);
       gate = await aiUsage.checkAndConsume({ userId: String(req.user.userId), tier, feature: 'meal_plan' });
       if (!gate.allowed && gate.unavailable) {
         res.set('Retry-After', '3');
@@ -348,46 +433,34 @@ router.post('/generate', requireAuth, async (req, res) => {
           error: `You've used all ${gate.limit} free AI actions this month. Upgrade for unlimited plans.`,
         });
       }
-      aiUsage.refundSmokeOnFailure(gate, res);
-      res.locals.mealPlanGate = gate;
     }
 
-    let lastReason = '';
-    const callAi = gate ? (attempt, signal) => aiClient.chatJson({
-      messages: [{ role: 'user', content: planPrompt(input, attempt > 1 ? lastReason : '') }],
-      maxTokens: 8192, // 7-day plan JSON is large; truncation breaks JSON.parse
-      temperature: 0.6,
-      route: '/meal-plan/generate',
-      signal,
-    }) : null;
-    const started = Date.now();
-    const result = await planEngine.generatePlan(input, {
-      callAi: callAi && ((attempt, signal) => callAi(attempt, signal).then((r) => { if (r && !r.ok) lastReason = r.error || ''; return r; })),
-      budgetMs: PLAN_BUDGET_MS(),
-      attemptMs: PLAN_ATTEMPT_MS(),
-    });
-    if (result.attempts.length) {
-      console.warn('[meal-planner] AI plan rejected:', result.attempts.join(', '), '->', result.source, `${Date.now() - started}ms`);
-    }
-
+    if (gate && gate.allowed) res.locals.mealPlanGate = gate;
+    const served = builtPlan(input, dietGuard.combineFilters(profile, input.dietary), !!(stored && stored.pastBudget));
     let remaining = gate ? gate.remaining : undefined;
-    let served = result.plan;
-    if (result.source === 'builder') {
-      // No AI plan was used, so the user keeps their AI credit. Attach swaps on this fallback week.
-      if (gate && await aiUsage.refundAiCall(gate, { userId: String(req.user.userId), feature: 'meal_plan' }) && typeof remaining === 'number') remaining += 1;
-      served = builtPlan(input, dietGuard.combineFilters(profile, input.dietary), !!(stored && stored.pastBudget));
-    } else {
-      res.locals.aiAnswered = true;
-      served = safePlan(served, input);
+    const released = gate ? await aiUsage.refundAiCall(gate, { userId: String(req.user.userId), feature: 'meal_plan' }) : false;
+    if (released && typeof remaining === 'number') remaining += 1;
+    res.locals.mealPlanGate = null;
+    let job = null;
+    if (gate && gate.allowed) {
+      job = planJobs.createPending({
+        userId: req.user.userId,
+        notice: BUILDER_NOTICE,
+        input: planSnapshot(input),
+        tier,
+      });
+      await planJobs.writeJob(job);
+      planJobs.start(job, deliverAiWeek, { supersede: true });
     }
-    res.json({
+    const body = {
       success: true,
       plan: served,
-      source: result.source,
-      notice: result.source === 'builder' ? BUILDER_NOTICE : undefined,
-      provider: result.provider || undefined,
+      source: 'builder',
+      notice: BUILDER_NOTICE,
       remaining,
-    });
+    };
+    if (job) body.job = { id: job.id, status: 'pending' };
+    res.json(body);
   } catch (err) {
     // Last resort: never leave the user with a 500 for a plan. Give the credit back first.
     const spent = res.locals && res.locals.mealPlanGate;
@@ -400,6 +473,14 @@ router.post('/generate', requireAuth, async (req, res) => {
       return res.status(503).json({ success: false, error: "We couldn't build your plan right now. Please try again in a minute." });
     }
   }
+});
+
+// ── BACKGROUND JOB STATUS ────────────────────────────────────────────────────
+router.get('/jobs/:id', requireAuth, async (req, res) => {
+  const job = await planJobs.getForUser(req.params.id, req.user.userId);
+  if (!job) return res.status(404).json({ success: false, error: 'Plan job not found' });
+  if (job.status !== 'done' && job.input) planJobs.start(job, deliverAiWeek);
+  res.json(planJobs.view(job));
 });
 
 // ── GENERATE SHOPPING LIST FROM PLAN ─────────────────────────────────────────
