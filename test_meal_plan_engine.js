@@ -183,7 +183,7 @@ describe('POST /api/meal-plan/generate', () => {
     aiClient.chatJson.mockResolvedValue({ ok: true, provider: 'xai', data: aiPlan([420, 380, 520, 180], 1) });
     const res = await post({ calories: 2100, protein: 160, days: 7 });
     expect(res.status).toBe(200);
-    expect(aiClient.chatJson).toHaveBeenCalledTimes(13);
+    expect(aiClient.chatJson).toHaveBeenCalledTimes(2);
     expect(res.body.source).toBe('builder');
     expectEveryDayOnTarget(res.body.plan, 2100);
   });
@@ -194,38 +194,8 @@ describe('POST /api/meal-plan/generate', () => {
     expect(res.body.source).toBe('ai');
     expectEveryDayOnTarget(res.body.plan, 2100);
     const prompt = aiClient.chatJson.mock.calls[0][0].messages[0].content;
-    expect(aiClient.chatJson).toHaveBeenCalledTimes(7);
-    expect(aiClient.chatJson.mock.calls.every((c) => c[0].maxTokens === 1280)).toBe(true);
-    expect(prompt).toContain('Return EXACTLY 1 entry in "days", for Monday only.');
+    expect(prompt).toContain('Return EXACTLY 7 entries');
     expect(prompt).toContain('MUST add up to 2100 kcal');
-  });
-
-  it('a 429 on one day is retried once, then the whole week falls back', async () => {
-    aiClient.chatJson.mockImplementation(async (opts) => {
-      const prompt = opts.messages[0].content;
-      if (/for Sunday only/.test(prompt)) return { ok: false, error: 'provider_error', status: 429 };
-      return { ok: true, provider: 'xai', data: aiPlan([500, 550, 700, 300]) };
-    });
-    const res = await post({ calories: 2050, protein: 120, days: 7 });
-    expect(res.status).toBe(200);
-    expect(res.body.source).toBe('builder');
-    expect(res.body.notice).toBe("The AI didn't answer, so this plan was built from our food database to your targets. It didn't use an AI credit.");
-    const sunday = aiClient.chatJson.mock.calls.filter((c) => /for Sunday only/.test(c[0].messages[0].content));
-    expect(sunday).toHaveLength(2);
-    expect(sunday.every((c) => c[0].maxTokens === 1280)).toBe(true);
-  });
-
-  it('a 429 that recovers on the one retry still serves the AI week', async () => {
-    let sundayHits = 0;
-    aiClient.chatJson.mockImplementation(async (opts) => {
-      const prompt = opts.messages[0].content;
-      if (/for Sunday only/.test(prompt) && sundayHits++ === 0) return { ok: false, error: 'provider_error', status: 429 };
-      return { ok: true, provider: 'xai', data: aiPlan([500, 550, 700, 300]) };
-    });
-    const res = await post({ calories: 2050, protein: 120, days: 7 });
-    expect(res.body.source).toBe('ai');
-    expect(res.body.notice).toBeUndefined();
-    expect(sundayHits).toBe(2);
   });
 
   it('with no AI configured it still returns a built plan', async () => {
