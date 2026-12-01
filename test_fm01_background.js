@@ -15,6 +15,7 @@ jest.mock('./lib/ai-usage', () => ({
   previewAiAllowance: jest.fn(async () => ({ allowed: true, remaining: 10 })),
   refundAiCall: jest.fn(async () => { usage.refunded += 1; return true; }),
   checkAndConsume: jest.fn(async () => { usage.consumed += 1; return { allowed: true, remaining: 9 }; }),
+  recordTokens: jest.fn(async () => 1),
 }));
 jest.mock('./server/storage.js', () => ({
   getUserById: jest.fn(async () => ({ id: 'u1', settings: { aiDataConsent: true } })),
@@ -106,7 +107,8 @@ describe('FM-01 instant basic plan and background AI week', () => {
     expect(res.body.notice).toMatch(/didn't use an AI credit/);
     expect(res.body.plan.days).toHaveLength(7);
     expect(JSON.stringify(res.body.plan)).not.toContain('Zed breakfast');
-    expect(usage.consumed).toBe(0);
+    expect(usage.consumed).toBe(1);
+    expect(usage.refunded).toBe(0);
     const job = await settle(res.body.job.id);
     expect(job.body.status).toBe('done');
     expect(job.body.source).toBe('ai');
@@ -118,6 +120,7 @@ describe('FM-01 instant basic plan and background AI week', () => {
     expect(usage.refunded).toBe(0);
     expect(job.body.tokensIn).toBe(77);
     expect(job.body.tokensOut).toBe(49);
+    expect(aiUsage.recordTokens).toHaveBeenCalledWith('xai', 77, 49);
     expect(JSON.stringify(job.body)).not.toMatch(/"cost":\s*\d/);
     expect(aiClient.chatJson.mock.calls[0][0].reasoningEffort).toBe('none');
     expect(aiClient.chatJson.mock.calls[0][0].budgetMs).toBeUndefined();
@@ -139,8 +142,8 @@ describe('FM-01 instant basic plan and background AI week', () => {
     expect(job.body.notice).toMatch(/didn't use an AI credit/);
     expect(JSON.stringify(job.body.plan)).not.toContain('Zed breakfast');
     expect(hits.Sunday).toBe(2);
-    expect(usage.consumed).toBe(0);
-    expect(usage.refunded).toBe(0);
+    expect(usage.consumed).toBe(1);
+    expect(usage.refunded).toBe(1);
     expect(job.body.remaining).toBe(10);
   });
 
@@ -174,7 +177,7 @@ describe('FM-01 instant basic plan and background AI week', () => {
     const job = await settle(res.body.job.id);
     expect(job.body.status).toBe('done');
     expect(job.body.source).toBe('builder');
-    expect(usage.consumed).toBe(0);
+    expect(usage.consumed - usage.refunded).toBe(0);
     process.env.MEAL_PLAN_DAY_ATTEMPT_MS = '400';
     process.env.MEAL_PLAN_JOB_DEADLINE_MS = '1200';
   });
@@ -186,8 +189,48 @@ describe('FM-01 instant basic plan and background AI week', () => {
     expect(posts.every((r) => r.status === 200 && r.body.source === 'builder')).toBe(true);
     const settled = await Promise.all(posts.map((r) => settle(r.body.job.id)));
     expect(settled.every((r) => r.body.source === 'builder' && r.body.remaining === 10)).toBe(true);
-    expect(usage.consumed).toBe(0);
-    expect(usage.refunded).toBe(0);
+    expect(usage.consumed).toBe(3);
+    expect(usage.refunded).toBe(3);
+  });
+
+  it('a status poll still sees the week after this process forgets the job', async () => {
+    const rows = new Map();
+    jobs._setStoreForTests(async (sql, params) => {
+      const text = String(sql);
+      if (/CREATE TABLE/i.test(text)) return { rows: [] };
+      if (/INSERT INTO meal_plan_jobs/i.test(text)) {
+        rows.set(params[0], {
+          id: params[0], user_id: params[1], status: params[2], source: params[3], notice: params[4],
+          plan: params[5], basic_plan: params[6], tokens_in: params[7], tokens_out: params[8],
+          remaining: params[9], provider: params[10], billed: params[11],
+        });
+        return { rows: [] };
+      }
+      if (/UPDATE meal_plan_jobs SET billed/i.test(text)) {
+        const row = rows.get(params[0]);
+        if (!row || row.user_id !== params[1] || row.billed === true) return { rows: [] };
+        row.billed = true;
+        return { rows: [{ id: row.id }] };
+      }
+      if (/FROM meal_plan_jobs/i.test(text)) {
+        const row = rows.get(params[0]);
+        if (!row || row.user_id !== params[1]) return { rows: [] };
+        return { rows: [row] };
+      }
+      return { rows: [] };
+    });
+    aiClient.chatJson.mockImplementation(async (opts) => ({
+      ok: true, provider: 'xai', data: oneDay(dayOf(opts) || 'Monday'), usage: { promptTokens: 1, completionTokens: 1 },
+    }));
+    const res = await request(app).post('/api/meal-plan/generate').set('Authorization', token)
+      .send({ calories: 2000, protein: 150, days: 7 });
+    await settle(res.body.job.id);
+    jobs._dropLocal(res.body.job.id);
+    const again = await request(app).get(`/api/meal-plan/jobs/${res.body.job.id}`).set('Authorization', token);
+    expect(again.status).toBe(200);
+    expect(again.body.source).toBe('ai');
+    expect(again.body.plan.days).toHaveLength(7);
+    expect(JSON.stringify(again.body.plan)).toContain('Zed breakfast');
   });
 
   it('a job id from another account is not readable', async () => {

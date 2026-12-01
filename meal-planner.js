@@ -289,11 +289,14 @@ function runInBackground(promise) {
  */
 async function allowanceFor(userId, tier) {
   if (typeof aiUsage.previewAiAllowance === 'function') {
-    const gate = await aiUsage.previewAiAllowance({ userId: String(userId), tier, feature: 'meal_plan' });
-    return { gate, held: !!(gate && gate.held) };
+    const preview = await aiUsage.previewAiAllowance({ userId: String(userId), tier, feature: 'meal_plan' });
+    if (!preview || !preview.allowed || preview.held) return { gate: preview, held: !!(preview && preview.held) };
+    // Reserve before any provider call. A failed job gives it back.
+    const gate = await aiUsage.checkAndConsume({ userId: String(userId), tier, feature: 'meal_plan' });
+    return { gate, held: !!(gate && gate.allowed) };
   }
   // A double that only stubs checkAndConsume: ask it, then give the credit
-  // straight back. The AI week is charged later, when it is actually delivered.
+  // straight back so the locked net stays 0 until an AI week is delivered.
   const gate = await aiUsage.checkAndConsume({ userId: String(userId), tier, feature: 'meal_plan' });
   if (gate && gate.allowed && typeof aiUsage.refundAiCall === 'function') {
     await aiUsage.refundAiCall(gate, { userId: String(userId), feature: 'meal_plan' });
@@ -372,6 +375,9 @@ function startAiWeek({ userId, input, held, gate }) {
         });
       },
     });
+    if (typeof aiUsage.recordTokens === 'function' && (filled.tokensIn || filled.tokensOut)) {
+      try { await aiUsage.recordTokens(filled.provider || 'xai', filled.tokensIn, filled.tokensOut); } catch (_) { /* totals are best effort */ }
+    }
     if (filled.complete) {
       console.info(`meal_plan_job tokens_in=${filled.tokensIn} tokens_out=${filled.tokensOut} cost=unknown days=${names.length} complete=true`);
     }
@@ -521,6 +527,7 @@ router.post('/generate', requireAuth, async (req, res) => {
       const work = startAiWeek({ userId: req.user.userId, input, held: allowance.held, gate });
       mealJobs.attach(job, work);
       if (allowance.held) job.billed = true;
+      await mealJobs.saveJob(job);
       runInBackground(job.done);
       return res.json({
         success: true,
@@ -622,29 +629,32 @@ router.get('/', (_req, res) => res.json({
 }));
 
 router.get('/jobs/:id', requireAuth, async (req, res) => {
-  const job = mealJobs.getJob(req.params.id, req.user.userId);
+  const job = await mealJobs.getJob(req.params.id, req.user.userId);
   if (!job) return res.status(404).json({ success: false, error: 'That meal plan job was not found.' });
-  // Charge when the AI week is actually handed to this customer. A basic plan
-  // they never see replaced does not spend a credit.
+  // A reservation already paid for this week. Otherwise charge when it is handed over.
   if (job.status === 'done' && job.source === 'ai' && !job.billed) {
-    job.billed = true;
-    try {
-      const tier = await userTier(req.user.userId);
-      const charge = await aiUsage.checkAndConsume({ userId: String(req.user.userId), tier, feature: 'meal_plan' });
-      if (!charge || !charge.allowed) {
+    const won = await mealJobs.claimBill(job);
+    if (won) {
+      try {
+        const tier = await userTier(req.user.userId);
+        const charge = await aiUsage.checkAndConsume({ userId: String(req.user.userId), tier, feature: 'meal_plan' });
+        if (!charge || !charge.allowed) {
+          job.billed = false;
+          job.source = 'builder';
+          job.plan = job.basicPlan || job.plan;
+          job.notice = BUILDER_NOTICE;
+          job.provider = undefined;
+        } else if (typeof charge.remaining === 'number') {
+          job.remaining = charge.remaining;
+        }
+      } catch (_) {
+        job.billed = false;
         job.source = 'builder';
         job.plan = job.basicPlan || job.plan;
         job.notice = BUILDER_NOTICE;
         job.provider = undefined;
-      } else if (typeof charge.remaining === 'number') {
-        job.remaining = charge.remaining;
       }
-    } catch (err) {
-      console.info('CHARGEERR', err && err.message);
-      job.source = 'builder';
-      job.plan = job.basicPlan || job.plan;
-      job.notice = BUILDER_NOTICE;
-      job.provider = undefined;
+      await mealJobs.saveJob(job);
     }
   }
   res.json(mealJobs.publicJob(job));
