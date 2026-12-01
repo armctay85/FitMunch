@@ -3342,6 +3342,16 @@ async function renderPortalPlan() {
  } catch (_) { loadKind = 'error'; saved = null; }
  if (currentView !== 'portal-plan') return;
  let html = '';
+ if (S_generatedWeek && S_generatedWeek.plan) {
+  const w = S_generatedWeek;
+  const ai = w.source === 'ai';
+  html += `<div class="portal-plan" id="my-plan-generated"><div class="portal-plan-title">${ai ? 'AI week' : 'Basic plan'}</div>
+ <div class="portal-plan-name">${escapeHtml(w.plan.planName || 'Your week')}</div>
+ <div class="portal-plan-meta">${escapeHtml(w.plan.avgDailyCalories || 0)} calories/day</div>
+ ${!ai && w.notice ? `<div class="mp-safe-notice" id="my-plan-generated-notice" role="status">${escapeHtml(w.notice)}</div>` : ''}
+ <div style="margin-top:12px"><button class="btn btn-green btn-sm" onclick="nav('meal-plans')">Open in Meal Planner</button></div>
+ </div>`;
+ }
  if (mealPlan) {
  html += `<div class="portal-plan"><div class="portal-plan-title">🥗 Meal Plan</div>
  <div class="portal-plan-name">${escapeHtml(mealPlan.meal_plan_name||'Meal Plan')}</div>
@@ -4318,7 +4328,7 @@ async function onboardBuildWeek() {
  try {
  if (!consented) { await local(); return; }
  const g = await API('/meal-plan/generate', { method:'POST', body: JSON.stringify({ goal: fitnessGoal, days: 7, calories: r.calories, protein: r.protein, dietary: diet }) });
- if (g && g.success && g.plan && Array.isArray(g.plan.days)) { S_activePlan = g.plan; onboardRenderWeek(g.plan, [g.notice || 'Your week, planned to your targets.', ...(g.plan.notes || [])].join(' '), r); await onboardSaveWeek(g.plan, fitnessGoal); }
+ if (g && g.success && g.plan && Array.isArray(g.plan.days)) { S_activePlan = g.plan; S_activePlan.notice = g.notice || ''; rememberGeneratedWeek(g); onboardRenderWeek(g.plan, [g.notice || 'Your week, planned to your targets.', ...(g.plan.notes || [])].join(' '), r); await onboardSaveWeek(g.plan, fitnessGoal); if (g.job && g.job.id && g.job.status === 'pending') pollMealJob(g.job.id); }
  else await local();
  } catch (_) { try { await local(); } catch (_) { /* note already shown */ } }
  finally {
@@ -4499,6 +4509,22 @@ function paintHomeMealCard(kind, sum) {
  const empty = document.getElementById('home-plan-empty') || S_homePlanEmpty;
  if (empty) S_homePlanEmpty = empty;
  if (!el) return;
+ if (S_generatedWeek && S_generatedWeek.plan) {
+  if (empty) { empty.hidden = true; if (empty.parentNode === el) empty.remove(); }
+  el.textContent = '';
+  const ai = S_generatedWeek.source === 'ai';
+  const n = document.createElement('div'); n.className = 'portal-plan-name'; n.id = 'home-generated-name';
+  n.textContent = S_generatedWeek.plan.planName || (ai ? 'AI week' : 'Basic plan');
+  const m = document.createElement('div'); m.className = 'portal-plan-meta'; m.id = 'home-generated-meta';
+  m.textContent = (ai ? 'AI week' : 'Basic plan') + ' · ' + (S_generatedWeek.plan.avgDailyCalories || 0) + ' cal/day';
+  el.append(n, m);
+  if (!ai && S_generatedWeek.notice) {
+   const note = document.createElement('div'); note.className = 'mp-safe-notice'; note.id = 'home-generated-notice'; note.setAttribute('role', 'status');
+   note.textContent = S_generatedWeek.notice; el.append(note);
+  }
+  if (btn) { btn.textContent = 'View'; btn.onclick = () => nav('meal-plans'); }
+  return;
+ }
  if (S.portalData && S.portalData.mealPlan) { if (empty) empty.hidden = true; return; }
  if (empty) { empty.hidden = true; if (empty.parentNode === el) empty.remove(); }
  el.textContent = '';
@@ -4864,9 +4890,13 @@ async function generateMealPlan() {
  }
  S_activePlan = r.plan;
  S_activePlan.notice = r.notice || '';
+ rememberGeneratedWeek(r);
  renderMealPlan(r.plan);
+ paintHomeMealCard('ok', S_homeWeek);
+ if (currentView === 'portal-plan') renderPortalPlan();
+ if (r.job && r.job.id && r.job.status === 'pending') pollMealJob(r.job.id);
  // The notice explains a checked-recipe plan; no toast over it on small screens.
- if (!r.notice) toast('Meal plan ready! 🎉');
+ else if (!r.notice) toast('Meal plan ready! 🎉');
  else { const n = document.getElementById('mp-plan-notice'); if (n && n.scrollIntoView) n.scrollIntoView({ block: 'nearest' }); }
  } catch(err) {
  toast('Could not generate plan: ' + err.message, 'error');
@@ -4876,6 +4906,45 @@ async function generateMealPlan() {
  }
 }
 
+let S_generatedWeek = null;
+let S_mealJobToken = 0;
+function rememberGeneratedWeek(r) {
+ if (!r || !r.plan) return;
+ S_generatedWeek = {
+  plan: r.plan,
+  source: r.source === 'ai' ? 'ai' : 'builder',
+  notice: r.source === 'ai' ? '' : (r.notice || ''),
+  status: (r.job && r.job.status) || r.status || (r.source === 'ai' ? 'done' : 'done'),
+  jobId: (r.job && r.job.id) || r.jobId || '',
+ };
+}
+async function pollMealJob(jobId) {
+ const token = ++S_mealJobToken;
+ const wait = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
+ for (let i = 0; i < 45; i++) {
+  if (token !== S_mealJobToken) return;
+  await wait(i === 0 ? 400 : 2000);
+  if (token !== S_mealJobToken) return;
+  let r;
+  try { r = await API('/meal-plan/jobs/' + jobId); } catch (_) { continue; }
+  if (!r || r.success === false || r.status === 'pending') continue;
+  rememberGeneratedWeek(r);
+  if (r.plan) {
+   S_activePlan = r.plan;
+   S_activePlan.notice = r.source === 'ai' ? '' : (r.notice || '');
+   S_activePlan.source = r.source === 'ai' ? 'ai' : 'builder';
+   renderMealPlan(r.plan);
+  }
+  paintHomeMealCard('ok', S_homeWeek);
+  if (currentView === 'portal-plan') renderPortalPlan();
+  if (r.source === 'ai' && typeof OB !== 'undefined' && OB && OB.savedPlan && OB.savedPlan.id && S_activePlan) {
+   try { await API('/meal-plans/' + OB.savedPlan.id, { method: 'PUT', body: JSON.stringify(obWeekBody(S_activePlan, OB.savedPlan.fitnessGoal)) }); } catch (_) { /* the screen already shows the AI week */ }
+   if (typeof loadHomeWeek === 'function') loadHomeWeek();
+  }
+  if (r.source === 'ai') toast('Your AI week is ready.');
+  return;
+ }
+}
 function renderMealPlan(plan) {
  document.getElementById('mp-plan-name').textContent = plan.planName || '7-Day Meal Plan';
  document.getElementById('mp-plan-summary').textContent = plan.summary || '';

@@ -167,35 +167,56 @@ describe('POST /api/meal-plan/generate', () => {
     aiClient.hasProvider.mockReturnValue(true);
   });
 
+  async function settle(jobId) {
+    for (let i = 0; i < 40; i += 1) {
+      const job = await request(app).get(`/api/meal-plan/jobs/${jobId}`).set('Authorization', `Bearer ${token}`);
+      if (job.body && job.body.status && job.body.status !== 'pending') return job;
+      await new Promise((r) => setTimeout(r, 20));
+    }
+    throw new Error('meal job stayed pending');
+  }
+
   it('timeout path: a hung AI gives 200 with a full 7-day plan inside the budget, never a 500', async () => {
-    process.env.MEAL_PLAN_BUDGET_MS = '600';
-    process.env.MEAL_PLAN_ATTEMPT_MS = '250';
+    process.env.MEAL_PLAN_DAY_ATTEMPT_MS = '200';
+    process.env.MEAL_PLAN_JOB_DEADLINE_MS = '500';
     aiClient.chatJson.mockImplementation(() => new Promise(() => {}));
     const t0 = Date.now();
     const res = await post({ goal: 'lose_weight', calories: 2100, protein: 160, days: 7 });
     expect(Date.now() - t0).toBeLessThan(1500);
     expect(res.status).toBe(200);
     expect(res.body.source).toBe('builder');
+    expect(res.body.notice).toMatch(/didn't use an AI credit/);
     expectEveryDayOnTarget(res.body.plan, 2100);
+    const job = await settle(res.body.job.id);
+    expect(job.body.source).toBe('builder');
+    expect(job.body.status).toBe('done');
   });
 
-  it('the audit\'s 1-day 1500 kcal AI answer never reaches the user', async () => {
+  it('the audit\'s 1-day 1500 kcal AI answer is not the response the user waits on', async () => {
     aiClient.chatJson.mockResolvedValue({ ok: true, provider: 'xai', data: aiPlan([420, 380, 520, 180], 1) });
     const res = await post({ calories: 2100, protein: 160, days: 7 });
     expect(res.status).toBe(200);
-    expect(aiClient.chatJson).toHaveBeenCalledTimes(2);
     expect(res.body.source).toBe('builder');
+    expect(JSON.stringify(res.body.plan)).not.toContain('"name":"B"');
     expectEveryDayOnTarget(res.body.plan, 2100);
+    expect(aiClient.chatJson.mock.calls.length).toBeGreaterThanOrEqual(7);
+    expect(aiClient.chatJson.mock.calls[0][0].messages[0].content).toContain('for Monday only');
   });
 
-  it('a valid AI plan is returned with every day on target', async () => {
-    aiClient.chatJson.mockResolvedValue({ ok: true, provider: 'xai', data: aiPlan([420, 380, 520, 180]) });
+  it('a valid AI plan replaces the basic week once every day is in, and the response itself is the basic plan', async () => {
+    aiClient.chatJson.mockResolvedValue({ ok: true, provider: 'xai', data: aiPlan([420, 380, 520, 180]), usage: { promptTokens: 3, completionTokens: 4 } });
     const res = await post({ calories: 2100, protein: 160, days: 7 });
-    expect(res.body.source).toBe('ai');
-    expectEveryDayOnTarget(res.body.plan, 2100);
+    expect(res.body.source).toBe('builder');
+    expect(res.body.job.status).toBe('pending');
+    const job = await settle(res.body.job.id);
+    expect(job.body.source).toBe('ai');
+    expect(job.body.notice).toBeUndefined();
+    expectEveryDayOnTarget(job.body.plan, 2100);
     const prompt = aiClient.chatJson.mock.calls[0][0].messages[0].content;
-    expect(prompt).toContain('Return EXACTLY 7 entries');
+    expect(prompt).toContain('for Monday only');
     expect(prompt).toContain('MUST add up to 2100 kcal');
+    expect(job.body.tokensIn).toBeGreaterThan(0);
+    expect(job.body.tokensOut).toBeGreaterThan(0);
   });
 
   it('with no AI configured it still returns a built plan', async () => {
@@ -300,12 +321,24 @@ describe('Elite QA #88 r1 fixes', () => {
     app.use('/api/meal-plan', require('./meal-planner'));
     aiClient.hasProvider.mockReturnValue(true);
     aiClient.chatJson.mockResolvedValue({ ok: false, error: 'provider_error' });
+    aiUsage.checkAndConsume.mockClear();
     aiUsage.refundAiCall.mockClear();
     const res = await request(app).post('/api/meal-plan/generate').set('Authorization', `Bearer ${jwt.sign({ userId: 'u1' }, process.env.JWT_SECRET)}`).send({ calories: 2000, protein: 120 });
     expect(res.body.source).toBe('builder');
-    expect(res.body.notice).toBe("The AI didn't answer, so this plan was built from our food database to your targets. It didn't use an AI credit.");
-    expect(aiUsage.refundAiCall).toHaveBeenCalledWith({ allowed: true, remaining: 9 }, { userId: 'u1', feature: 'meal_plan' });
-    expect(res.body.remaining).toBe(10);
+    expect(res.body.notice).toMatch(/basic plan/i);
+    expect(res.body.notice).toMatch(/didn't use an AI credit/);
+    const auth = `Bearer ${jwt.sign({ userId: 'u1' }, process.env.JWT_SECRET)}`;
+    const job = await request(app).get(`/api/meal-plan/jobs/${res.body.job.id}`).set('Authorization', auth);
+    for (let i = 0; i < 40 && job.body.status === 'pending'; i += 1) {
+      await new Promise((r) => setTimeout(r, 20));
+      const again = await request(app).get(`/api/meal-plan/jobs/${res.body.job.id}`).set('Authorization', auth);
+      job.body = again.body;
+    }
+    expect(job.body.source).toBe('builder');
+    expect(job.body.status).toBe('done');
+    expect(aiUsage.checkAndConsume).toHaveBeenCalledTimes(1);
+    expect(aiUsage.refundAiCall).toHaveBeenCalledWith({ allowed: true, remaining: 10 }, { userId: 'u1', feature: 'meal_plan' });
+    expect(job.body.remaining).toBe(10);
     const html = fs.readFileSync('public/app.html', 'utf8');
     expect(html).toContain("S_activePlan.notice = r.notice || '';");
     expect(html).toContain("const noticeLines = [plan.notice, ...(plan.notes || [])].filter(Boolean);");
@@ -317,11 +350,19 @@ describe('Elite QA #88 r1 fixes', () => {
     app.use(express.json());
     app.use('/api/meal-plan', require('./meal-planner'));
     aiClient.chatJson.mockResolvedValue({ ok: true, provider: 'xai', data: aiPlan([500, 550, 700, 300]) });
+    aiUsage.checkAndConsume.mockClear();
     aiUsage.refundAiCall.mockClear();
     const res = await request(app).post('/api/meal-plan/generate').set('Authorization', `Bearer ${jwt.sign({ userId: 'u1' }, process.env.JWT_SECRET)}`).send({ calories: 2050, protein: 120 });
-    expect(res.body.source).toBe('ai');
-    expect(res.body.notice).toBeUndefined();
-    expect(aiUsage.refundAiCall).not.toHaveBeenCalled();
+    expect(res.body.source).toBe('builder');
+    let body = { status: 'pending' };
+    for (let i = 0; i < 40 && body.status === 'pending'; i += 1) {
+      await new Promise((r) => setTimeout(r, 20));
+      body = (await request(app).get(`/api/meal-plan/jobs/${res.body.job.id}`).set('Authorization', `Bearer ${jwt.sign({ userId: 'u1' }, process.env.JWT_SECRET)}`)).body;
+    }
+    expect(body.source).toBe('ai');
+    expect(body.notice).toBeUndefined();
+    expect(aiUsage.checkAndConsume).toHaveBeenCalledTimes(2);
+    expect(aiUsage.refundAiCall).toHaveBeenCalledTimes(1);
     aiClient.chatJson.mockReset();
   });
 
