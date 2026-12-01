@@ -2325,8 +2325,24 @@ function nav(id) {
  if (id === 'portal-meals') { initMealDate(); loadTodayMeals(); }
  if (id === 'portal-workouts') loadWorkoutLog();
  if (id === 'portal-progress') loadProgressLog();
- if (id === 'portal-home') loadPortalHome();
- if (id === 'portal-plan') renderPortalPlan();
+ if (id === 'portal-home' || id === 'portal-plan') {
+  // A re-read already in flight still has the previous plan on screen. Cover it
+  // before this function returns, then paint from the shared read when it lands.
+  if (loadPortalHome._inflight) {
+   const loading = '<div class="portal-plan-name">Loading your plan…</div>';
+   if (id === 'portal-home') {
+    const wo = document.getElementById('home-workoutplan');
+    if (wo) wo.innerHTML = loading;
+   } else {
+    const planBody = document.getElementById('portal-plan-body');
+    if (planBody) planBody.innerHTML = loading;
+   }
+   const pending = loadPortalHome._inflight;
+   pending.then(() => { if (currentView === 'portal-plan') renderPortalPlan(); });
+  }
+  if (id === 'portal-home') loadPortalHome();
+  else if (!loadPortalHome._inflight) renderPortalPlan();
+ }
  if (id === 'portal-shopping') renderPortalShopping();
  if (id === 'ai-coach') initChatView();
  if (id === 'billing') { loadBillingUsage(); loadCoachBilling(); }
@@ -2892,7 +2908,7 @@ async function saveEditedWorkoutPlan() {
  if (r.success) {
  loadWorkoutPlans();
  await loadPortalHome();
- if (currentView === 'portal-plan') renderPortalPlan();
+ if (currentView === 'portal-plan') await renderPortalPlan();
  toast('Plan updated ✓');
  }
  else toast('Failed to save', 'error');
@@ -2946,10 +2962,12 @@ async function saveWorkoutPlan() {
  _wpExCount = 0;
  document.getElementById('wp-exercise-list').innerHTML = '';
  if (r.success) {
+ const nameEl = document.getElementById('wp-name');
+ if (nameEl) nameEl.value = '';
  S.workoutPlans.push(r.plan);
  loadWorkoutPlans();
  await loadPortalHome();
- if (currentView === 'portal-plan') renderPortalPlan();
+ if (currentView === 'portal-plan') await renderPortalPlan();
  toast('Workout plan created ✓');
  }
  else toast('Failed to create plan', 'error');
@@ -3192,75 +3210,85 @@ async function setupClientPortal() {
 }
 
 async function loadPortalHome() {
- // Load user profile / goals
- try {
- const prof = await API('/user/profile/' + S.user.id);
- if (prof.success && prof.profile) { rememberProfileFilters(prof.profile); prefillDietTags(prof.profile.dietaryPreferences); }
- if (prof.success && prof.profile && prof.profile.targetCalories) {
- S.goals = { fitnessGoal: prof.profile.fitnessGoal, targetCalories: prof.profile.targetCalories, targetProtein: prof.profile.targetProtein, targetCarbs: prof.profile.targetCarbs, targetFat: prof.profile.targetFat };
- renderGoalTargets();
- }
- } catch(e) { /* ignore */ }
-
- let r;
- try { r = await API('/portal/me'); } catch (_) { r = null; }
- if (!r || r.success !== true || !Array.isArray(r.recentMeals)) {
-  const box = document.getElementById('home-week');
-  if (box) showHomeWeekError(box, loadPortalHome);
-  return;
- }
- if (r.success) {
- S.portalData = r;
- if (r.pt) {
- document.getElementById('portal-pt-name').textContent = 'Managed by ' + r.pt.name;
- } else {
- document.getElementById('portal-pt-name').textContent = 'Track meals, scan receipts, hit your macros.';
- // Show goals modal if no goals set and no plan
- if (!S.goals && !r.mealPlan && !sessionStorage.getItem('fm_goals_prompted')) {
- sessionStorage.setItem('fm_goals_prompted', '1');
- setTimeout(() => openOnboarding(), 800);
- }
- }
- // Dashboard metrics
- const todayMeals = FMHomeWeek.loggedTodayMeals(r.recentMeals);
- document.getElementById('pm-meals').textContent = todayMeals.length;
- const loggedCals = FMHomeWeek.loggedTodayKcal(r.recentMeals);
- document.getElementById('pm-cals').textContent = FMHomeWeek.formatCount(loggedCals);
- const weekWorkouts = (r.recentWorkouts||[]).filter(w => (Date.now()-new Date(w.date)) < 7*86400000);
- document.getElementById('pm-workouts').textContent = weekWorkouts.length;
- document.getElementById('pm-streak').textContent = calcStreak(r.recentMeals||[]);
- const mealPlanEl = document.getElementById('home-mealplan');
- const mealBtn = document.getElementById('home-mealplan-btn');
- if (r.mealPlan) {
- mealPlanEl.innerHTML = `<div class="portal-plan-name">${escapeHtml(r.mealPlan.meal_plan_name||'Meal Plan')}</div><div class="portal-plan-meta">${escapeHtml(r.mealPlan.total_calories||0)} cal/day target</div>`;
- if (mealBtn) { mealBtn.textContent = 'View'; mealBtn.onclick = () => nav('portal-plan'); }
- }
- const woPlanEl = document.getElementById('home-workoutplan');
- const woBtn = document.getElementById('home-workoutplan-btn');
- if (r.workoutPlan) {
- woPlanEl.innerHTML = `<div class="portal-plan-name">${escapeHtml(r.workoutPlan.workout_plan_name||'Workout Plan')}</div>`;
- if (woBtn) { woBtn.textContent = 'View'; woBtn.onclick = () => nav('portal-plan'); }
- }
- // Goals nudge on home
- const nudge = document.getElementById('home-goals-nudge');
- if (nudge) nudge.style.display = S.goals?.targetCalories ? 'none' : 'flex';
- // Soften zero metrics
- ['pm-meals','pm-cals','pm-workouts','pm-streak'].forEach(id => {
- const el = document.getElementById(id);
- if (!el) return;
- el.classList.toggle('zero-soft', String(el.textContent||'0') === '0');
- });
- if (S.goals?.targetCalories) {
- const sub = document.getElementById('pm-cals-sub');
- if (sub) sub.textContent = `of ${FMHomeWeek.formatCount(S.goals.targetCalories)} goal`;
- }
- const cta = document.getElementById('pm-cals-cta');
- if (cta) cta.style.display = S.goals?.targetCalories ? 'none' : '';
- await loadHomeWeek();
- // The tip waits for a tap, so a Home reload does not spend an AI action.
- const coachCard = document.getElementById('ai-coach-card');
- if (coachCard) coachCard.style.display = '';
- }
+ if (loadPortalHome._inflight) return loadPortalHome._inflight;
+ const woCard = document.getElementById('home-workoutplan');
+ const previousWorkoutHtml = woCard ? woCard.innerHTML : '';
+ if (woCard) woCard.innerHTML = '<div class="portal-plan-name">Loading your plan…</div>';
+ const run = (async () => {
+  // Load user profile / goals
+  try {
+  const prof = await API('/user/profile/' + S.user.id);
+  if (prof.success && prof.profile) { rememberProfileFilters(prof.profile); prefillDietTags(prof.profile.dietaryPreferences); }
+  if (prof.success && prof.profile && prof.profile.targetCalories) {
+  S.goals = { fitnessGoal: prof.profile.fitnessGoal, targetCalories: prof.profile.targetCalories, targetProtein: prof.profile.targetProtein, targetCarbs: prof.profile.targetCarbs, targetFat: prof.profile.targetFat };
+  renderGoalTargets();
+  }
+  } catch(e) { /* ignore */ }
+ 
+  let r;
+  try { r = await API('/portal/me'); } catch (_) { r = null; }
+  if (!r || r.success !== true || !Array.isArray(r.recentMeals)) {
+   if (woCard) woCard.innerHTML = previousWorkoutHtml;
+   const box = document.getElementById('home-week');
+   if (box) showHomeWeekError(box, loadPortalHome);
+   return;
+  }
+  if (r.success) {
+  S.portalData = r;
+  if (r.pt) {
+  document.getElementById('portal-pt-name').textContent = 'Managed by ' + r.pt.name;
+  } else {
+  document.getElementById('portal-pt-name').textContent = 'Track meals, scan receipts, hit your macros.';
+  // Show goals modal if no goals set and no plan
+  if (!S.goals && !r.mealPlan && !sessionStorage.getItem('fm_goals_prompted')) {
+  sessionStorage.setItem('fm_goals_prompted', '1');
+  setTimeout(() => openOnboarding(), 800);
+  }
+  }
+  // Dashboard metrics
+  const todayMeals = FMHomeWeek.loggedTodayMeals(r.recentMeals);
+  document.getElementById('pm-meals').textContent = todayMeals.length;
+  const loggedCals = FMHomeWeek.loggedTodayKcal(r.recentMeals);
+  document.getElementById('pm-cals').textContent = FMHomeWeek.formatCount(loggedCals);
+  const weekWorkouts = (r.recentWorkouts||[]).filter(w => (Date.now()-new Date(w.date)) < 7*86400000);
+  document.getElementById('pm-workouts').textContent = weekWorkouts.length;
+  document.getElementById('pm-streak').textContent = calcStreak(r.recentMeals||[]);
+  const mealPlanEl = document.getElementById('home-mealplan');
+  const mealBtn = document.getElementById('home-mealplan-btn');
+  if (r.mealPlan) {
+  mealPlanEl.innerHTML = `<div class="portal-plan-name">${escapeHtml(r.mealPlan.meal_plan_name||'Meal Plan')}</div><div class="portal-plan-meta">${escapeHtml(r.mealPlan.total_calories||0)} cal/day target</div>`;
+  if (mealBtn) { mealBtn.textContent = 'View'; mealBtn.onclick = () => nav('portal-plan'); }
+  }
+  const woPlanEl = document.getElementById('home-workoutplan');
+  const woBtn = document.getElementById('home-workoutplan-btn');
+  if (r.workoutPlan) {
+  woPlanEl.innerHTML = `<div class="portal-plan-name">${escapeHtml(r.workoutPlan.workout_plan_name||'Workout Plan')}</div>`;
+  if (woBtn) { woBtn.textContent = 'View'; woBtn.onclick = () => nav('portal-plan'); }
+  } else if (woCard) woCard.innerHTML = previousWorkoutHtml;
+  // Goals nudge on home
+  const nudge = document.getElementById('home-goals-nudge');
+  if (nudge) nudge.style.display = S.goals?.targetCalories ? 'none' : 'flex';
+  // Soften zero metrics
+  ['pm-meals','pm-cals','pm-workouts','pm-streak'].forEach(id => {
+  const el = document.getElementById(id);
+  if (!el) return;
+  el.classList.toggle('zero-soft', String(el.textContent||'0') === '0');
+  });
+  if (S.goals?.targetCalories) {
+  const sub = document.getElementById('pm-cals-sub');
+  if (sub) sub.textContent = `of ${FMHomeWeek.formatCount(S.goals.targetCalories)} goal`;
+  }
+  const cta = document.getElementById('pm-cals-cta');
+  if (cta) cta.style.display = S.goals?.targetCalories ? 'none' : '';
+  await loadHomeWeek();
+  // The tip waits for a tap, so a Home reload does not spend an AI action.
+  const coachCard = document.getElementById('ai-coach-card');
+  if (coachCard) coachCard.style.display = '';
+  }
+ })();
+ loadPortalHome._inflight = run;
+ run.finally(() => { if (loadPortalHome._inflight === run) loadPortalHome._inflight = null; });
+ return run;
 }
 
 async function loadAiCoaching(todayMeals, allMeals) {
@@ -5562,7 +5590,7 @@ async function saveGeneratedWorkoutPlan() {
  S_activeWorkoutPlan = null;
  loadWorkoutPlans();
  await loadPortalHome();
- if (currentView === 'portal-plan') renderPortalPlan();
+ if (currentView === 'portal-plan') await renderPortalPlan();
  } else {
  toast('Failed to save program', 'error');
  }
