@@ -2325,6 +2325,7 @@ function nav(id) {
  if (id === 'portal-meals') { initMealDate(); loadTodayMeals(); }
  if (id === 'portal-workouts') loadWorkoutLog();
  if (id === 'portal-progress') loadProgressLog();
+ if (id === 'portal-home') loadPortalHome();
  if (id === 'portal-plan') renderPortalPlan();
  if (id === 'portal-shopping') renderPortalShopping();
  if (id === 'ai-coach') initChatView();
@@ -2888,7 +2889,12 @@ async function saveEditedWorkoutPlan() {
  const workouts = _collectExercises('ewp');
  const r = await API('/workout-plans/'+_editWpId, { method:'PUT', body: JSON.stringify({ workouts }) });
  closeModal('modal-edit-workout-plan');
- if (r.success) { loadWorkoutPlans(); toast('Plan updated ✓'); }
+ if (r.success) {
+ loadWorkoutPlans();
+ await loadPortalHome();
+ if (currentView === 'portal-plan') renderPortalPlan();
+ toast('Plan updated ✓');
+ }
  else toast('Failed to save', 'error');
 }
 
@@ -2939,7 +2945,13 @@ async function saveWorkoutPlan() {
  closeModal('modal-workoutplan');
  _wpExCount = 0;
  document.getElementById('wp-exercise-list').innerHTML = '';
- if (r.success) { S.workoutPlans.push(r.plan); loadWorkoutPlans(); toast('Workout plan created ✓'); }
+ if (r.success) {
+ S.workoutPlans.push(r.plan);
+ loadWorkoutPlans();
+ await loadPortalHome();
+ if (currentView === 'portal-plan') renderPortalPlan();
+ toast('Workout plan created ✓');
+ }
  else toast('Failed to create plan', 'error');
 }
 
@@ -5549,6 +5561,8 @@ async function saveGeneratedWorkoutPlan() {
  document.getElementById('wpg-output').style.display = 'none';
  S_activeWorkoutPlan = null;
  loadWorkoutPlans();
+ await loadPortalHome();
+ if (currentView === 'portal-plan') renderPortalPlan();
  } else {
  toast('Failed to save program', 'error');
  }
