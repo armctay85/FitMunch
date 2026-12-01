@@ -4839,6 +4839,9 @@ async function saveDietFilters(opts) {
 }
 
 async function generateMealPlan() {
+ // Drop any poll from the previous generate before this request returns.
+ // A filtered week has no job, and the old AI poll must not replace it.
+ mealJobWatch += 1;
  const goal = document.getElementById('mp-goal-sel').value;
  const days = parseInt(document.getElementById('mp-days-sel').value) || 7;
  const cals = parseInt(document.getElementById('mp-cals-sel').value) || (S.goals?.targetCalories || 2000);
@@ -4870,7 +4873,7 @@ async function generateMealPlan() {
  if (!r.notice) toast('Meal plan ready! 🎉');
  else { const n = document.getElementById('mp-plan-notice'); if (n && n.scrollIntoView) n.scrollIntoView({ block: 'nearest' }); }
  if (r.job && r.job.id && r.job.status === 'pending') {
-  const savedId = await publishGeneratedWeek(r.plan, null);
+  const savedId = await publishGeneratedWeek(r.plan, null, mealJobWatch);
   watchMealPlanJob(r.job.id, savedId);
  }
  } catch(err) {
@@ -4968,7 +4971,8 @@ function renderPlanDay(day) {
 }
 
 let mealJobWatch = 0;
-async function publishGeneratedWeek(plan, savedId) {
+async function publishGeneratedWeek(plan, savedId, token) {
+ if (token != null && token !== mealJobWatch) return savedId || null;
  if (!plan || !Array.isArray(plan.days)) return savedId || null;
  const body = JSON.stringify({
   name: plan.planName || 'Your week',
@@ -4978,6 +4982,7 @@ async function publishGeneratedWeek(plan, savedId) {
   meals: plan.days,
  });
  try {
+  if (token != null && token !== mealJobWatch) return savedId || null;
   const saved = savedId
    ? await API('/meal-plans/' + savedId, { method: 'PUT', body })
    : await API('/meal-plans', { method: 'POST', body });
@@ -5005,7 +5010,7 @@ async function watchMealPlanJob(jobId, savedId) {
    S_activePlan.source = 'ai';
    renderMealPlan(s.plan);
    toast('Your AI week is ready.');
-   await publishGeneratedWeek(s.plan, savedId);
+   await publishGeneratedWeek(s.plan, savedId, token);
   }
   return;
  }

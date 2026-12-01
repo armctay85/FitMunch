@@ -334,7 +334,10 @@ router.post('/generate', requireAuth, async (req, res) => {
   let profile = null; let profileRead = false;
   const early = (req.body && req.body.builderOnly === true) || parsed.dietary.length > 0;
   if (early) try { profile = await require('./server/storage.js').getProfile(req.user.userId); profileRead = true; } catch (_) {
-    if (process.env.DATABASE_URL) return unreadPlan(res);
+    if (process.env.DATABASE_URL) {
+      planJobs.retireUser(req.user.userId);
+      return unreadPlan(res);
+    }
   }
   let stored = mealSafety.profileFilters(profile);
   const merged = mealSafety.mergeFilters(stored, { dietary: parsed.dietary });
@@ -343,7 +346,8 @@ router.post('/generate', requireAuth, async (req, res) => {
   // credit, so no AI consent is needed. Used by onboarding without consent.
   if (req.body && req.body.builderOnly === true) {
     // Saved filters always apply too; ticked ones are saved first (onboarding, EQA #141 M2). No AI call,
-    // so no consent or usage check applies.
+    // so no consent or usage check applies. Drop any AI week still running for this account.
+    planJobs.retireUser(req.user.userId);
     if (profileRead) await rememberFilters(req.user.userId, input.dietary);
     const combined = dietGuard.combineFilters(profile, input.dietary);
     if (dietGuard.unreadable(combined) && !profilePastBudget(profile)) return unreadPlan(res);
@@ -375,6 +379,7 @@ router.post('/generate', requireAuth, async (req, res) => {
     });
   };
   if (input.dietary.length) {
+    planJobs.retireUser(req.user.userId);
     if (profileRead) await rememberFilters(req.user.userId, input.dietary);
     return filteredPlan(dietGuard.combineFilters(profile, input.dietary), !!(stored && stored.pastBudget));
   }
@@ -409,10 +414,16 @@ router.post('/generate', requireAuth, async (req, res) => {
       stored = read;
     } catch (_) {
       // A configured database that cannot be read is the notice only. No week, and no model call.
-      if (process.env.DATABASE_URL) return unreadPlan(res);
+      if (process.env.DATABASE_URL) {
+        planJobs.retireUser(req.user.userId);
+        return unreadPlan(res);
+      }
       saved = null;
     }
-    if (saved === null || saved.length) return await filteredPlan(saved || [], !!(stored && stored.pastBudget));
+    if (saved === null || saved.length) {
+      planJobs.retireUser(req.user.userId);
+      return await filteredPlan(saved || [], !!(stored && stored.pastBudget));
+    }
     let tier = 'free';
     if (hasAi) {
       // The allowance is checked up front so a capped account still gets a 429.
@@ -449,8 +460,16 @@ router.post('/generate', requireAuth, async (req, res) => {
         input: planSnapshot(input),
         tier,
       });
-      await planJobs.writeJob(job);
-      planJobs.start(job, deliverAiWeek, { supersede: true });
+      const storedJob = await planJobs.writeJob(job);
+      if (storedJob === 'failed') {
+        job.superseded = true;
+        job.status = 'done';
+        job.source = 'builder';
+        job.plan = null;
+        job = null;
+      } else {
+        planJobs.start(job, deliverAiWeek, { supersede: true });
+      }
     }
     const body = {
       success: true,
