@@ -268,12 +268,16 @@ function unreadPlan(res) {
  */
 async function readAllowance(userId, tier) {
   if (typeof aiUsage.isSmokeAccount === 'function' && aiUsage.isSmokeAccount({ userId })) {
-    if (typeof aiUsage.smokeUsedToday === 'function' && typeof aiUsage.smokeDailyCap === 'function') {
-      const cap = aiUsage.smokeDailyCap();
-      const used = await aiUsage.smokeUsedToday(String(userId));
-      if (used == null) return { allowed: false, unavailable: true, smoke: true, limit: cap, upgrade: false };
-      if (used >= cap) return { allowed: false, smoke: true, limit: cap, used, upgrade: false };
-      return { allowed: true, smoke: true, remaining: Math.max(0, cap - used) };
+    // Probe the daily cap with the real consume. A store error fails closed.
+    // An allow is given straight back so the credit is not kept until delivery.
+    if (typeof aiUsage.checkAndConsume === 'function') {
+      const gate = await aiUsage.checkAndConsume({ userId: String(userId), tier, feature: 'meal_plan' });
+      if (!gate || !gate.allowed) return gate || { allowed: false, unavailable: true, smoke: true, upgrade: false };
+      if (typeof aiUsage.refundAiCall === 'function') {
+        await aiUsage.refundAiCall(gate, { userId: String(userId), feature: 'meal_plan' });
+      }
+      const remaining = typeof gate.remaining === 'number' ? gate.remaining + 1 : undefined;
+      return { allowed: true, smoke: true, remaining };
     }
   }
   if (!tier || tier === 'free') {
