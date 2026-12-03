@@ -357,6 +357,7 @@ function startAiWeek({ input }) {
             temperature: 0.6,
             route: '/meal-plan/generate',
             signal,
+            skipLog: true,
           };
           if (attemptMs >= 2500) call.budgetMs = attemptMs;
           return Promise.resolve(aiClient.chatJson(call)).then((r) => {
@@ -594,6 +595,7 @@ async function sendJob(res, userId, found) {
   if (!found.job) return res.status(404).json({ success: false, error: 'That meal plan job was not found.' });
   let job = found.job;
   if (mealJobs.isExpired(job)) job = await mealJobs.expireJob(job);
+  mealJobs.logTiming();
   if (job.status === 'done' && job.source === 'ai' && !job.billed) {
     const claim = await mealJobs.claimBill(job);
     if (claim.reason === 'down') {
