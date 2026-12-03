@@ -2325,7 +2325,8 @@ function nav(id) {
  if (id === 'portal-meals') { initMealDate(); loadTodayMeals(); }
  if (id === 'portal-workouts') loadWorkoutLog();
  if (id === 'portal-progress') loadProgressLog();
- if (id === 'portal-home') loadPortalHome();
+ if (id === 'portal-home') { loadPortalHome(); resumeMealJob(); }
+ if (id === 'meal-plans') resumeMealJob();
  if (id === 'portal-plan') renderPortalPlan();
  if (id === 'portal-shopping') renderPortalShopping();
  if (id === 'ai-coach') initChatView();
@@ -3342,6 +3343,16 @@ async function renderPortalPlan() {
  } catch (_) { loadKind = 'error'; saved = null; }
  if (currentView !== 'portal-plan') return;
  let html = '';
+ if (S_generatedWeek && S_generatedWeek.plan) {
+  const w = S_generatedWeek;
+  const ai = w.source === 'ai';
+  html += `<div class="portal-plan" id="my-plan-generated"><div class="portal-plan-title">${ai ? 'AI week' : 'Basic plan'}</div>
+ <div class="portal-plan-name">${escapeHtml(w.plan.planName || 'Your week')}</div>
+ <div class="portal-plan-meta">${escapeHtml(w.plan.avgDailyCalories || 0)} calories/day</div>
+ ${!ai && w.notice ? `<div class="mp-safe-notice" id="my-plan-generated-notice" role="status">${escapeHtml(w.notice)}</div>` : ''}
+ <div style="margin-top:12px"><button class="btn btn-green btn-sm" onclick="nav('meal-plans')">Open in Meal Planner</button></div>
+ </div>`;
+ }
  if (mealPlan) {
  html += `<div class="portal-plan"><div class="portal-plan-title">🥗 Meal Plan</div>
  <div class="portal-plan-name">${escapeHtml(mealPlan.meal_plan_name||'Meal Plan')}</div>
@@ -4499,6 +4510,22 @@ function paintHomeMealCard(kind, sum) {
  const empty = document.getElementById('home-plan-empty') || S_homePlanEmpty;
  if (empty) S_homePlanEmpty = empty;
  if (!el) return;
+ if (S_generatedWeek && S_generatedWeek.plan) {
+  if (empty) { empty.hidden = true; if (empty.parentNode === el) empty.remove(); }
+  el.textContent = '';
+  const ai = S_generatedWeek.source === 'ai';
+  const n = document.createElement('div'); n.className = 'portal-plan-name'; n.id = 'home-generated-name';
+  n.textContent = S_generatedWeek.plan.planName || (ai ? 'AI week' : 'Basic plan');
+  const m = document.createElement('div'); m.className = 'portal-plan-meta'; m.id = 'home-generated-meta';
+  m.textContent = (ai ? 'AI week' : 'Basic plan') + ' · ' + (S_generatedWeek.plan.avgDailyCalories || 0) + ' cal/day';
+  el.append(n, m);
+  if (!ai && S_generatedWeek.notice) {
+   const note = document.createElement('div'); note.className = 'mp-safe-notice'; note.id = 'home-generated-notice'; note.setAttribute('role', 'status');
+   note.textContent = S_generatedWeek.notice; el.append(note);
+  }
+  if (btn) { btn.textContent = 'View'; btn.onclick = () => nav('meal-plans'); }
+  return;
+ }
  if (S.portalData && S.portalData.mealPlan) { if (empty) empty.hidden = true; return; }
  if (empty) { empty.hidden = true; if (empty.parentNode === el) empty.remove(); }
  el.textContent = '';
@@ -4694,6 +4721,8 @@ function renderGoalTargets() {
 // ── AI MEAL PLANNER ───────────────────────────────────────────────────────────
 let S_activePlan = null;
 let S_activeShoppingList = null;
+let S_generatedWeek = null;
+let S_mealJobToken = 0;
 
 function toggleDietTag(btn) {
  btn.classList.toggle('active');
@@ -4864,9 +4893,13 @@ async function generateMealPlan() {
  }
  S_activePlan = r.plan;
  S_activePlan.notice = r.notice || '';
+ rememberGeneratedWeek(r);
  renderMealPlan(r.plan);
+ paintHomeMealCard('ok', S_homeWeek);
+ if (currentView === 'portal-plan') renderPortalPlan();
+ if (r.job && r.job.id && r.job.status === 'pending') pollMealJob(r.job.id);
  // The notice explains a checked-recipe plan; no toast over it on small screens.
- if (!r.notice) toast('Meal plan ready! 🎉');
+ else if (!r.notice) toast('Meal plan ready! 🎉');
  else { const n = document.getElementById('mp-plan-notice'); if (n && n.scrollIntoView) n.scrollIntoView({ block: 'nearest' }); }
  } catch(err) {
  toast('Could not generate plan: ' + err.message, 'error');
@@ -4874,6 +4907,79 @@ async function generateMealPlan() {
  document.getElementById('mp-loading').style.display = 'none';
  document.getElementById('mp-gen-btn').disabled = false;
  }
+}
+
+function rememberGeneratedWeek(r) {
+ if (!r || !r.plan) return;
+ const ai = r.source === 'ai';
+ const jobId = (r.job && r.job.id) || r.jobId || '';
+ S_generatedWeek = {
+  plan: r.plan,
+  source: ai ? 'ai' : 'builder',
+  notice: ai ? '' : (r.notice || ''),
+  status: (r.job && r.job.status) || r.status || 'done',
+  jobId: jobId,
+ };
+ try { if (jobId) localStorage.setItem('fmMealJobId', jobId); } catch (_) {}
+}
+function applyMealJob(r) {
+ if (!r || !r.plan) return;
+ rememberGeneratedWeek(r);
+ S_activePlan = r.plan;
+ S_activePlan.notice = r.source === 'ai' ? '' : (r.notice || '');
+ S_activePlan.source = r.source === 'ai' ? 'ai' : 'builder';
+ renderMealPlan(S_activePlan);
+ paintHomeMealCard('ok', S_homeWeek);
+ if (currentView === 'portal-plan') renderPortalPlan();
+ if (r.source === 'builder' && r.status === 'done') offerMealRetry();
+ if (r.source === 'ai') toast('Your week is ready.');
+}
+function offerMealRetry() {
+ const n = document.getElementById('mp-plan-notice');
+ if (!n || n.querySelector('.mp-retry')) return;
+ n.style.display = 'block';
+ const b = document.createElement('button');
+ b.type = 'button';
+ b.className = 'btn btn-ghost2 btn-sm mp-retry';
+ b.textContent = 'Try again';
+ b.onclick = () => generateMealPlan();
+ n.appendChild(b);
+}
+async function pollMealJob(jobId) {
+ const token = ++S_mealJobToken;
+ const wait = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
+ let max = 45;
+ for (let i = 0; i < max; i++) {
+  if (token !== S_mealJobToken) return;
+  await wait(i === 0 ? 400 : 2000);
+  if (token !== S_mealJobToken) return;
+  let r;
+  try { r = await API('/meal-plan/jobs/' + encodeURIComponent(jobId)); } catch (_) { continue; }
+  if (token !== S_mealJobToken) return;
+  if (!r || r.success === false) return;
+  if (r.deadlineMs && i === 0) {
+   const fromServer = Math.ceil(Number(r.deadlineMs) / 2000) + 4;
+   if (fromServer > 0) max = Math.min(50, Math.max(8, fromServer));
+  }
+  if (r.status === 'pending') {
+   if (r.plan && (!S_generatedWeek || S_generatedWeek.jobId === jobId)) applyMealJob(r);
+   continue;
+  }
+  applyMealJob(r);
+  return;
+ }
+ offerMealRetry();
+}
+function resumeMealJob() {
+ let id = '';
+ try { id = localStorage.getItem('fmMealJobId') || ''; } catch (_) {}
+ if (id) { pollMealJob(id); return; }
+ API('/meal-plan/jobs/active').then((r) => {
+  const jid = r && (r.jobId || (r.job && r.job.id));
+  if (!r || r.success === false || !jid) return;
+  if (r.plan) applyMealJob(r);
+  if ((r.status || (r.job && r.job.status)) === 'pending') pollMealJob(jid);
+ }).catch(() => {});
 }
 
 function renderMealPlan(plan) {
