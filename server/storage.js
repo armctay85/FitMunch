@@ -2,12 +2,14 @@
 const { drizzle } = require('drizzle-orm/node-postgres');
 const { eq, and, gte, lte, desc, sql } = require('drizzle-orm');
 const { Pool } = require('pg');
+const pgSsl = require('../lib/pg-ssl');
 const schema = require('../shared/schema.js');
 const { summarizeFunnel } = require('../lib/funnel-events');
 
 // Initialize PostgreSQL connection pool
 const pool = new Pool({
   connectionString: process.env.DATABASE_URL,
+  ssl: pgSsl(),
   max: 20, // Maximum number of clients in the pool
   idleTimeoutMillis: 30000, // Close idle clients after 30 seconds
   // Receipt scan reads the user here before vision. Vision's worst case is

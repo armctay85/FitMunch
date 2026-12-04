@@ -36,6 +36,7 @@ const { consentResponse, choiceFromSettings } = require('./lib/ai-data-consent')
 const { shoppingCategory } = require('./lib/grocery-aisle');
 const { loggedSydneyDays, mealsInReviewWindow, localDayEnd, sydneyDay } = require('./lib/review-window');
 const { Pool } = require('pg');
+const pgSsl = require('./lib/pg-ssl');
 const { sendApiError, publicClientError } = require('./lib/public-error');
 const { sanitizeAnalyticsPayload, sanitizeUrlField, UTM_KEYS } = require('./lib/url-redact');
 const { consumePasswordReset, resetExpiresAt, passwordResetUrl } = require('./lib/password-reset');
@@ -52,6 +53,7 @@ const {
 // whole maxDuration. Receipt scan does not use this pool; bound it anyway.
 const _pool = new Pool({
   connectionString: process.env.DATABASE_URL,
+  ssl: pgSsl(),
   connectionTimeoutMillis: 5000,
   statement_timeout: 8000,
   allowExitOnIdle: true,
