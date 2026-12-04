@@ -512,7 +512,7 @@ app.get("/api/db-test", (req, res) => {
   return (async () => {
     try {
       const pg = require("pg");
-      const pool = new pg.Pool({ connectionString: process.env.DATABASE_URL, ssl: { rejectUnauthorized: false }, connectionTimeoutMillis: 5000 });
+      const pool = new pg.Pool({ connectionString: process.env.DATABASE_URL, ssl: require('./lib/pg-ssl').pgSsl(), connectionTimeoutMillis: 5000 });
       await pool.query("SELECT 1 as connected");
       const tables = await pool.query("SELECT table_name FROM information_schema.tables WHERE table_schema='public'");
       await pool.end();

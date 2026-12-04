@@ -1,3 +1,5 @@
+process.env.DATABASE_SSL = '0';
+
 // Mock global objects needed for testing
 global.Chart = class {
   constructor() {}
