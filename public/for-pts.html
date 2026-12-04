@@ -27,6 +27,54 @@ html,body{max-width:100%;overflow-x:hidden}
 :focus-visible{outline:2px solid var(--leaf);outline-offset:3px}
 
 .pt-hero{padding-top:calc(96px + clamp(56px,8vw,96px))}
+.pt-hero-grid{
+  width:min(1080px,100%);
+  margin:0 auto;
+  display:grid;
+  grid-template-columns:minmax(0,1fr);
+  gap:28px;
+  align-items:start;
+}
+.pt-hero-copy{min-width:0}
+.pt-hero-shot{
+  margin:4px auto 0;
+  width:100%;
+  max-width:min(280px,100%);
+  justify-self:center;
+}
+.pt-hero-shot img{
+  display:block;
+  width:100%;
+  max-width:100%;
+  height:auto;
+  max-height:min(58vh,520px);
+  aspect-ratio:728/1728;
+  object-fit:cover;
+  object-position:top;
+  color:#0c1210;
+  border-radius:8px;
+  border:1px solid rgba(255,255,255,.14);
+  box-shadow:0 22px 50px rgba(0,0,0,.45);
+  background:#eef2ee;
+}
+.pt-hero-shot figcaption{
+  margin:10px 0 0;
+  font-size:.74rem;
+  line-height:1.4;
+  color:#a9bcb0;
+  max-width:28ch;
+}
+@media(min-width:861px){
+  .pt-hero-grid{
+    grid-template-columns:minmax(0,1.15fr) minmax(240px,.72fr);
+    gap:40px;
+    align-items:start;
+  }
+  .pt-hero-shot{justify-self:end;margin:0;max-width:280px}
+}
+@media(max-height:760px){
+  .pt-hero-shot img{max-height:min(48vh,360px);height:auto;object-fit:cover}
+}
 .pt-hero .kicker{
   display:inline-flex;font-family:'IBM Plex Mono','IBM Plex Mono Fallback',ui-monospace,monospace;
   font-size:.72rem;font-weight:600;letter-spacing:.14em;text-transform:uppercase;
@@ -102,14 +150,22 @@ a.coach-trial.fm-nav-cta:hover{background:#0f6e34;color:#fff !important}
 </nav>
 
 <header class="fm-hero-band pt-hero">
-  <div class="kicker">For Australian personal trainers</div>
-  <h1>Client meal plans with a shopping list, in your brand.</h1>
-  <p>Set each client's targets. FitMunch Coach writes a 7-day plan, drafts a supermarket list, and gives you a PT-branded share link or PDF.</p>
-  <div class="hero-ctas" style="display:flex;flex-wrap:wrap;gap:10px;margin-bottom:14px">
-    <a class="fm-btn fm-btn-leaf coach-trial" href="/for-pts#coach">Start the 14-day Coach trial</a>
-    <a class="fm-btn fm-btn-ghost" href="/">See all features</a>
+  <div class="pt-hero-grid">
+    <div class="pt-hero-copy">
+      <div class="kicker">For Australian personal trainers</div>
+      <h1>Client meal plans with a shopping list, in your brand.</h1>
+      <p>Set each client's targets. FitMunch Coach writes a 7-day plan, drafts a supermarket list, and gives you a PT-branded share link or PDF.</p>
+      <div class="hero-ctas" style="display:flex;flex-wrap:wrap;gap:10px;margin-bottom:14px">
+        <a class="fm-btn fm-btn-leaf coach-trial" href="/for-pts#coach">Start the 14-day Coach trial</a>
+        <a class="fm-btn fm-btn-ghost" href="/">See all features</a>
+      </div>
+      <p class="trust">A$39 a month for up to 10 clients, or A$79 a month unlimited. 14-day trial, card required. Cancel before the trial ends and you are not charged.</p>
+    </div>
+    <figure class="pt-hero-shot">
+      <img src="/assets/coach-plan-client-a.webp" width="728" height="1728" alt="FitMunch Coach plan builder for placeholder client Client A, with the generated meal plan and draft supermarket list." fetchpriority="high" decoding="async"/>
+      <figcaption>The plan builder for placeholder client Client A.</figcaption>
+    </figure>
   </div>
-  <p class="trust">A$39 a month for up to 10 clients, or A$79 a month unlimited. 14-day trial, card required. Cancel before the trial ends and you are not charged.</p>
 </header>
 
 <section class="fm-section">
@@ -181,7 +237,7 @@ a.coach-trial.fm-nav-cta:hover{background:#0f6e34;color:#fff !important}
       </div>
       <div class="feat">
         <h3>Assign meal and workout plans</h3>
-        <p>Build plans once. Assign to individuals or groups. Plans appear directly in their FitMunch portal, no more emailing PDFs.</p>
+        <p>Build plans once. Assign to each client. Plans appear directly in their FitMunch account, no more emailing PDFs.</p>
       </div>
       <div class="feat">
         <h3>Invite link onboarding</h3>

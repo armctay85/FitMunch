@@ -40,6 +40,85 @@ html,body{max-width:100%;overflow-x:hidden}
 }
 .pr-hero h1{font-size:clamp(2rem,4.4vw,3.1rem);font-weight:800;letter-spacing:-.05em;line-height:1.04;margin-bottom:14px;max-width:22ch}
 .pr-hero p{color:rgba(238,242,238,.78);font-size:1.05rem;line-height:1.6;max-width:46ch}
+.pr-hero-grid{
+  width:min(1080px,100%);
+  margin:0 auto;
+  display:grid;
+  grid-template-columns:minmax(0,1fr);
+  gap:28px;
+  align-items:start;
+}
+.pr-hero-copy{min-width:0}
+.pr-hero .hero-shot{
+  position:relative;
+  margin:4px 0 0;
+  width:100%;
+  max-width:min(34rem,100%);
+  justify-self:center;
+}
+.pr-hero .hero-food{
+  display:block;
+  width:78%;
+  max-width:100%;
+  height:auto;
+  color:#0c1210;
+  aspect-ratio:4/5;
+  object-fit:cover;
+  border-radius:6px;
+  background:#eef2ee;
+}
+.pr-hero .hero-app{
+  position:relative;
+  display:block;
+  margin:-62% 0 0 auto;
+  width:min(100%,clamp(292px,70%,420px));
+  max-width:100%;
+  height:auto;
+  max-height:min(58vh,520px);
+  aspect-ratio:1122/1617;
+  object-fit:cover;
+  object-position:top;
+  color:#0c1210;
+  border-radius:8px;
+  border:1px solid rgba(255,255,255,.14);
+  box-shadow:0 22px 50px rgba(0,0,0,.45);
+  background:#eef2ee;
+}
+.pr-hero .hero-shot figcaption{
+  margin:10px 0 0;
+  font-size:.74rem;
+  line-height:1.4;
+  color:#a9bcb0;
+  max-width:30ch;
+}
+@media(min-width:861px){
+  .pr-hero-grid{
+    grid-template-columns:minmax(0,1.05fr) minmax(280px,.92fr);
+    gap:48px;
+    align-items:start;
+  }
+  .pr-hero .hero-shot{justify-self:end;max-width:34rem}
+  .pr-hero .trust-strip{grid-template-columns:1fr 1fr}
+}
+@media(max-height:760px){
+  .pr-hero .hero-food{width:58%;height:auto}
+  .pr-hero .hero-app{max-height:min(42vh,340px)}
+}
+@media(max-width:860px){
+  .pr-hero{padding-top:calc(72px + 20px);padding-bottom:28px}
+  .pr-hero .trust-strip{grid-template-columns:1fr 1fr;margin-top:16px}
+  .pr-hero .hero-shot{max-width:min(30rem,100%)}
+  .pr-hero .hero-food{width:60%;max-width:100%;height:auto}
+  .pr-hero .hero-app{
+    margin-top:-42%;
+    width:min(100%,292px);
+    max-width:100%;
+    height:auto;
+    max-height:min(46vh,420px);
+    object-fit:cover;
+    object-position:top;
+  }
+}
 
 .plans{display:grid;grid-template-columns:repeat(3,1fr);gap:0;border:1px solid var(--line);background:var(--paper);border-radius:18px;overflow:hidden}
 .plan{padding:30px 26px;border-right:1px solid var(--line);position:relative}
@@ -131,18 +210,30 @@ html,body{max-width:100%;overflow-x:hidden}
 </nav>
 
 <header class="fm-hero-band pr-hero">
-  <div class="kicker">Your body wrote the trolley</div>
-  <h1>The full week. <span data-fm-price="premiumMonthly"></span>.</h1>
-  <p>Commit to the week. FitMunch plans meals, training, and the shop from the body you log. 14-day free trial. Cancel anytime.</p>
-  <div style="display:flex;flex-wrap:wrap;gap:10px;margin-top:22px">
-    <a class="fm-btn fm-btn-leaf" href="/login.html?plan=premium&utm_source=pricing&utm_medium=hero&utm_campaign=premium_trial#register" data-fm-auth="register" data-fm-plan="premium">Start the 14-day trial</a>
-    <a class="fm-btn fm-btn-ghost" href="/#loop">See how the week works</a>
-  </div>
-  <div class="trust-strip" aria-label="Product proof">
-    <div class="t"><strong>Eat + train + shop</strong>The engine writes the day from your body.</div>
-    <div class="t"><strong>14-day trial</strong>Cancel anytime.</div>
-    <div class="t"><strong>Your receipt</strong>The score comes from the shop you photograph.</div>
-    <div class="t"><strong>AU-built</strong>Any Australian supermarket.</div>
+  <div class="pr-hero-grid">
+    <div class="pr-hero-copy">
+      <div class="kicker">Your body wrote the trolley</div>
+      <h1>The full week. <span data-fm-price="premiumMonthly"></span>.</h1>
+      <p>Commit to the week. FitMunch plans meals, training, and the shop from the body you log. 14-day free trial. Cancel anytime.</p>
+      <div style="display:flex;flex-wrap:wrap;gap:10px;margin-top:22px">
+        <a class="fm-btn fm-btn-leaf" href="/login.html?plan=premium&utm_source=pricing&utm_medium=hero&utm_campaign=premium_trial#register" data-fm-auth="register" data-fm-plan="premium">Start the 14-day trial</a>
+        <a class="fm-btn fm-btn-ghost" href="/#loop">See how the week works</a>
+      </div>
+      <div class="trust-strip" aria-label="Product proof">
+        <div class="t"><strong>Eat + train + shop</strong>The engine writes the day from your body.</div>
+        <div class="t"><strong>14-day trial</strong>Cancel anytime.</div>
+        <div class="t"><strong>Your receipt</strong>The score comes from the shop you photograph.</div>
+        <div class="t"><strong>AU-built</strong>Any Australian supermarket.</div>
+      </div>
+    </div>
+    <figure class="hero-shot">
+      <img class="hero-food" src="/assets/fm-hero-mealprep-web.webp" alt="Meal-prep containers of chicken, rice, broccoli, yoghurt and berries" width="900" height="600" decoding="async"/>
+      <picture>
+        <source media="(max-width: 859px)" srcset="/assets/fm-app-week-mobile.webp" type="image/webp"/>
+        <img class="hero-app" src="/assets/fm-app-week.webp" alt="FitMunch app meal plan screen" width="1122" height="1617" fetchpriority="high" decoding="async"/>
+      </picture>
+      <figcaption>The week screen in the FitMunch app.</figcaption>
+    </figure>
   </div>
 </header>
 
