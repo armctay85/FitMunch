@@ -153,6 +153,8 @@ module.exports = {
     '**/test_eqa_fwc3_pg_ssl.js',
     '**/test_eqa_fwc3_waituntil.js',
     '**/test_eqa_fwc3_guards.js',
+    '**/test_eqa_fm01_r5a_static.js',
+    '**/test_eqa_fm01_r5a_pg.js',
   ],
   testPathIgnorePatterns: ['/node_modules/', '/dist/'],
   collectCoverage: true,
