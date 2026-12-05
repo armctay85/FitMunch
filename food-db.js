@@ -93,20 +93,20 @@ const FOODS = [
   { name:'Coconut oil',                 cal:892,  p:0,   c:0,    f:100,  serving:'1 tbsp (14g)', servingG:14, tags:['coconut oil','fat','cooking'] },
   { name:'Chia seeds',                  cal:486,  p:17,  c:42,   f:31,   serving:'2 tbsp (24g)', servingG:24, tags:['chia','seeds','fibre'] },
   // ── COMMON MEALS / FAST FOOD ─────────────────────────────────────────────────
-  { name:'Chicken rice bowl',           cal:450,  p:35,  c:55,   f:8,    serving:'1 bowl (~350g)', servingG:350, tags:['bowl','meal','chicken','rice'] },
+  { name:'Chicken rice bowl',           cal:128.57142857142858, p:10, c:15.714285714285714, f:2.2857142857142856, serving:'1 bowl (~350g)', servingG:350, tags:['bowl','meal','chicken','rice'], src:'per-serving figure converted to per 100 g (57e992d serving figures 450 kcal, 35 g protein, 55 g carbs, 8 g fat, 350 g)' },
   { name:'Scrambled eggs (2 eggs)',     cal:183,  p:14,  c:1.5,  f:14,   serving:'2 eggs cooked', servingG:120, tags:['eggs','scrambled','breakfast'] },
   { name:'Overnight oats',             cal:116,  p:5.56, c:16.2, f:3.25, serving:'1 jar (~300g)', servingG:300, tags:['oats','overnight','breakfast'], src:'USDA FDC 2708383 Oatmeal, regular or quick, made with milk, no added fat (per 100g)' },
   { name:'Protein shake (whey+milk)',   cal:260,  p:35,  c:18,   f:5,    serving:'1 shake (~300ml)', servingG:300, tags:['shake','protein','shake','drink'] },
-  { name:'Chicken stir fry with rice',  cal:520,  p:40,  c:60,   f:10,   serving:'1 plate',        servingG:400, tags:['stir fry','chicken','rice','meal'] },
+  { name:'Chicken stir fry with rice',  cal:130, p:10, c:15, f:2.5, serving:'1 plate', servingG:400, tags:['stir fry','chicken','rice','meal'], src:'per-serving figure converted to per 100 g (57e992d serving figures 520 kcal, 40 g protein, 60 g carbs, 10 g fat, 400 g)' },
   { name:'Tuna salad',                  cal:200,  p:28,  c:8,    f:6,    serving:'1 bowl',         servingG:250, tags:['tuna','salad','meal'] },
   { name:'Egg white omelette',          cal:110,  p:18,  c:2,    f:2,    serving:'3 whites cooked',servingG:150, tags:['eggs','omelette','breakfast'] },
   { name:'Protein pancakes',            cal:350,  p:30,  c:40,   f:6,    serving:'3 pancakes',     servingG:200, tags:['pancakes','protein','breakfast'] },
-  { name:'Acai bowl',                   cal:380,  p:8,   c:68,   f:10,   serving:'1 bowl (~300g)', servingG:300, tags:['acai','bowl','breakfast'] },
-  { name:'Poke bowl (salmon)',          cal:480,  p:30,  c:55,   f:12,   serving:'1 bowl (~350g)', servingG:350, tags:['poke','bowl','salmon','meal'] },
-  { name:'Greek salad with chicken',    cal:420,  p:38,  c:12,   f:22,   serving:'1 bowl',         servingG:350, tags:['salad','chicken','greek','meal'] },
+  { name:'Acai bowl',                   cal:126.66666666666667, p:2.6666666666666665, c:22.666666666666668, f:3.3333333333333335, serving:'1 bowl (~300g)', servingG:300, tags:['acai','bowl','breakfast'], src:'per-serving figure converted to per 100 g (57e992d serving figures 380 kcal, 8 g protein, 68 g carbs, 10 g fat, 300 g)' },
+  { name:'Poke bowl (salmon)',          cal:137.14285714285714, p:8.571428571428571, c:15.714285714285714, f:3.4285714285714284, serving:'1 bowl (~350g)', servingG:350, tags:['poke','bowl','salmon','meal'], src:'per-serving figure converted to per 100 g (57e992d serving figures 480 kcal, 30 g protein, 55 g carbs, 12 g fat, 350 g)' },
+  { name:'Greek salad with chicken',    cal:120, p:10.857142857142858, c:3.4285714285714284, f:6.285714285714286, serving:'1 bowl', servingG:350, tags:['salad','chicken','greek','meal'], src:'per-serving figure converted to per 100 g (57e992d serving figures 420 kcal, 38 g protein, 12 g carbs, 22 g fat, 350 g)' },
   { name:'Subway 6\" Turkey (no sauce)',cal:280,  p:18,  c:45,   f:4,    serving:'1 sub',          servingG:220, tags:['subway','turkey','fast food'] },
   { name:'Sushi roll (salmon, 6 pcs)', cal:250,  p:12,  c:40,   f:5,    serving:'6 pieces',       servingG:180, tags:['sushi','salmon','rice','japanese'] },
-  { name:'Weetbix (2 biscuits+milk)',   cal:220,  p:8,   c:38,   f:3,    serving:'2 biscuits + 200ml milk', servingG:230, tags:['weetbix','breakfast','cereal'] },
+  { name:'Weetbix (2 biscuits+milk)',   cal:90.34416826003824, p:5.63913043478261, c:12.565217391304348, f:1.5173913043478262, serving:'2 biscuits + 200ml milk', servingG:230, tags:['weetbix','weet-bix','breakfast','cereal'], src:'AFCD Release 3 F001844 Breakfast cereal, whole wheat, biscuit, added vitamins and minerals (Sanitarium Weet Bix): 1418 kJ, protein 11.9 g, fat 2.3 g, carbohydrate 61.0 g per 100 g, for 30 g biscuits (this row\'s 230 g serving minus 200 mL milk). Plus AFCD Release 3 F005621 milk, cow, fluid, reduced fat (~1.5%): 222 kJ, protein 4.7 g, fat 1.4 g, carbohydrate 5.3 g per 100 mL, for 200 mL. Combined serving restated per 100 g.' },
   // ── DRINKS ───────────────────────────────────────────────────────────────────
   { name:'Coffee (black, long black)',  cal:5,    p:0.3, c:0.5,  f:0,    serving:'250ml',  servingG:250, tags:['coffee','drink'] },
   { name:'Coffee with full cream milk', cal:65,   p:3,   c:5,    f:3.5,  serving:'flat white 200ml', servingG:200, tags:['coffee','flat white','drink'] },
@@ -123,39 +123,66 @@ const FOODS = [
   { name:'Skim milk per 100 mL', cal:36.3, p:3.7, c:5.5, f:0, serving:'100ml', servingG:100, tags:['milk','skim','dairy'], afcd:'F005637', src:'AFCD Release 3 F005637 milk, cow, fluid, skim (~0.15% fat), per 100 mL' },
   { name:'Reduced fat milk', cal:53.1, p:4.7, c:5.3, f:1.4, serving:'100ml', servingG:100, tags:['milk','dairy'], afcd:'F005621', src:'AFCD Release 3 F005621 milk, cow, fluid, reduced fat (~1.5%), per 100 mL' },
   { name:'Vegemite', cal:163.2, p:24.4, c:10.9, f:0.9, serving:'100g', servingG:100, tags:['vegemite','spread'], afcd:'F008785', src:'AFCD Release 3 F008785 spread, yeast, vegemite' },
+  { name:'Tim Tam (chocolate biscuit)', cal:497.1, p:5.4, c:63.1, f:25.4, serving:'1 biscuit', servingG:18.3, tags:['tim tam','timtam','biscuit','chocolate','snack'], afcd:'F001234', src:'AFCD Release 3 F001234 Biscuit, sweet, sandwich, cream filling, chocolate-coated, tim tam style (2080 kJ, protein 5.4 g, fat 25.4 g, carbohydrate 63.1 g per 100 g). 1 biscuit serving 18.3 g from the Arnott\'s Tim Tam Original pack label.' },
 ];
 
 // ── SEARCH FUNCTION ───────────────────────────────────────────────────────────
+// Punctuation and spacing fold the same way on the query, the name and the tags.
+// A hyphen, dash, underscore or dot in "X-free" must not match foods flagged for X.
+// A spaced "X free" query is left as it already behaved (FM-38b).
+const FREE_FLAG = {
+  dairy: 'dairy', gluten: 'gluten', nut: 'nuts', peanut: 'nuts', soy: 'soy',
+  egg: 'eggs', sesame: 'sesame', lactose: 'dairy', shellfish: 'shellfish', fish: 'fish',
+};
+
+function normSpaced(s) {
+  return String(s).toLowerCase().replace(/[^a-z0-9]+/g, ' ').replace(/\s+/g, ' ').trim();
+}
+
+function punctuatedFreeFlag(raw) {
+  const m = String(raw).toLowerCase().trim().match(/^([a-z]+)[^a-z0-9\s]+free[^a-z0-9]*$/);
+  return m ? (FREE_FLAG[m[1]] || null) : null;
+}
+
+function scoreAgainst(nameLower, tags, q) {
+  if (!q || q.length < 2) return 0;
+  const words = q.split(/\s+/).filter(Boolean);
+  if (!words.length) return 0;
+  if (nameLower === q) return 100;
+  if (nameLower.startsWith(q)) return 80;
+  if (nameLower.includes(q)) return 60;
+  if (words.every((w) => nameLower.includes(w))) return 50;
+  if (tags.some((t) => t === q)) return 70;
+  if (tags.some((t) => t.includes(q))) return 40;
+  const matchCount = words.filter((w) => nameLower.includes(w) || tags.some((t) => t.includes(w))).length;
+  return matchCount * 20;
+}
+
+function rowFlagged(food, flag) {
+  const safety = require('./lib/meal-safety');
+  if (safety.flagsInText(food.name).has(flag)) return true;
+  return (food.tags || []).some((t) => safety.flagsInText(String(t)).has(flag));
+}
+
 function searchFoods(query, limit = 8) {
-  if (!query || query.trim().length < 2) return [];
-  const q = query.toLowerCase().trim();
-  const words = q.split(/\s+/);
+  if (typeof query !== 'string') return [];
+  const raw = query.trim();
+  if (raw.length < 2) return [];
+  const q = raw.toLowerCase();
+  const spaced = normSpaced(raw);
+  const compact = spaced.replace(/ /g, '');
+  const freeFlag = punctuatedFreeFlag(raw);
 
   const scored = FOODS.map(food => {
     const nameLower = food.name.toLowerCase();
     const tags = food.tags || [];
-    let score = 0;
-
-    // Exact name match
-    if (nameLower === q) score += 100;
-    // Name starts with query
-    else if (nameLower.startsWith(q)) score += 80;
-    // Name contains full query
-    else if (nameLower.includes(q)) score += 60;
-    // All query words present in name
-    else if (words.every(w => nameLower.includes(w))) score += 50;
-    // Tag exact match
-    else if (tags.some(t => t === q)) score += 70;
-    // Tag contains query
-    else if (tags.some(t => t.includes(q))) score += 40;
-    // Partial word matches
-    else {
-      const matchCount = words.filter(w => nameLower.includes(w) || tags.some(t => t.includes(w))).length;
-      score += matchCount * 20;
+    let score = scoreAgainst(nameLower, tags, q);
+    if (spaced !== q) score = Math.max(score, scoreAgainst(normSpaced(food.name), tags.map(normSpaced), spaced));
+    if (compact !== spaced && compact !== q) {
+      score = Math.max(score, scoreAgainst(normSpaced(food.name).replace(/ /g, ''), tags.map((t) => normSpaced(t).replace(/ /g, '')), compact));
     }
-
     return { food, score };
-  }).filter(x => x.score > 0).sort((a, b) => b.score - a.score);
+  }).filter(x => x.score > 0 && !(freeFlag && rowFlagged(x.food, freeFlag))).sort((a, b) => b.score - a.score);
 
   return scored.slice(0, limit).map(x => {
     const f = x.food;
@@ -189,9 +216,24 @@ router.get('/', (_req, res) => res.json({
   categories: [...new Set(FOODS.flatMap(f => f.tags))].sort(),
 }));
 
+function firstQueryString(v) {
+  if (Array.isArray(v)) {
+    const s = v.find((x) => typeof x === 'string');
+    return typeof s === 'string' ? s : '';
+  }
+  return typeof v === 'string' ? v : '';
+}
+
+function routeLimit(v) {
+  const raw = Array.isArray(v) ? v.find((x) => typeof x === 'string' || typeof x === 'number') : v;
+  const n = typeof raw === 'number' ? raw : parseInt(raw, 10);
+  if (!Number.isFinite(n) || n <= 0) return 8;
+  return Math.min(n, 20);
+}
+
 router.get('/search', (req, res) => {
-  const q = (req.query.q || '').trim();
-  const limit = Math.min(parseInt(req.query.limit) || 8, 20);
+  const q = firstQueryString(req.query.q).trim();
+  const limit = routeLimit(req.query.limit);
   if (q.length < 2) return res.json({ success: true, foods: [] });
   const foods = searchFoods(q, limit);
   res.json({ success: true, foods, query: q });
