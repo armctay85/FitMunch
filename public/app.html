@@ -956,7 +956,7 @@ html.fm-guest #app-gate{align-items:flex-start;min-height:100vh;padding:24px 16p
  <div style="display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-bottom:12px">
  <div class="form-field">
  <label class="form-label" for="wpg-goal">My goal</label>
- <select id="wpg-goal" class="form-select">
+ <select id="wpg-goal" class="form-select" onchange="wpgGoalTouched=true" oninput="wpgGoalTouched=true">
  <option value="muscle_gain">💪 Build muscle</option>
  <option value="lose_weight">Lose fat</option>
  <option value="strength">🏋️ Get stronger</option>
@@ -1864,7 +1864,7 @@ html.fm-guest #app-gate{align-items:flex-start;min-height:100vh;padding:24px 16p
  <p style="font-size:.82rem;color:var(--text2);line-height:1.6;margin-bottom:16px">30 seconds. We'll track your progress and show how you're tracking.</p>
  <div class="form-field">
  <label class="form-label">My goal</label>
- <select id="goal-type" class="form-select" aria-label="Goal">
+ <select id="goal-type" class="form-select" aria-label="Goal" onchange="goalTypeTouched=true" oninput="goalTypeTouched=true">
  <option value="lose_weight">Lose weight</option>
  <option value="muscle_gain">💪 Build muscle</option>
  <option value="maintain">⚖️ Maintain weight</option>
@@ -2319,7 +2319,7 @@ function nav(id) {
  if (id === 'clients' && !S.clients.length) loadClients();
  if (id === 'dashboard' && !S.clients.length) loadClients();
  if (id === 'meal-plans') loadMealPlans();
- if (id === 'workout-plans') loadWorkoutPlans();
+ if (id === 'workout-plans') { loadWorkoutPlans(); prefillWpgGoal(); }
  if (id === 'shopping-lists') loadShoppingLists();
  if (id === 'favourites' || id === 'portal-favourites') loadFavourites();
  if (id === 'portal-meals') { initMealDate(); loadTodayMeals(); }
@@ -2334,7 +2334,7 @@ function nav(id) {
 }
 
 // ── MODAL HELPERS ─────────────────────────────────────────────────────────────
-function openModal(id) { const el = document.getElementById(id); el.classList.add('open'); const err = el.querySelector('.modal-err'); if (err) err.remove(); }
+function openModal(id) { const el = document.getElementById(id); el.classList.add('open'); const err = el.querySelector('.modal-err'); if (err) err.remove(); if (id === 'modal-goals') prefillGoalType(); }
 function closeModal(id) { document.getElementById(id).classList.remove('open'); }
 function closeOnOverlay(e) { if(e.target===e.currentTarget) e.currentTarget.classList.remove('open'); }
 function openInviteModal() { openModal('modal-invite'); }
@@ -4666,7 +4666,30 @@ async function saveGoals() {
  renderGoalTargets();
 }
 
+var wpgGoalTouched = false;
+function prefillWpgGoal() {
+ if (wpgGoalTouched) return;
+ const sel = document.getElementById('wpg-goal');
+ if (!sel || !S.goals) return;
+ const saved = S.goals.fitnessGoal;
+ let next = '';
+ if (saved === 'lose_weight' || saved === 'muscle_gain' || saved === 'general_fitness') next = saved;
+ else if (saved === 'maintain') next = 'general_fitness';
+ if (!next) return;
+ sel.value = next;
+}
+var goalTypeTouched = false;
+function prefillGoalType() {
+ if (goalTypeTouched) return;
+ const sel = document.getElementById('goal-type');
+ if (!sel || !S.goals) return;
+ const saved = S.goals.fitnessGoal;
+ if (saved === 'lose_weight' || saved === 'muscle_gain' || saved === 'maintain' || saved === 'general_fitness') sel.value = saved;
+}
+
 function renderGoalTargets() {
+ prefillGoalType();
+ prefillWpgGoal();
  const g = S.goals;
  if (!g) return;
  const el = document.getElementById('portal-goal-banner');
