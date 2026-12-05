@@ -1,0 +1,1651 @@
+{
+ "base": "57e992d4d2965cabacf4098afcbfb43d1cecb579",
+ "note": "names in order from searchFoods(q,100) on 57e992d; Tim Tam rows (added by FM-38) are ignored by the test; spaced X free / no X / without X queries that name an allergen are NOT here; rows = the 57e992d rows (name, serving, grams, source, tags) copied from the FM-38 snapshot so this lock needs no other file",
+ "queries": {
+  "chicken": [
+   "Chicken breast (raw)",
+   "Chicken breast (cooked)",
+   "Chicken thigh (cooked)",
+   "Chicken mince (raw)",
+   "Chicken rice bowl",
+   "Chicken stir fry with rice",
+   "Greek salad with chicken"
+  ],
+  "chicken breast": [
+   "Chicken breast (raw)",
+   "Chicken breast (cooked)",
+   "Chicken thigh (cooked)",
+   "Chicken mince (raw)",
+   "Chicken rice bowl",
+   "Chicken stir fry with rice",
+   "Greek salad with chicken"
+  ],
+  "kangaroo": [
+   "Kangaroo mince"
+  ],
+  "kangaroo mince": [
+   "Kangaroo mince",
+   "Chicken mince (raw)",
+   "Beef mince (lean raw)",
+   "Pork mince"
+  ],
+  "Vegemite": [
+   "Vegemite"
+  ],
+  "vegemite": [
+   "Vegemite"
+  ],
+  "weetbix": [
+   "Weetbix (2 biscuits+milk)"
+  ],
+  "overnight oats": [
+   "Overnight oats",
+   "Rolled oats (dry)",
+   "Oatmeal (cooked)"
+  ],
+  "eggs": [
+   "Eggs (whole)",
+   "Eggs raw",
+   "Egg whites",
+   "Egg white omelette",
+   "Scrambled eggs (2 eggs)"
+  ],
+  "rice": [
+   "Rice cakes (plain)",
+   "Sushi roll (salmon, 6 pcs)",
+   "White rice (cooked)",
+   "Brown rice (cooked)",
+   "Chicken rice bowl",
+   "Chicken stir fry with rice"
+  ],
+  "milk": [
+   "Soy milk",
+   "Full cream milk",
+   "Skim milk",
+   "Protein milk (A2)",
+   "Oat milk",
+   "Almond milk (unsweetened)",
+   "Protein shake (whey+milk)",
+   "Weetbix (2 biscuits+milk)",
+   "Coffee with full cream milk",
+   "Lite milk",
+   "Skim milk per 100 mL",
+   "Reduced fat milk"
+  ],
+  "snack": [
+   "Protein bar (Quest style)",
+   "Rice cakes (plain)",
+   "Almonds",
+   "Cashews"
+  ],
+  "protein": [
+   "Protein bar (Quest style)",
+   "Protein milk (A2)",
+   "Protein shake (whey+milk)",
+   "Protein pancakes",
+   "Chicken breast (raw)",
+   "Chicken breast (cooked)",
+   "Eggs (whole)",
+   "Egg whites",
+   "Firm tofu",
+   "Tempeh",
+   "Seitan",
+   "Edamame (cooked)",
+   "Lentils (cooked)",
+   "Chickpeas (cooked)",
+   "Eggs raw",
+   "Whey protein powder",
+   "Casein protein powder",
+   "Coconut yoghurt with pea protein (vanilla)"
+  ],
+  "coffee": [
+   "Coffee (black, long black)",
+   "Coffee with full cream milk"
+  ],
+  "salmon": [
+   "Salmon fillet",
+   "Poke bowl (salmon)",
+   "Sushi roll (salmon, 6 pcs)"
+  ],
+  "oats": [
+   "Oatmeal (cooked)",
+   "Rolled oats (dry)",
+   "Overnight oats"
+  ],
+  "yoghurt": [
+   "Coconut yoghurt with pea protein (vanilla)",
+   "Greek yoghurt (plain, full fat)",
+   "Greek yoghurt (plain, low fat)",
+   "Chobani Greek yoghurt"
+  ],
+  "banana": [
+   "Banana"
+  ],
+  "bread": [
+   "Sourdough bread",
+   "Wholegrain bread",
+   "White bread"
+  ],
+  "almond": [
+   "Almond milk (unsweetened)",
+   "Almond butter",
+   "Almonds"
+  ],
+  "beef": [
+   "Beef mince (lean raw)",
+   "Beef steak (rump)"
+  ],
+  "tofu": [
+   "Firm tofu"
+  ],
+  "sweet potato": [
+   "Sweet potato (baked)",
+   "Sweet potato raw",
+   "Almond milk (unsweetened)",
+   "White potato (boiled)"
+  ],
+  "broccoli": [
+   "Broccoli",
+   "Broccoli raw"
+  ],
+  "pasta": [
+   "Pasta (cooked)",
+   "Spaghetti (cooked)"
+  ],
+  "cheese": [
+   "Ricotta",
+   "Cottage cheese",
+   "Cheddar cheese"
+  ],
+  "peanut": [
+   "Peanut butter (natural)"
+  ],
+  "vegan": [
+   "Firm tofu",
+   "Tempeh",
+   "Seitan",
+   "Edamame (cooked)",
+   "Lentils (cooked)",
+   "Chickpeas (cooked)",
+   "Soy milk",
+   "Coconut yoghurt with pea protein (vanilla)"
+  ],
+  "breakfast": [
+   "Rolled oats (dry)",
+   "Oatmeal (cooked)",
+   "Scrambled eggs (2 eggs)",
+   "Overnight oats",
+   "Egg white omelette",
+   "Protein pancakes",
+   "Acai bowl",
+   "Weetbix (2 biscuits+milk)"
+  ],
+  "chicken rice": [
+   "Chicken rice bowl",
+   "Chicken stir fry with rice",
+   "Chicken breast (raw)",
+   "Chicken breast (cooked)",
+   "Chicken thigh (cooked)",
+   "Chicken mince (raw)",
+   "White rice (cooked)",
+   "Brown rice (cooked)",
+   "Rice cakes (plain)",
+   "Greek salad with chicken",
+   "Sushi roll (salmon, 6 pcs)"
+  ],
+  "greek": [
+   "Greek yoghurt (plain, full fat)",
+   "Greek yoghurt (plain, low fat)",
+   "Greek salad with chicken",
+   "Chobani Greek yoghurt"
+  ],
+  "subway": [
+   "Subway 6\" Turkey (no sauce)"
+  ],
+  "apple": [
+   "Apple"
+  ],
+  "dairy": [
+   "Greek yoghurt (plain, full fat)",
+   "Greek yoghurt (plain, low fat)",
+   "Chobani Greek yoghurt",
+   "Cottage cheese",
+   "Ricotta",
+   "Cheddar cheese",
+   "Full cream milk",
+   "Skim milk",
+   "Lite milk",
+   "Skim milk per 100 mL",
+   "Reduced fat milk",
+   "Oat milk",
+   "Almond milk (unsweetened)"
+  ],
+  "gluten": [],
+  "nuts": [
+   "Peanut butter (natural)",
+   "Almond butter",
+   "Almonds",
+   "Cashews"
+  ],
+  "nut": [
+   "Coconut yoghurt with pea protein (vanilla)",
+   "Peanut butter (natural)",
+   "Coconut oil",
+   "Coconut water",
+   "Almond butter",
+   "Almonds",
+   "Cashews"
+  ],
+  "soy": [
+   "Soy milk",
+   "Firm tofu",
+   "Tempeh",
+   "Edamame (cooked)"
+  ],
+  "egg": [
+   "Eggs (whole)",
+   "Egg whites",
+   "Egg white omelette",
+   "Eggs raw",
+   "Scrambled eggs (2 eggs)"
+  ],
+  "wheat": [
+   "Seitan"
+  ],
+  "sesame": [],
+  "lactose": [],
+  "shellfish": [],
+  "fish": [
+   "Salmon fillet",
+   "Tuna in water (canned)",
+   "Tuna in springwater",
+   "Barramundi fillet"
+  ],
+  "meat": [
+   "Chicken breast (raw)",
+   "Chicken breast (cooked)",
+   "Chicken thigh (cooked)",
+   "Chicken mince (raw)",
+   "Beef mince (lean raw)",
+   "Beef steak (rump)",
+   "Lamb chops",
+   "Pork mince",
+   "Kangaroo mince"
+  ],
+  "vegetarian": [],
+  "plant based": [],
+  "oat milk": [
+   "Oat milk",
+   "Soy milk",
+   "Full cream milk",
+   "Skim milk",
+   "Protein milk (A2)",
+   "Almond milk (unsweetened)",
+   "Rolled oats (dry)",
+   "Oatmeal (cooked)",
+   "Overnight oats",
+   "Protein shake (whey+milk)",
+   "Weetbix (2 biscuits+milk)",
+   "Coffee with full cream milk",
+   "Lite milk",
+   "Skim milk per 100 mL",
+   "Reduced fat milk"
+  ],
+  "soy milk": [
+   "Soy milk",
+   "Firm tofu",
+   "Tempeh",
+   "Edamame (cooked)",
+   "Full cream milk",
+   "Skim milk",
+   "Protein milk (A2)",
+   "Oat milk",
+   "Almond milk (unsweetened)",
+   "Protein shake (whey+milk)",
+   "Weetbix (2 biscuits+milk)",
+   "Coffee with full cream milk",
+   "Lite milk",
+   "Skim milk per 100 mL",
+   "Reduced fat milk"
+  ],
+  "almond milk": [
+   "Almond milk (unsweetened)",
+   "Soy milk",
+   "Full cream milk",
+   "Skim milk",
+   "Protein milk (A2)",
+   "Oat milk",
+   "Almond butter",
+   "Almonds",
+   "Protein shake (whey+milk)",
+   "Weetbix (2 biscuits+milk)",
+   "Coffee with full cream milk",
+   "Lite milk",
+   "Skim milk per 100 mL",
+   "Reduced fat milk"
+  ],
+  "coconut yoghurt": [
+   "Coconut yoghurt with pea protein (vanilla)",
+   "Greek yoghurt (plain, full fat)",
+   "Greek yoghurt (plain, low fat)",
+   "Chobani Greek yoghurt",
+   "Coconut oil",
+   "Coconut water"
+  ],
+  "no sauce": [
+   "Subway 6\" Turkey (no sauce)",
+   "Quinoa (cooked)"
+  ],
+  "without sauce": [
+   "Subway 6\" Turkey (no sauce)"
+  ],
+  "sugar free": [
+   "Oat milk",
+   "Almond milk (unsweetened)"
+  ],
+  "fat free": [
+   "Greek yoghurt (plain, full fat)",
+   "Greek yoghurt (plain, low fat)",
+   "Oat milk",
+   "Almond milk (unsweetened)",
+   "Avocado",
+   "Peanut butter (natural)",
+   "Almond butter",
+   "Olive oil",
+   "Coconut oil",
+   "Reduced fat milk"
+  ],
+  "free range eggs": [
+   "Eggs (whole)",
+   "Egg whites",
+   "Oat milk",
+   "Almond milk (unsweetened)",
+   "Orange",
+   "Scrambled eggs (2 eggs)",
+   "Egg white omelette",
+   "Orange juice",
+   "Eggs raw"
+  ],
+  "non fat": [
+   "Greek yoghurt (plain, full fat)",
+   "Greek yoghurt (plain, low fat)",
+   "Avocado",
+   "Peanut butter (natural)",
+   "Almond butter",
+   "Olive oil",
+   "Coconut oil",
+   "Reduced fat milk"
+  ],
+  "peanut butter": [
+   "Peanut butter (natural)",
+   "Almond butter"
+  ],
+  "egg white": [
+   "Egg whites",
+   "Egg white omelette",
+   "Eggs (whole)",
+   "White rice (cooked)",
+   "White potato (boiled)",
+   "White bread",
+   "Scrambled eggs (2 eggs)",
+   "Coffee with full cream milk",
+   "Eggs raw"
+  ],
+  "coconut": [
+   "Coconut yoghurt with pea protein (vanilla)",
+   "Coconut oil",
+   "Coconut water"
+  ],
+  "biscuit": [
+   "Weetbix (2 biscuits+milk)"
+  ],
+  "seitan": [
+   "Seitan"
+  ],
+  "tempeh": [
+   "Tempeh"
+  ],
+  "prawns": [
+   "Prawns (cooked)"
+  ],
+  "whey": [
+   "Whey protein powder",
+   "Protein shake (whey+milk)"
+  ],
+  "casein": [
+   "Casein protein powder"
+  ]
+ },
+ "rows": [
+  {
+   "name": "Chicken breast (raw)",
+   "serving": "100g",
+   "servingG": 100,
+   "afcd": null,
+   "src": null,
+   "tags": [
+    "chicken",
+    "meat",
+    "protein"
+   ]
+  },
+  {
+   "name": "Chicken breast (cooked)",
+   "serving": "100g",
+   "servingG": 100,
+   "afcd": null,
+   "src": null,
+   "tags": [
+    "chicken",
+    "meat",
+    "protein"
+   ]
+  },
+  {
+   "name": "Chicken thigh (cooked)",
+   "serving": "100g",
+   "servingG": 100,
+   "afcd": null,
+   "src": null,
+   "tags": [
+    "chicken",
+    "meat"
+   ]
+  },
+  {
+   "name": "Chicken mince (raw)",
+   "serving": "100g",
+   "servingG": 100,
+   "afcd": null,
+   "src": null,
+   "tags": [
+    "chicken",
+    "mince",
+    "meat"
+   ]
+  },
+  {
+   "name": "Beef mince (lean raw)",
+   "serving": "100g",
+   "servingG": 100,
+   "afcd": null,
+   "src": null,
+   "tags": [
+    "beef",
+    "mince",
+    "meat"
+   ]
+  },
+  {
+   "name": "Beef steak (rump)",
+   "serving": "100g",
+   "servingG": 100,
+   "afcd": null,
+   "src": null,
+   "tags": [
+    "beef",
+    "steak",
+    "meat"
+   ]
+  },
+  {
+   "name": "Lamb chops",
+   "serving": "100g",
+   "servingG": 100,
+   "afcd": null,
+   "src": null,
+   "tags": [
+    "lamb",
+    "meat"
+   ]
+  },
+  {
+   "name": "Pork mince",
+   "serving": "100g",
+   "servingG": 100,
+   "afcd": null,
+   "src": null,
+   "tags": [
+    "pork",
+    "mince",
+    "meat"
+   ]
+  },
+  {
+   "name": "Salmon fillet",
+   "serving": "150g fillet",
+   "servingG": 150,
+   "afcd": null,
+   "src": null,
+   "tags": [
+    "salmon",
+    "fish",
+    "seafood"
+   ]
+  },
+  {
+   "name": "Tuna in water (canned)",
+   "serving": "95g can",
+   "servingG": 95,
+   "afcd": null,
+   "src": null,
+   "tags": [
+    "tuna",
+    "fish",
+    "canned"
+   ]
+  },
+  {
+   "name": "Tuna in springwater",
+   "serving": "95g",
+   "servingG": 95,
+   "afcd": null,
+   "src": null,
+   "tags": [
+    "tuna",
+    "fish"
+   ]
+  },
+  {
+   "name": "Barramundi fillet",
+   "serving": "150g",
+   "servingG": 150,
+   "afcd": null,
+   "src": null,
+   "tags": [
+    "fish",
+    "barramundi",
+    "seafood"
+   ]
+  },
+  {
+   "name": "Prawns (cooked)",
+   "serving": "100g",
+   "servingG": 100,
+   "afcd": null,
+   "src": null,
+   "tags": [
+    "prawns",
+    "seafood"
+   ]
+  },
+  {
+   "name": "Eggs (whole)",
+   "serving": "2 eggs (100g)",
+   "servingG": 100,
+   "afcd": null,
+   "src": null,
+   "tags": [
+    "eggs",
+    "protein"
+   ]
+  },
+  {
+   "name": "Egg whites",
+   "serving": "100g",
+   "servingG": 100,
+   "afcd": null,
+   "src": null,
+   "tags": [
+    "eggs",
+    "whites",
+    "protein"
+   ]
+  },
+  {
+   "name": "Whey protein powder",
+   "serving": "1 scoop (30g)",
+   "servingG": 30,
+   "afcd": null,
+   "src": null,
+   "tags": [
+    "protein",
+    "whey",
+    "supplement",
+    "shake"
+   ]
+  },
+  {
+   "name": "Casein protein powder",
+   "serving": "1 scoop (30g)",
+   "servingG": 30,
+   "afcd": null,
+   "src": null,
+   "tags": [
+    "protein",
+    "casein",
+    "supplement"
+   ]
+  },
+  {
+   "name": "Protein bar (Quest style)",
+   "serving": "1 bar (60g)",
+   "servingG": 60,
+   "afcd": null,
+   "src": null,
+   "tags": [
+    "protein",
+    "bar",
+    "snack"
+   ]
+  },
+  {
+   "name": "Firm tofu",
+   "serving": "150g block",
+   "servingG": 150,
+   "afcd": null,
+   "src": "FDC 172475 Tofu, raw, firm, prepared with calcium sulfate",
+   "tags": [
+    "tofu",
+    "soy",
+    "vegan",
+    "protein"
+   ]
+  },
+  {
+   "name": "Tempeh",
+   "serving": "100g",
+   "servingG": 100,
+   "afcd": null,
+   "src": "FDC 174272 Tempeh",
+   "tags": [
+    "tempeh",
+    "soy",
+    "vegan",
+    "protein"
+   ]
+  },
+  {
+   "name": "Seitan",
+   "serving": "100g",
+   "servingG": 100,
+   "afcd": null,
+   "src": "FDC 2012995 Seitan, wheat protein (branded label)",
+   "tags": [
+    "seitan",
+    "wheat",
+    "vegan",
+    "protein"
+   ]
+  },
+  {
+   "name": "Edamame (cooked)",
+   "serving": "1 cup (155g)",
+   "servingG": 155,
+   "afcd": null,
+   "src": "FDC 168411 Edamame, frozen, prepared",
+   "tags": [
+    "edamame",
+    "soy",
+    "vegan",
+    "protein"
+   ]
+  },
+  {
+   "name": "Lentils (cooked)",
+   "serving": "1 cup (198g)",
+   "servingG": 198,
+   "afcd": null,
+   "src": "FDC 172421 Lentils, mature seeds, cooked, boiled, without salt",
+   "tags": [
+    "lentils",
+    "legumes",
+    "vegan",
+    "protein"
+   ]
+  },
+  {
+   "name": "Chickpeas (cooked)",
+   "serving": "1 cup (164g)",
+   "servingG": 164,
+   "afcd": null,
+   "src": "FDC 173757 Chickpeas, mature seeds, cooked, boiled, without salt",
+   "tags": [
+    "chickpeas",
+    "legumes",
+    "vegan",
+    "protein"
+   ]
+  },
+  {
+   "name": "Soy milk",
+   "serving": "250ml cup",
+   "servingG": 250,
+   "afcd": null,
+   "src": "FDC 172446 Soymilk, original and vanilla, unfortified",
+   "tags": [
+    "soy milk",
+    "soy",
+    "vegan",
+    "milk"
+   ]
+  },
+  {
+   "name": "Coconut yoghurt with pea protein (vanilla)",
+   "serving": "150g tub",
+   "servingG": 150,
+   "afcd": null,
+   "src": "FDC 2564115 Greek style coconutmilk yogurt alternative with pea protein (branded label)",
+   "tags": [
+    "yoghurt",
+    "vegan",
+    "pea protein"
+   ]
+  },
+  {
+   "name": "Greek yoghurt (plain, full fat)",
+   "serving": "200g cup",
+   "servingG": 200,
+   "afcd": null,
+   "src": null,
+   "tags": [
+    "yoghurt",
+    "dairy",
+    "greek"
+   ]
+  },
+  {
+   "name": "Greek yoghurt (plain, low fat)",
+   "serving": "200g",
+   "servingG": 200,
+   "afcd": null,
+   "src": null,
+   "tags": [
+    "yoghurt",
+    "dairy",
+    "greek",
+    "low fat"
+   ]
+  },
+  {
+   "name": "Chobani Greek yoghurt",
+   "serving": "170g",
+   "servingG": 170,
+   "afcd": null,
+   "src": null,
+   "tags": [
+    "yoghurt",
+    "chobani",
+    "dairy"
+   ]
+  },
+  {
+   "name": "Cottage cheese",
+   "serving": "200g",
+   "servingG": 200,
+   "afcd": null,
+   "src": null,
+   "tags": [
+    "cottage",
+    "cheese",
+    "dairy"
+   ]
+  },
+  {
+   "name": "Ricotta",
+   "serving": "100g",
+   "servingG": 100,
+   "afcd": null,
+   "src": null,
+   "tags": [
+    "ricotta",
+    "cheese",
+    "dairy"
+   ]
+  },
+  {
+   "name": "Cheddar cheese",
+   "serving": "30g slice",
+   "servingG": 30,
+   "afcd": null,
+   "src": null,
+   "tags": [
+    "cheese",
+    "cheddar",
+    "dairy"
+   ]
+  },
+  {
+   "name": "Full cream milk",
+   "serving": "250ml cup",
+   "servingG": 250,
+   "afcd": null,
+   "src": null,
+   "tags": [
+    "milk",
+    "dairy"
+   ]
+  },
+  {
+   "name": "Skim milk",
+   "serving": "250ml",
+   "servingG": 250,
+   "afcd": null,
+   "src": null,
+   "tags": [
+    "milk",
+    "skim",
+    "dairy"
+   ]
+  },
+  {
+   "name": "Protein milk (A2)",
+   "serving": "200ml",
+   "servingG": 200,
+   "afcd": null,
+   "src": null,
+   "tags": [
+    "milk",
+    "protein",
+    "a2"
+   ]
+  },
+  {
+   "name": "Oat milk",
+   "serving": "200ml",
+   "servingG": 200,
+   "afcd": null,
+   "src": null,
+   "tags": [
+    "oat milk",
+    "dairy free"
+   ]
+  },
+  {
+   "name": "Almond milk (unsweetened)",
+   "serving": "200ml",
+   "servingG": 200,
+   "afcd": null,
+   "src": null,
+   "tags": [
+    "almond",
+    "milk",
+    "dairy free"
+   ]
+  },
+  {
+   "name": "Rolled oats (dry)",
+   "serving": "\u00bd cup (45g)",
+   "servingG": 45,
+   "afcd": null,
+   "src": null,
+   "tags": [
+    "oats",
+    "oatmeal",
+    "carbs",
+    "breakfast"
+   ]
+  },
+  {
+   "name": "Oatmeal (cooked)",
+   "serving": "1 cup (240g)",
+   "servingG": 240,
+   "afcd": null,
+   "src": null,
+   "tags": [
+    "oats",
+    "porridge",
+    "breakfast"
+   ]
+  },
+  {
+   "name": "White rice (cooked)",
+   "serving": "1 cup (186g)",
+   "servingG": 186,
+   "afcd": null,
+   "src": null,
+   "tags": [
+    "rice",
+    "white",
+    "carbs"
+   ]
+  },
+  {
+   "name": "Brown rice (cooked)",
+   "serving": "1 cup (195g)",
+   "servingG": 195,
+   "afcd": null,
+   "src": null,
+   "tags": [
+    "rice",
+    "brown",
+    "carbs"
+   ]
+  },
+  {
+   "name": "Pasta (cooked)",
+   "serving": "1 cup (140g)",
+   "servingG": 140,
+   "afcd": null,
+   "src": null,
+   "tags": [
+    "pasta",
+    "carbs"
+   ]
+  },
+  {
+   "name": "Spaghetti (cooked)",
+   "serving": "1 cup (140g)",
+   "servingG": 140,
+   "afcd": null,
+   "src": null,
+   "tags": [
+    "pasta",
+    "spaghetti",
+    "carbs"
+   ]
+  },
+  {
+   "name": "Quinoa (cooked)",
+   "serving": "1 cup (185g)",
+   "servingG": 185,
+   "afcd": null,
+   "src": null,
+   "tags": [
+    "quinoa",
+    "grain",
+    "carbs"
+   ]
+  },
+  {
+   "name": "Sweet potato (baked)",
+   "serving": "1 medium (150g)",
+   "servingG": 150,
+   "afcd": null,
+   "src": null,
+   "tags": [
+    "sweet potato",
+    "carbs",
+    "veg"
+   ]
+  },
+  {
+   "name": "White potato (boiled)",
+   "serving": "1 medium (150g)",
+   "servingG": 150,
+   "afcd": null,
+   "src": null,
+   "tags": [
+    "potato",
+    "carbs",
+    "veg"
+   ]
+  },
+  {
+   "name": "Sourdough bread",
+   "serving": "1 slice (50g)",
+   "servingG": 50,
+   "afcd": null,
+   "src": null,
+   "tags": [
+    "bread",
+    "sourdough",
+    "carbs"
+   ]
+  },
+  {
+   "name": "Wholegrain bread",
+   "serving": "1 slice (40g)",
+   "servingG": 40,
+   "afcd": null,
+   "src": null,
+   "tags": [
+    "bread",
+    "wholegrain",
+    "carbs"
+   ]
+  },
+  {
+   "name": "White bread",
+   "serving": "1 slice (35g)",
+   "servingG": 35,
+   "afcd": null,
+   "src": null,
+   "tags": [
+    "bread",
+    "white",
+    "carbs"
+   ]
+  },
+  {
+   "name": "Rice cakes (plain)",
+   "serving": "2 cakes (18g)",
+   "servingG": 18,
+   "afcd": null,
+   "src": null,
+   "tags": [
+    "rice cakes",
+    "snack",
+    "carbs"
+   ]
+  },
+  {
+   "name": "Banana",
+   "serving": "1 medium (120g)",
+   "servingG": 120,
+   "afcd": null,
+   "src": null,
+   "tags": [
+    "banana",
+    "fruit"
+   ]
+  },
+  {
+   "name": "Apple",
+   "serving": "1 medium (180g)",
+   "servingG": 180,
+   "afcd": null,
+   "src": null,
+   "tags": [
+    "apple",
+    "fruit"
+   ]
+  },
+  {
+   "name": "Blueberries",
+   "serving": "\u00bd cup (75g)",
+   "servingG": 75,
+   "afcd": null,
+   "src": null,
+   "tags": [
+    "blueberries",
+    "fruit",
+    "berries"
+   ]
+  },
+  {
+   "name": "Strawberries",
+   "serving": "1 cup (150g)",
+   "servingG": 150,
+   "afcd": null,
+   "src": null,
+   "tags": [
+    "strawberries",
+    "fruit",
+    "berries"
+   ]
+  },
+  {
+   "name": "Mixed berries (frozen)",
+   "serving": "1 cup (140g)",
+   "servingG": 140,
+   "afcd": null,
+   "src": null,
+   "tags": [
+    "berries",
+    "frozen",
+    "fruit"
+   ]
+  },
+  {
+   "name": "Mango",
+   "serving": "1 cup (165g)",
+   "servingG": 165,
+   "afcd": null,
+   "src": null,
+   "tags": [
+    "mango",
+    "fruit"
+   ]
+  },
+  {
+   "name": "Orange",
+   "serving": "1 medium (130g)",
+   "servingG": 130,
+   "afcd": null,
+   "src": null,
+   "tags": [
+    "orange",
+    "fruit"
+   ]
+  },
+  {
+   "name": "Avocado",
+   "serving": "\u00bd avocado (100g)",
+   "servingG": 100,
+   "afcd": null,
+   "src": null,
+   "tags": [
+    "avocado",
+    "fat",
+    "fruit"
+   ]
+  },
+  {
+   "name": "Broccoli",
+   "serving": "1 cup (90g)",
+   "servingG": 90,
+   "afcd": null,
+   "src": null,
+   "tags": [
+    "broccoli",
+    "veg",
+    "green"
+   ]
+  },
+  {
+   "name": "Spinach",
+   "serving": "2 cups (60g)",
+   "servingG": 60,
+   "afcd": null,
+   "src": null,
+   "tags": [
+    "spinach",
+    "veg",
+    "green",
+    "salad"
+   ]
+  },
+  {
+   "name": "Mixed salad leaves",
+   "serving": "2 cups (50g)",
+   "servingG": 50,
+   "afcd": null,
+   "src": null,
+   "tags": [
+    "salad",
+    "leaves",
+    "veg",
+    "green"
+   ]
+  },
+  {
+   "name": "Capsicum (red)",
+   "serving": "1 medium (120g)",
+   "servingG": 120,
+   "afcd": null,
+   "src": null,
+   "tags": [
+    "capsicum",
+    "pepper",
+    "veg"
+   ]
+  },
+  {
+   "name": "Tomato",
+   "serving": "1 medium (120g)",
+   "servingG": 120,
+   "afcd": null,
+   "src": null,
+   "tags": [
+    "tomato",
+    "veg"
+   ]
+  },
+  {
+   "name": "Cucumber",
+   "serving": "\u00bd cup (52g)",
+   "servingG": 52,
+   "afcd": null,
+   "src": null,
+   "tags": [
+    "cucumber",
+    "veg"
+   ]
+  },
+  {
+   "name": "Zucchini",
+   "serving": "1 cup (120g)",
+   "servingG": 120,
+   "afcd": null,
+   "src": null,
+   "tags": [
+    "zucchini",
+    "veg"
+   ]
+  },
+  {
+   "name": "Carrot",
+   "serving": "1 medium (80g)",
+   "servingG": 80,
+   "afcd": null,
+   "src": null,
+   "tags": [
+    "carrot",
+    "veg"
+   ]
+  },
+  {
+   "name": "Kale",
+   "serving": "1 cup (67g)",
+   "servingG": 67,
+   "afcd": null,
+   "src": null,
+   "tags": [
+    "kale",
+    "veg",
+    "green"
+   ]
+  },
+  {
+   "name": "Corn (kernels)",
+   "serving": "\u00bd cup (90g)",
+   "servingG": 90,
+   "afcd": null,
+   "src": null,
+   "tags": [
+    "corn",
+    "veg",
+    "carbs"
+   ]
+  },
+  {
+   "name": "Peanut butter (natural)",
+   "serving": "2 tbsp (32g)",
+   "servingG": 32,
+   "afcd": null,
+   "src": null,
+   "tags": [
+    "peanut butter",
+    "fat",
+    "nuts"
+   ]
+  },
+  {
+   "name": "Almond butter",
+   "serving": "2 tbsp (32g)",
+   "servingG": 32,
+   "afcd": null,
+   "src": null,
+   "tags": [
+    "almond butter",
+    "fat",
+    "nuts"
+   ]
+  },
+  {
+   "name": "Almonds",
+   "serving": "30g handful",
+   "servingG": 30,
+   "afcd": null,
+   "src": null,
+   "tags": [
+    "almonds",
+    "nuts",
+    "snack"
+   ]
+  },
+  {
+   "name": "Cashews",
+   "serving": "30g",
+   "servingG": 30,
+   "afcd": null,
+   "src": null,
+   "tags": [
+    "cashews",
+    "nuts",
+    "snack"
+   ]
+  },
+  {
+   "name": "Olive oil",
+   "serving": "1 tbsp (14g)",
+   "servingG": 14,
+   "afcd": null,
+   "src": null,
+   "tags": [
+    "olive oil",
+    "fat",
+    "cooking"
+   ]
+  },
+  {
+   "name": "Coconut oil",
+   "serving": "1 tbsp (14g)",
+   "servingG": 14,
+   "afcd": null,
+   "src": null,
+   "tags": [
+    "coconut oil",
+    "fat",
+    "cooking"
+   ]
+  },
+  {
+   "name": "Chia seeds",
+   "serving": "2 tbsp (24g)",
+   "servingG": 24,
+   "afcd": null,
+   "src": null,
+   "tags": [
+    "chia",
+    "seeds",
+    "fibre"
+   ]
+  },
+  {
+   "name": "Chicken rice bowl",
+   "serving": "1 bowl (~350g)",
+   "servingG": 350,
+   "afcd": null,
+   "src": "per-serving figure converted to per 100 g (57e992d serving figures 450 kcal, 35 g protein, 55 g carbs, 8 g fat, 350 g)",
+   "tags": [
+    "bowl",
+    "meal",
+    "chicken",
+    "rice"
+   ]
+  },
+  {
+   "name": "Scrambled eggs (2 eggs)",
+   "serving": "2 eggs cooked",
+   "servingG": 120,
+   "afcd": null,
+   "src": null,
+   "tags": [
+    "eggs",
+    "scrambled",
+    "breakfast"
+   ]
+  },
+  {
+   "name": "Overnight oats",
+   "serving": "1 jar (~300g)",
+   "servingG": 300,
+   "afcd": null,
+   "src": "USDA FDC 2708383 Oatmeal, regular or quick, made with milk, no added fat (per 100g)",
+   "tags": [
+    "oats",
+    "overnight",
+    "breakfast"
+   ]
+  },
+  {
+   "name": "Protein shake (whey+milk)",
+   "serving": "1 shake (~300ml)",
+   "servingG": 300,
+   "afcd": null,
+   "src": null,
+   "tags": [
+    "shake",
+    "protein",
+    "shake",
+    "drink"
+   ]
+  },
+  {
+   "name": "Chicken stir fry with rice",
+   "serving": "1 plate",
+   "servingG": 400,
+   "afcd": null,
+   "src": "per-serving figure converted to per 100 g (57e992d serving figures 520 kcal, 40 g protein, 60 g carbs, 10 g fat, 400 g)",
+   "tags": [
+    "stir fry",
+    "chicken",
+    "rice",
+    "meal"
+   ]
+  },
+  {
+   "name": "Tuna salad",
+   "serving": "1 bowl",
+   "servingG": 250,
+   "afcd": null,
+   "src": null,
+   "tags": [
+    "tuna",
+    "salad",
+    "meal"
+   ]
+  },
+  {
+   "name": "Egg white omelette",
+   "serving": "3 whites cooked",
+   "servingG": 150,
+   "afcd": null,
+   "src": null,
+   "tags": [
+    "eggs",
+    "omelette",
+    "breakfast"
+   ]
+  },
+  {
+   "name": "Protein pancakes",
+   "serving": "3 pancakes",
+   "servingG": 200,
+   "afcd": null,
+   "src": null,
+   "tags": [
+    "pancakes",
+    "protein",
+    "breakfast"
+   ]
+  },
+  {
+   "name": "Acai bowl",
+   "serving": "1 bowl (~300g)",
+   "servingG": 300,
+   "afcd": null,
+   "src": "per-serving figure converted to per 100 g (57e992d serving figures 380 kcal, 8 g protein, 68 g carbs, 10 g fat, 300 g)",
+   "tags": [
+    "acai",
+    "bowl",
+    "breakfast"
+   ]
+  },
+  {
+   "name": "Poke bowl (salmon)",
+   "serving": "1 bowl (~350g)",
+   "servingG": 350,
+   "afcd": null,
+   "src": "per-serving figure converted to per 100 g (57e992d serving figures 480 kcal, 30 g protein, 55 g carbs, 12 g fat, 350 g)",
+   "tags": [
+    "poke",
+    "bowl",
+    "salmon",
+    "meal"
+   ]
+  },
+  {
+   "name": "Greek salad with chicken",
+   "serving": "1 bowl",
+   "servingG": 350,
+   "afcd": null,
+   "src": "per-serving figure converted to per 100 g (57e992d serving figures 420 kcal, 38 g protein, 12 g carbs, 22 g fat, 350 g)",
+   "tags": [
+    "salad",
+    "chicken",
+    "greek",
+    "meal"
+   ]
+  },
+  {
+   "name": "Subway 6\" Turkey (no sauce)",
+   "serving": "1 sub",
+   "servingG": 220,
+   "afcd": null,
+   "src": null,
+   "tags": [
+    "subway",
+    "turkey",
+    "fast food"
+   ]
+  },
+  {
+   "name": "Sushi roll (salmon, 6 pcs)",
+   "serving": "6 pieces",
+   "servingG": 180,
+   "afcd": null,
+   "src": null,
+   "tags": [
+    "sushi",
+    "salmon",
+    "rice",
+    "japanese"
+   ]
+  },
+  {
+   "name": "Weetbix (2 biscuits+milk)",
+   "serving": "2 biscuits + 200ml milk",
+   "servingG": 230,
+   "afcd": null,
+   "src": "AFCD Release 3 F001844 Breakfast cereal, whole wheat, biscuit, added vitamins and minerals (Sanitarium Weet Bix): 1418 kJ, protein 11.9 g, fat 2.3 g, carbohydrate 61.0 g per 100 g, for 30 g biscuits (this row's 230 g serving minus 200 mL milk). Plus AFCD Release 3 F005621 milk, cow, fluid, reduced fat (~1.5%): 222 kJ, protein 4.7 g, fat 1.4 g, carbohydrate 5.3 g per 100 mL, for 200 mL. Combined serving restated per 100 g.",
+   "tags": [
+    "weetbix",
+    "breakfast",
+    "cereal"
+   ]
+  },
+  {
+   "name": "Coffee (black, long black)",
+   "serving": "250ml",
+   "servingG": 250,
+   "afcd": null,
+   "src": null,
+   "tags": [
+    "coffee",
+    "drink"
+   ]
+  },
+  {
+   "name": "Coffee with full cream milk",
+   "serving": "flat white 200ml",
+   "servingG": 200,
+   "afcd": null,
+   "src": null,
+   "tags": [
+    "coffee",
+    "flat white",
+    "drink"
+   ]
+  },
+  {
+   "name": "Orange juice",
+   "serving": "250ml",
+   "servingG": 250,
+   "afcd": null,
+   "src": null,
+   "tags": [
+    "juice",
+    "orange",
+    "drink"
+   ]
+  },
+  {
+   "name": "Gatorade",
+   "serving": "600ml bottle",
+   "servingG": 600,
+   "afcd": null,
+   "src": null,
+   "tags": [
+    "gatorade",
+    "sports drink"
+   ]
+  },
+  {
+   "name": "Coconut water",
+   "serving": "330ml",
+   "servingG": 330,
+   "afcd": null,
+   "src": null,
+   "tags": [
+    "coconut water",
+    "drink",
+    "hydration"
+   ]
+  },
+  {
+   "name": "Kangaroo mince",
+   "serving": "100g",
+   "servingG": 100,
+   "afcd": "F004790",
+   "src": "AFCD R3 F004790 kangaroo rump raw, proxy for mince (no AFCD mince row). AFCD Release 3",
+   "tags": [
+    "kangaroo",
+    "mince",
+    "meat"
+   ]
+  },
+  {
+   "name": "Eggs raw",
+   "serving": "100g",
+   "servingG": 100,
+   "afcd": "F003729",
+   "src": "AFCD Release 3 F003729 egg, chicken, whole, raw",
+   "tags": [
+    "eggs",
+    "protein"
+   ]
+  },
+  {
+   "name": "Broccoli raw",
+   "serving": "100g",
+   "servingG": 100,
+   "afcd": "F001905",
+   "src": "AFCD Release 3 F001905 broccoli, fresh, raw",
+   "tags": [
+    "broccoli",
+    "veg"
+   ]
+  },
+  {
+   "name": "Baby carrots",
+   "serving": "100g",
+   "servingG": 100,
+   "afcd": "F002266",
+   "src": "AFCD Release 3 F002266 carrot, baby, peeled, fresh, raw",
+   "tags": [
+    "carrot",
+    "veg"
+   ]
+  },
+  {
+   "name": "Sweet potato raw",
+   "serving": "100g",
+   "servingG": 100,
+   "afcd": "F009035",
+   "src": "AFCD Release 3 F009035 sweet potato, orange flesh, peeled, fresh, raw",
+   "tags": [
+    "sweet potato",
+    "veg"
+   ]
+  },
+  {
+   "name": "Lite milk",
+   "serving": "100ml",
+   "servingG": 100,
+   "afcd": "F005614",
+   "src": "AFCD Release 3 F005614 milk, cow, fluid, reduced fat (~1%), per 100 mL",
+   "tags": [
+    "milk",
+    "lite",
+    "dairy"
+   ]
+  },
+  {
+   "name": "Skim milk per 100 mL",
+   "serving": "100ml",
+   "servingG": 100,
+   "afcd": "F005637",
+   "src": "AFCD Release 3 F005637 milk, cow, fluid, skim (~0.15% fat), per 100 mL",
+   "tags": [
+    "milk",
+    "skim",
+    "dairy"
+   ]
+  },
+  {
+   "name": "Reduced fat milk",
+   "serving": "100ml",
+   "servingG": 100,
+   "afcd": "F005621",
+   "src": "AFCD Release 3 F005621 milk, cow, fluid, reduced fat (~1.5%), per 100 mL",
+   "tags": [
+    "milk",
+    "dairy"
+   ]
+  },
+  {
+   "name": "Vegemite",
+   "serving": "100g",
+   "servingG": 100,
+   "afcd": "F008785",
+   "src": "AFCD Release 3 F008785 spread, yeast, vegemite",
+   "tags": [
+    "vegemite",
+    "spread"
+   ]
+  }
+ ]
+}
