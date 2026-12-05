@@ -160,6 +160,8 @@ module.exports = {
     '**/test_eqa_fm38_food_search_v2.js',
     '**/test_eqa_fm38_r1_servings.js',
     '**/test_eqa_fm38_r3_route.js',
+    '**/test_eqa_fm38b_allergen_filter_v2.js',
+    '**/test_eqa_fm38b_r1_allergen_fields.js',
   ],
   testPathIgnorePatterns: ['/node_modules/', '/dist/'],
   collectCoverage: true,
