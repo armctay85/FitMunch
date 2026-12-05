@@ -158,22 +158,142 @@ function scoreAgainst(nameLower, tags, q) {
   return matchCount * 20;
 }
 
-function rowFlagged(food, flag) {
-  const safety = require('./lib/meal-safety');
-  if (safety.flagsInText(food.name).has(flag)) return true;
-  return (food.tags || []).some((t) => safety.flagsInText(String(t)).has(flag));
+// Allergen words a customer can negate, and the safety-layer flags those words mean.
+// "fish" also covers shellfish. "tree nut" is handled in the parser.
+const ALLERGEN_WORD = Object.freeze({
+  gluten: ['gluten'], wheat: ['gluten'], dairy: ['dairy'], lactose: ['dairy'],
+  nut: ['nuts'], nuts: ['nuts'], peanut: ['nuts'], peanuts: ['nuts'],
+  egg: ['eggs'], eggs: ['eggs'], soy: ['soy'], soya: ['soy'],
+  sesame: ['sesame'], shellfish: ['shellfish'], fish: ['fish', 'shellfish'], meat: ['meat'],
+});
+const EIGHT_GROUPS = Object.freeze(['gluten', 'dairy', 'eggs', 'nuts', 'soy', 'sesame', 'shellfish', 'fish']);
+const ALLERGEN_VOCAB = Object.freeze(['gluten', 'dairy', 'nuts', 'eggs', 'soy', 'sesame', 'shellfish', 'fish', 'meat']);
+const TIM_TAM = 'Tim Tam (chocolate biscuit)';
+const WEETBIX = 'Weetbix (2 biscuits+milk)';
+const NEGATION_MARK = new Set(['no', 'without', 'non']);
+
+let allergenFieldsReady = false;
+const textFlagCache = new Map();
+
+function flagsForText(text) {
+  const key = String(text);
+  let set = textFlagCache.get(key);
+  if (!set) {
+    // Lazy require: lib/meal-safety requires this file at load.
+    set = require('./lib/meal-safety').flagsInText(key);
+    textFlagCache.set(key, set);
+  }
+  return set;
 }
 
-function searchFoods(query, limit = 8) {
-  if (typeof query !== 'string') return [];
-  const raw = query.trim();
-  if (raw.length < 2) return [];
-  const q = raw.toLowerCase();
+function rowFlagged(food, flag) {
+  if (flagsForText(food.name).has(flag)) return true;
+  return (food.tags || []).some((t) => flagsForText(String(t)).has(flag));
+}
+
+// allergens is flagsInText(name) exactly. Extra caution (Tim Tam, Weetbix traces) lives only in mayContain.
+// Pack labels for those two rows, and the almond milk pack, were not viewed.
+function allergenSource(food) {
+  const bits = [];
+  if (typeof food.src === 'string' && food.src) {
+    const fdc = (food.src.match(/FDC\s?\d+/) || [''])[0];
+    const key = food.afcd || fdc || food.src.slice(0, 12);
+    bits.push(String(key));
+    if (food.src !== key) bits.push(food.src);
+  } else if (food.afcd) bits.push(String(food.afcd));
+  if (food.name === 'Almond milk (unsweetened)') bits.push('pack label claim');
+  else if (food.name === 'Coconut yoghurt with pea protein (vanilla)' || food.name === 'Soy milk') bits.push('FDC pack label');
+  else if (food.name === TIM_TAM || food.name === WEETBIX) bits.push('AFCD pack label');
+  else if (food.afcd || (typeof food.src === 'string' && /AFCD/i.test(food.src))) bits.push('AFCD');
+  else if (typeof food.src === 'string' && /FDC/i.test(food.src)) bits.push('FDC label');
+  else bits.push('lib/meal-safety and FSANZ PEAL label terms');
+  return bits.join('; ');
+}
+
+function ensureAllergenFields() {
+  if (allergenFieldsReady) return;
+  allergenFieldsReady = true;
+  for (const food of FOODS) {
+    const flags = flagsForText(food.name);
+    food.allergens = ALLERGEN_VOCAB.filter((g) => flags.has(g));
+    food.mayContain = [];
+    food.allergenSrc = allergenSource(food);
+  }
+  for (const name of [TIM_TAM, WEETBIX]) {
+    const food = FOODS.find((f) => f.name === name);
+    if (!food) continue;
+    const have = new Set(food.allergens);
+    food.mayContain = EIGHT_GROUPS.filter((g) => !have.has(g));
+  }
+}
+
+function negationTokens(raw) {
+  return String(raw).toLowerCase().replace(/<[^>]*>/g, ' ').replace(/[^a-z0-9]+/g, ' ').split(/\s+/).filter(Boolean);
+}
+
+function gluedAllergenFlags(token) {
+  if (token.startsWith('non') && token.length > 3) {
+    const rest = token.slice(3);
+    if (rest === 'treenut' || rest === 'treenuts') return ['nuts'];
+    if (ALLERGEN_WORD[rest]) return ALLERGEN_WORD[rest];
+  }
+  if (token.endsWith('free') && token.length > 4) {
+    const rest = token.slice(0, -4);
+    if (rest === 'treenut' || rest === 'treenuts') return ['nuts'];
+    if (ALLERGEN_WORD[rest]) return ALLERGEN_WORD[rest];
+  }
+  return null;
+}
+
+function parseAllergenNegation(raw) {
+  const tokens = negationTokens(raw);
+  const flags = [];
+  const left = [];
+  const add = (list) => { for (const f of list) if (!flags.includes(f)) flags.push(f); };
+  let i = 0;
+  while (i < tokens.length) {
+    const t = tokens[i];
+    const n1 = tokens[i + 1];
+    const n2 = tokens[i + 2];
+    if (NEGATION_MARK.has(t) && n1 === 'tree' && (n2 === 'nut' || n2 === 'nuts')) { add(['nuts']); i += 3; continue; }
+    if (t === 'tree' && (n1 === 'nut' || n1 === 'nuts') && n2 === 'free') { add(['nuts']); i += 3; continue; }
+    if (NEGATION_MARK.has(t) && ALLERGEN_WORD[n1]) { add(ALLERGEN_WORD[n1]); i += 2; continue; }
+    if (ALLERGEN_WORD[t] && n1 === 'free') { add(ALLERGEN_WORD[t]); i += 2; continue; }
+    const glued = gluedAllergenFlags(t);
+    if (glued) { add(glued); i += 1; continue; }
+    left.push(t);
+    i += 1;
+  }
+  if (!flags.length) return null;
+  return { flags, food: left.join(' ') };
+}
+
+function resultLimit(limit) {
+  const n = typeof limit === 'number' ? limit : parseInt(limit, 10);
+  if (!Number.isFinite(n) || n <= 0) return 8;
+  return n;
+}
+
+function toSearchResult(f) {
+  const factor = f.servingG / 100;
+  return {
+    name: f.name,
+    serving: f.serving,
+    servingG: f.servingG,
+    calories: Math.round(f.cal * factor),
+    protein: Math.round(f.p * factor * 10) / 10,
+    carbs: Math.round(f.c * factor * 10) / 10,
+    fat: Math.round(f.f * factor * 10) / 10,
+    per100g: { cal: f.cal, p: f.p, c: f.c, f: f.f },
+  };
+}
+
+function rankedFoods(raw) {
+  const q = String(raw).toLowerCase();
   const spaced = normSpaced(raw);
   const compact = spaced.replace(/ /g, '');
   const freeFlag = punctuatedFreeFlag(raw);
-
-  const scored = FOODS.map(food => {
+  return FOODS.map((food) => {
     const nameLower = food.name.toLowerCase();
     const tags = food.tags || [];
     let score = scoreAgainst(nameLower, tags, q);
@@ -182,24 +302,33 @@ function searchFoods(query, limit = 8) {
       score = Math.max(score, scoreAgainst(normSpaced(food.name).replace(/ /g, ''), tags.map((t) => normSpaced(t).replace(/ /g, '')), compact));
     }
     return { food, score };
-  }).filter(x => x.score > 0 && !(freeFlag && rowFlagged(x.food, freeFlag))).sort((a, b) => b.score - a.score);
+  }).filter((x) => x.score > 0 && !(freeFlag && rowFlagged(x.food, freeFlag))).sort((a, b) => b.score - a.score).map((x) => x.food);
+}
 
-  return scored.slice(0, limit).map(x => {
-    const f = x.food;
-    // Calculate macros for the default serving
-    const factor = f.servingG / 100;
-    return {
-      name: f.name,
-      serving: f.serving,
-      servingG: f.servingG,
-      calories: Math.round(f.cal * factor),
-      protein:  Math.round(f.p   * factor * 10) / 10,
-      carbs:    Math.round(f.c   * factor * 10) / 10,
-      fat:      Math.round(f.f   * factor * 10) / 10,
-      // per100g for custom serving calculation
-      per100g: { cal: f.cal, p: f.p, c: f.c, f: f.f },
-    };
-  });
+function rowCarriesFlag(food, flags) {
+  const have = new Set([...(food.allergens || []), ...(food.mayContain || [])]);
+  return flags.some((f) => have.has(f));
+}
+
+function blockedPack(food, flags) {
+  return (food.name === TIM_TAM || food.name === WEETBIX) && flags.some((f) => EIGHT_GROUPS.includes(f));
+}
+
+function searchFoods(query, limit = 8) {
+  if (typeof query !== 'string') return [];
+  const raw = query.trim();
+  if (raw.length < 2) return [];
+  const cap = resultLimit(limit);
+  ensureAllergenFields();
+  const parsed = parseAllergenNegation(raw);
+  // No allergen negation ("sugar free", "no sauce", "free", "milk"): the FM-38 scorer, unchanged.
+  if (!parsed) return rankedFoods(raw).slice(0, cap).map(toSearchResult);
+  // Bare query ("dairy free"): rows with no name or tag flag, minus Tim Tam and Weetbix for the eight groups.
+  if (!parsed.food) {
+    return FOODS.filter((f) => !parsed.flags.some((flag) => rowFlagged(f, flag)) && !blockedPack(f, parsed.flags)).slice(0, cap).map(toSearchResult);
+  }
+  // Food word left ("dairy free milk"): that plain search, same order, minus allergens or mayContain.
+  return rankedFoods(parsed.food).filter((f) => !rowCarriesFlag(f, parsed.flags) && !blockedPack(f, parsed.flags)).slice(0, cap).map(toSearchResult);
 }
 
 // ── ROUTE ─────────────────────────────────────────────────────────────────────
