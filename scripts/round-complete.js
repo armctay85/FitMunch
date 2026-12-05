@@ -10,7 +10,7 @@ const selfJob = process.env.GITHUB_JOB || 'round-complete';
 const selfRun = String(process.env.GITHUB_RUN_ID || '');
 const WAIT_MS = 20000;
 const GRACE_MS = 90000;
-const DEADLINE_MS = 40 * 60 * 1000;
+const DEADLINE_MS = 110 * 60 * 1000;
 const IGNORE = new Set(['success', 'skipped', 'neutral']);
 const BAD = ['failure', 'cancelled', 'timed_out', 'action_required'];
 
