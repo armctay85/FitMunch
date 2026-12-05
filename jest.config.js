@@ -155,6 +155,8 @@ module.exports = {
     '**/test_eqa_fwc3_guards.js',
     '**/test_eqa_fm_pagefix3_r2.js',
     '**/test_eqa_fm_pagefix3_fm28.js',
+    '**/test_eqa_fm_workout_goal.js',
+    '**/test_eqa_fm_goal_type_prefill.js',
   ],
   testPathIgnorePatterns: ['/node_modules/', '/dist/'],
   collectCoverage: true,
