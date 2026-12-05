@@ -155,6 +155,8 @@ module.exports = {
     '**/test_eqa_fwc3_guards.js',
     '**/test_eqa_fm01_r5a_static.js',
     '**/test_eqa_fm01_r5a_pg.js',
+    '**/test_eqa_fm01_r5a2_k1_conn_drop.js',
+    '**/test_eqa_fm01_r5a2_s1_month_once.js',
   ],
   testPathIgnorePatterns: ['/node_modules/', '/dist/'],
   collectCoverage: true,
