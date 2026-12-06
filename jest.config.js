@@ -173,6 +173,8 @@ module.exports = {
     '**/test_eqa_f1_reused_card_trial.js',
     '**/test_eqa_fm38d_exclusion_matrix.js',
     '**/test_eqa_fm38e_exclusion_extension.js',
+    '**/test_eqa_itemk_checkout_guard.js',
+    '**/test_eqa_itemk_no_live_static.js',
   ],
   testPathIgnorePatterns: ['/node_modules/', '/dist/'],
   collectCoverage: true,
