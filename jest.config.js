@@ -166,6 +166,8 @@ module.exports = {
     '**/test_eqa_fm38_r3_route.js',
     '**/test_eqa_fm38b_allergen_filter_v2.js',
     '**/test_eqa_fm38b_r1_allergen_fields.js',
+    '**/test_eqa_fm_goals_prefill.js',
+    '**/test_eqa_fm38c_dairy_order.js',
   ],
   testPathIgnorePatterns: ['/node_modules/', '/dist/'],
   collectCoverage: true,

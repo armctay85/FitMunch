@@ -1874,11 +1874,11 @@ html.fm-guest #app-gate{align-items:flex-start;min-height:100vh;padding:24px 16p
  <div class="form-row" style="margin-top:10px">
  <div class="form-field">
  <label class="form-label">Daily calories</label>
- <input type="number" id="goal-calories" class="form-input" placeholder="e.g. 2000" min="1000" max="5000"/>
+ <input type="number" id="goal-calories" class="form-input" placeholder="e.g. 2000" min="1000" max="5000" oninput="goalCalTouched=true" onchange="goalCalTouched=true"/>
  </div>
  <div class="form-field">
  <label class="form-label">Protein target (g)</label>
- <input type="number" id="goal-protein" class="form-input" placeholder="e.g. 150" min="50" max="400"/>
+ <input type="number" id="goal-protein" class="form-input" placeholder="e.g. 150" min="50" max="400" oninput="goalProTouched=true" onchange="goalProTouched=true"/>
  </div>
  </div>
  <div class="form-field" style="margin-top:10px">
@@ -2334,7 +2334,7 @@ function nav(id) {
 }
 
 // ── MODAL HELPERS ─────────────────────────────────────────────────────────────
-function openModal(id) { const el = document.getElementById(id); el.classList.add('open'); const err = el.querySelector('.modal-err'); if (err) err.remove(); if (id === 'modal-goals') prefillGoalType(); }
+function openModal(id) { const el = document.getElementById(id); el.classList.add('open'); const err = el.querySelector('.modal-err'); if (err) err.remove(); if (id === 'modal-goals') { prefillGoalType(); prefillGoalNumbers(); } }
 function closeModal(id) { document.getElementById(id).classList.remove('open'); }
 function closeOnOverlay(e) { if(e.target===e.currentTarget) e.currentTarget.classList.remove('open'); }
 function openInviteModal() { openModal('modal-invite'); }
@@ -4686,9 +4686,25 @@ function prefillGoalType() {
  const saved = S.goals.fitnessGoal;
  if (saved === 'lose_weight' || saved === 'muscle_gain' || saved === 'maintain' || saved === 'general_fitness') sel.value = saved;
 }
+var goalCalTouched = false;
+var goalProTouched = false;
+function goalTargetText(v) {
+ const n = typeof v === 'number' ? v : (typeof v === 'string' && v.trim() ? Number(v) : NaN);
+ if (!Number.isFinite(n) || n <= 0) return '';
+ return String(n);
+}
+function prefillGoalNumbers() {
+ const g = S.goals;
+ if (!g) return;
+ const cal = document.getElementById('goal-calories');
+ const pro = document.getElementById('goal-protein');
+ if (cal && !goalCalTouched) { const t = goalTargetText(g.targetCalories); if (t) cal.value = t; }
+ if (pro && !goalProTouched) { const t = goalTargetText(g.targetProtein); if (t) pro.value = t; }
+}
 
 function renderGoalTargets() {
  prefillGoalType();
+ prefillGoalNumbers();
  prefillWpgGoal();
  const g = S.goals;
  if (!g) return;

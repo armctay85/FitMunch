@@ -314,6 +314,28 @@ function blockedPack(food, flags) {
   return (food.name === TIM_TAM || food.name === WEETBIX) && flags.some((f) => EIGHT_GROUPS.includes(f));
 }
 
+// Tags already on a row that name a substitute. Bare "dairy free" and "egg free" only
+// move those rows ahead of the other safe rows. No new tags, and a flagged row stays out.
+const BARE_SUBSTITUTE_TAGS = Object.freeze({
+  dairy: ['dairy free', 'vegan'],
+  eggs: ['vegan', 'pea protein', 'plant protein', 'plant-protein'],
+});
+
+function bareSubstituteFirst(rows, flags) {
+  if (!flags.some((f) => BARE_SUBSTITUTE_TAGS[f])) return rows;
+  const lead = [];
+  const rest = [];
+  for (const food of rows) {
+    const tags = (food.tags || []).map((t) => String(t).toLowerCase());
+    const sub = flags.some((f) => {
+      const want = BARE_SUBSTITUTE_TAGS[f];
+      return want && tags.some((t) => want.includes(t));
+    });
+    (sub ? lead : rest).push(food);
+  }
+  return lead.concat(rest);
+}
+
 function searchFoods(query, limit = 8) {
   if (typeof query !== 'string') return [];
   const raw = query.trim();
@@ -323,9 +345,10 @@ function searchFoods(query, limit = 8) {
   const parsed = parseAllergenNegation(raw);
   // No allergen negation ("sugar free", "no sauce", "free", "milk"): the FM-38 scorer, unchanged.
   if (!parsed) return rankedFoods(raw).slice(0, cap).map(toSearchResult);
-  // Bare query ("dairy free"): rows with no name or tag flag, minus Tim Tam and Weetbix for the eight groups.
+  // Bare query ("dairy free"): same safe rows as FM-38b, then already-tagged substitutes first.
   if (!parsed.food) {
-    return FOODS.filter((f) => !parsed.flags.some((flag) => rowFlagged(f, flag)) && !blockedPack(f, parsed.flags)).slice(0, cap).map(toSearchResult);
+    const rows = FOODS.filter((f) => !parsed.flags.some((flag) => rowFlagged(f, flag)) && !blockedPack(f, parsed.flags));
+    return bareSubstituteFirst(rows, parsed.flags).slice(0, cap).map(toSearchResult);
   }
   // Food word left ("dairy free milk"): that plain search, same order, minus allergens or mayContain.
   return rankedFoods(parsed.food).filter((f) => !rowCarriesFlag(f, parsed.flags) && !blockedPack(f, parsed.flags)).slice(0, cap).map(toSearchResult);
