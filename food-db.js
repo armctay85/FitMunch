@@ -160,8 +160,11 @@ function scoreAgainst(nameLower, tags, q) {
 
 // Allergen words a customer can negate, and the safety-layer flags those words mean.
 // "fish" also covers shellfish. "tree nut" is handled in the parser.
+// milk, cheese, yoghurt and yogurt map to dairy only when an exclusion frame consumes
+// them. A plain "milk", "cheese" or "yoghurt" search has no frame, so it stays plain.
 const ALLERGEN_WORD = Object.freeze({
   gluten: ['gluten'], wheat: ['gluten'], dairy: ['dairy'], lactose: ['dairy'],
+  milk: ['dairy'], cheese: ['dairy'], yoghurt: ['dairy'], yogurt: ['dairy'],
   nut: ['nuts'], nuts: ['nuts'], peanut: ['nuts'], peanuts: ['nuts'],
   egg: ['eggs'], eggs: ['eggs'], soy: ['soy'], soya: ['soy'],
   sesame: ['sesame'], shellfish: ['shellfish'], fish: ['fish', 'shellfish'], meat: ['meat'],
@@ -227,8 +230,58 @@ function ensureAllergenFields() {
   }
 }
 
+// "&" and commas stay as list joins. Other punctuation (hyphens) splits, so "milk-free" is "milk free".
+const LIST_JOIN = new Set(['and', '&', ',']);
+
 function negationTokens(raw) {
-  return String(raw).toLowerCase().replace(/<[^>]*>/g, ' ').replace(/[^a-z0-9]+/g, ' ').split(/\s+/).filter(Boolean);
+  let s = String(raw).toLowerCase().replace(/<[^>]*>/g, ' ');
+  s = s.replace(/&/g, ' & ').replace(/,/g, ' , ');
+  s = s.replace(/[^a-z0-9&,\s]+/g, ' ');
+  return s.split(/\s+/).filter(Boolean);
+}
+
+function allergenAt(tokens, i) {
+  const t = tokens[i];
+  const n1 = tokens[i + 1];
+  if (t === 'tree' && (n1 === 'nut' || n1 === 'nuts')) return { flags: ['nuts'], next: i + 2 };
+  const flags = ALLERGEN_WORD[t];
+  if (flags) return { flags, next: i + 1 };
+  return null;
+}
+
+// One allergen, or several joined by "and", "&", commas, and a repeated "no" ("and no").
+function matchAllergenList(tokens, i) {
+  const first = allergenAt(tokens, i);
+  if (!first) return null;
+  const flags = first.flags.slice();
+  let j = first.next;
+  while (j < tokens.length) {
+    let k = j;
+    if (!LIST_JOIN.has(tokens[k])) break;
+    while (k < tokens.length && LIST_JOIN.has(tokens[k])) k += 1;
+    if (NEGATION_MARK.has(tokens[k])) k += 1;
+    const nxt = allergenAt(tokens, k);
+    if (!nxt) break;
+    flags.push(...nxt.flags);
+    j = nxt.next;
+  }
+  return { flags, next: j };
+}
+
+// Drop a leftover "and" or comma so it cannot become the food term. Keep "and" between two real food words.
+function foodWords(left) {
+  const out = [];
+  for (let i = 0; i < left.length; i++) {
+    const t = left[i];
+    if (!LIST_JOIN.has(t)) { out.push(t); continue; }
+    const prev = out.length ? out[out.length - 1] : '';
+    let next = '';
+    for (let k = i + 1; k < left.length; k++) {
+      if (!LIST_JOIN.has(left[k])) { next = left[k]; break; }
+    }
+    if (prev && next && t !== ',') out.push(t);
+  }
+  return out.join(' ');
 }
 
 function gluedAllergenFlags(token) {
@@ -254,18 +307,35 @@ function parseAllergenNegation(raw) {
   while (i < tokens.length) {
     const t = tokens[i];
     const n1 = tokens[i + 1];
-    const n2 = tokens[i + 2];
-    if (NEGATION_MARK.has(t) && n1 === 'tree' && (n2 === 'nut' || n2 === 'nuts')) { add(['nuts']); i += 3; continue; }
-    if (t === 'tree' && (n1 === 'nut' || n1 === 'nuts') && n2 === 'free') { add(['nuts']); i += 3; continue; }
-    if (NEGATION_MARK.has(t) && ALLERGEN_WORD[n1]) { add(ALLERGEN_WORD[n1]); i += 2; continue; }
-    if (ALLERGEN_WORD[t] && n1 === 'free') { add(ALLERGEN_WORD[t]); i += 2; continue; }
+    // "free from X" / "free from X and Y" (also "free from tree nuts").
+    if (t === 'free' && n1 === 'from') {
+      const list = matchAllergenList(tokens, i + 2);
+      if (list) { add(list.flags); i = list.next; continue; }
+    }
+    // "no X", "without X", "non X", including a list ("no X and Y", "without X, Y").
+    if (NEGATION_MARK.has(t)) {
+      const list = matchAllergenList(tokens, i + 1);
+      if (list) { add(list.flags); i = list.next; continue; }
+    }
+    // "X free" / "X and Y free" / "X, free". A comma or "&" before "free" is punctuation
+    // ("gluten, free"), not a second allergen. Not "X free from ...": that "free" starts the next frame.
+    const list = matchAllergenList(tokens, i);
+    if (list) {
+      let at = list.next;
+      while (tokens[at] === ',' || tokens[at] === '&') at += 1;
+      if (tokens[at] === 'free' && tokens[at + 1] !== 'from') {
+        add(list.flags);
+        i = at + 1;
+        continue;
+      }
+    }
     const glued = gluedAllergenFlags(t);
     if (glued) { add(glued); i += 1; continue; }
     left.push(t);
     i += 1;
   }
   if (!flags.length) return null;
-  return { flags, food: left.join(' ') };
+  return { flags, food: foodWords(left) };
 }
 
 function resultLimit(limit) {
