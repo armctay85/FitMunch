@@ -19,7 +19,8 @@ const PROTECTED = {
   'package.json': '8d6212f5024f1c1083d94a8973985cfb3fc618cdce63e404ecb953f6f304c76b',
   'package-lock.json': '8a5b0ee75acd68b4bc00954bf769b46dae4ad46f09676f4c42cd9fcf1a150602',
   'lib/funnel-events.js': '08dc1022da62e14b220a08be425005b8b352f0404e7d9afa21dda444319f5d7a',
-  'lib/stripe-webhook.js': 'a2c5ae3940b252c8a2c2815236653f6725518ae7530e80093fc649f02d852768',
+  // F1 re-baselined this file: the card is fingerprinted before the subscription exists.
+  'lib/stripe-webhook.js': 'dfe2775666c0761355d91e336dac61317644ce9baa2a39b3d7feef00cda28766',
   'lib/ai-client.js': 'e3ff390ab6d06f619c62f39941bf39f44e05b59223dc0c01e081421f5493adba',
   'lib/webhook-retry-alert.js': '3fec48ca7b7f804dc10541d3c30b610716cde11a511927a47ae61ce52aeab4af',
   'lib/session-token.js': 'bd4119260254f323005dfc434aa0a51690cdf24680f1bcf0411e8b253430225d',

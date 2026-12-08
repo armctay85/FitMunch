@@ -337,7 +337,7 @@ describe('webhook brand filter and idempotency', () => {
     };
     try {
       expect((await postEvent(event)).status).toBe(200);
-      expect(fake.subscriptions.update).toHaveBeenCalledWith('sub_rc', { trial_end: 'now', proration_behavior: 'none' });
+      expect(fake.subscriptions.update).not.toHaveBeenCalled();
       expect(sendWelcomeEmail).toHaveBeenCalledWith('rc@example.com', 'Rc', 'Premium', undefined, { trial: false, trialEnded: true });
       const steps = scheduled.mock.calls.map((c) => c[0] && (c[0].eventType || (c[0].eventData && c[0].eventData.step)));
       expect(steps).not.toContain('trial_started');

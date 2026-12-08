@@ -309,7 +309,9 @@ describe('POST /api/checkout pay path', () => {
     expect(created).toHaveLength(1);
     expect(created[0].params.adaptive_pricing).toEqual({ enabled: false });
     expect(created[0].params.payment_method_collection).toBe('always');
-    expect(created[0].params.subscription_data.trial_period_days).toBe(14);
+    expect(created[0].params.mode).toBe('setup');
+    expect(created[0].params.metadata.fm_card_setup).toBe('1');
+    expect(created[0].params.subscription_data.trial_period_days).toBeUndefined();
     expect(created[0].params.branding_settings.display_name).toBe('FitMunch');
     expect(created[0].params.locale).toBe('en-GB');
     expect(created[0].params.line_items[0].price).toBe(PRICE_IDS.premium);

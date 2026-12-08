@@ -253,8 +253,9 @@ describe('checkout duplicate harness', () => {
     expect(o.checkout_sessions_created).toBe(1);
     expect(o.charges_today_AUD).toBe(0);
     expect(o.charges_at_trial_end_AUD).toBe(19.99);
-    expect(fake.S.sessions[0].params.mode).toBe('subscription');
-    expect(fake.S.sessions[0].params.subscription_data.trial_period_days).toBe(14);
+    expect(fake.S.sessions[0].params.mode).toBe('setup');
+    expect(fake.S.sessions[0].params.metadata.fm_card_setup).toBe('1');
+    expect(fake.S.sessions[0].params.subscription_data.trial_period_days).toBeUndefined();
     expect(fake.S.sessions[0].params.line_items[0].price).toBe(PRICE_IDS.premium);
     expect(fake.rawRequest.mock.calls[0][3].idempotencyKey).toEqual(expect.stringContaining(PRICE_IDS.premium));
     expect(fake.rawRequest.mock.calls[0][3].idempotencyKey).toEqual(expect.stringContaining('cus_existing'));
@@ -511,7 +512,8 @@ describe('checkout entry guards', () => {
     expect(first.body.url).toBeTruthy();
     expect(second.body.url).toBe(first.body.url);
     expect(fake.S.sessions).toHaveLength(1);
-    expect(fake.S.sessions[0].params.subscription_data.trial_period_days).toBe(14);
+    expect(fake.S.sessions[0].params.mode).toBe('setup');
+    expect(fake.S.sessions[0].params.subscription_data.trial_period_days).toBeUndefined();
     expect(fake.S.sessions[0].params.line_items[0].price).toBe(PRICE_IDS.premium);
 
     fake.complete(fake.S.sessions[0].id);
@@ -694,7 +696,9 @@ describe('unauthenticated checkout privacy', () => {
     expect(fake.S.sessions).toHaveLength(1);
     expect(fake.S.sessions[0].customer).not.toBe('cus_victim');
     expect(JSON.stringify(fake.S.sessions[0].params)).not.toMatch(/allow_redisplay|saved_payment_method|pm_saved_card|cus_victim/);
-    expect(fake.S.sessions[0].params.subscription_data.trial_period_days).toBe(14);
+    expect(fake.S.sessions[0].params.mode).toBe('setup');
+    expect(fake.S.sessions[0].params.metadata.priceId).toBe(PRICE_IDS.premium);
+    expect(fake.S.sessions[0].params.subscription_data.trial_period_days).toBeUndefined();
     expect(res.body).toEqual({ success: true, url: fake.S.sessions[0].url, id: fake.S.sessions[0].id, trial: true });
   });
 
@@ -1142,9 +1146,10 @@ describe('email-first trial and yearly Premium', () => {
     const params = fake.S.sessions[0].params;
     expect(params.success_url).toBe('https://www.fitmunch.com.au/success.html?session_id={CHECKOUT_SESSION_ID}');
     expect(params.cancel_url).toBe('https://www.fitmunch.com.au/login.html?plan=premium&cancelled=1#register');
+    expect(params.mode).toBe('setup');
     expect(params.line_items[0].price).toBe(PRICE_IDS.premium);
     expect(params.payment_method_collection).toBe('always');
-    expect(params.subscription_data.trial_period_days).toBe(14);
+    expect(params.subscription_data.trial_period_days).toBeUndefined();
   });
 
   test('a double submit makes one customer and one session, never on an existing customer', async () => {
@@ -1183,9 +1188,11 @@ describe('email-first trial and yearly Premium', () => {
       .send({ email: 'yr@example.com', plan: 'premium-annual', nonce: 'yr-1' })
       .expect(200);
     const params = fake.S.sessions[0].params;
+    expect(params.mode).toBe('setup');
     expect(params.line_items[0].price).toBe(ANNUAL);
     expect(params.metadata.plan).toBe('premium-annual');
-    expect(params.subscription_data.trial_period_days).toBe(14);
+    expect(params.metadata.priceId).toBe(ANNUAL);
+    expect(params.subscription_data.trial_period_days).toBeUndefined();
     expect(params.cancel_url).toContain('billing=annual');
     expect(planForPriceId(ANNUAL)).toBe('premium-annual');
     expect(tierForPriceId(ANNUAL)).toBe('premium');
@@ -1297,7 +1304,7 @@ describe('trial guard (Elite QA PR 78 M1)', () => {
         const res = await request(app).post('/api/quick-checkout').send({ email, plan, nonce: `m-${email}` }).expect(200);
         expect(fake.S.sessions).toHaveLength(1);
         const params = fake.S.sessions[0].params;
-        expect(params.mode).toBe('subscription');
+        expect(params.mode).toBe(used ? 'subscription' : 'setup');
         expect(params.line_items).toHaveLength(1);
         expect(params.line_items[0].price).toBe(plan === 'premium' ? PRICE_IDS.premium : YEARLY);
         if (used) {
@@ -1305,7 +1312,9 @@ describe('trial guard (Elite QA PR 78 M1)', () => {
           expect(params.metadata.trial).toBe('0');
           expect(res.body.trial).toBe(false);
         } else {
-          expect(params.subscription_data.trial_period_days).toBe(14);
+          expect(params.metadata.fm_card_setup).toBe('1');
+          expect(params.subscription_data.trial_period_days).toBeUndefined();
+          expect(res.body.trial).toBe(true);
         }
       });
     }
@@ -1318,8 +1327,11 @@ describe('trial guard (Elite QA PR 78 M1)', () => {
   test('another brand on the shared Stripe account does not block a FitMunch trial', async () => {
     fake.S.customers.push({ id: 'cus_w', email: 'w@example.com', created: 1, metadata: { brand: 'wipper', product: 'wipper' } });
     fake.S.subs.push({ id: 'sub_w', customer: 'cus_w', status: 'active', trial_start: 1, items: { data: [{ price: { id: 'price_wipper' } }] }, metadata: { product: 'wipper' } });
-    await start('w@example.com').expect(200);
-    expect(fake.S.sessions[0].params.subscription_data.trial_period_days).toBe(14);
+    const res = await start('w@example.com').expect(200);
+    expect(res.body.trial).toBe(true);
+    expect(fake.S.sessions[0].params.mode).toBe('setup');
+    expect(fake.S.sessions[0].params.metadata.plan).toBe('premium');
+    expect(fake.S.sessions[0].params.subscription_data.trial_period_days).toBeUndefined();
   });
 
   test('a Stripe failure is a generic error with no account detail', async () => {
@@ -1347,7 +1359,7 @@ describe('trial guard (Elite QA PR 78 M1)', () => {
     fake.subscriptions.update = jest.fn(async (id, p) => ({ id, ...p }));
     const ended = await endReusedCardTrial(fake, { subscription: 'sub_second', metadata: { plan: 'premium' } }, 'premium');
     expect(ended).toBe(true);
-    expect(fake.subscriptions.update).toHaveBeenCalledWith('sub_second', { trial_end: 'now', proration_behavior: 'none' });
+    expect(fake.subscriptions.update).not.toHaveBeenCalled();
     expect(fake.customers.update).toHaveBeenCalledWith('cus_second', { metadata: { fm_trial_card: 'fpSAME', fm_trial_used: '1' } });
   });
 

@@ -1395,19 +1395,34 @@ app.post('/api/stripe/customers', stripeCustomersIpLimiter, stripeCustomersUserL
   }
 });
 
-async function checkoutTrialEndsAt(session) {
-  if (!session || session.metadata?.trial === '0') return '';
+async function subscriptionForSuccessPage(session) {
+  if (!session) return null;
   const embedded = session.subscription && typeof session.subscription === 'object' ? session.subscription : null;
   const subId = typeof session.subscription === 'string' ? session.subscription : (embedded && embedded.id) || '';
-  let sub = embedded;
   if (subId && typeof stripe?.subscriptions?.retrieve === 'function') {
     try {
       const live = await stripe.subscriptions.retrieve(subId);
-      if (live) sub = live;
+      if (live) return live;
     } catch (_) {
-      return '';
+      return null;
     }
   }
+  if (embedded && embedded.status) return embedded;
+  const customerId = typeof session.customer === 'string' ? session.customer : session.customer?.id;
+  if (!customerId || typeof stripe?.subscriptions?.list !== 'function') return null;
+  try {
+    const listed = await stripe.subscriptions.list({ customer: customerId, status: 'all', limit: 100 });
+    const live = (listed?.data || []).filter((sub) =>
+      sub && (sub.status === 'trialing' || sub.status === 'active') && subscriptionMatchesAllowlist(sub)
+    );
+    live.sort((a, b) => (b.created || 0) - (a.created || 0) || String(b.id || '').localeCompare(String(a.id || '')));
+    return live[0] || null;
+  } catch (_) {
+    return null;
+  }
+}
+
+function trialEndIso(sub) {
   if (!sub || sub.status !== 'trialing' || !sub.trial_end) return '';
   if (!subscriptionMatchesAllowlist(sub)) return '';
   const date = new Date(Number(sub.trial_end) * 1000);
@@ -1436,14 +1451,16 @@ app.get('/api/checkout/session', async (req, res) => {
       session.status === 'complete' &&
       !sessionLoggedInUserId(session)
     );
+    const sub = await subscriptionForSuccessPage(session);
+    const trialEndsAt = trialEndIso(sub);
+    const noTrialSub = Boolean(sub && sub.status === 'active' && !sub.trial_end);
     const body = {
       plan: session.metadata?.plan || null,
       planLabel: session.metadata?.plan || null,
       paymentStatus: session.payment_status,
       guestCheckout,
-      trial: session.metadata?.trial !== '0',
+      trial: trialEndsAt ? true : (noTrialSub || session.metadata?.trial === '0' ? false : session.metadata?.trial !== '0'),
     };
-    const trialEndsAt = await checkoutTrialEndsAt(session);
     if (trialEndsAt) body.trialEndsAt = trialEndsAt;
     res.json(body);
   } catch (e) {

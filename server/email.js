@@ -101,6 +101,8 @@ async function sendWelcomeEmail(customerEmail, customerName, planLabel, claimUrl
   const subject = isPt
     ? `Welcome to FitMunch ${label}`
     : 'Welcome to FitMunch Premium';
+  const pricePhrase = /year/i.test(String(planLabel || '')) ? 'A$149.99 a year' : 'A$19.99 a month';
+  const trialOffer = 'Your 14-day free trial has started, then A$19.99 a month (or A$149.99 a year), cancel anytime.';
 
   const nextSteps = isPt
     ? `<ol style="margin:0;padding-left:20px;color:#0c1210;line-height:1.8">
@@ -130,7 +132,7 @@ async function sendWelcomeEmail(customerEmail, customerName, planLabel, claimUrl
   <div style="background:#07130d;padding:32px 28px">
     <div style="font-family:system-ui,sans-serif;font-size:18px;font-weight:800;color:#fff;letter-spacing:-0.03em">Fit<span style="color:#1f9d4a">Munch</span></div>
     <h1 style="font-family:system-ui,sans-serif;color:#fff;margin:16px 0 0;font-size:24px;letter-spacing:-0.03em">You're in.</h1>
-    <p style="color:rgba(238,242,238,0.75);margin:8px 0 0;font-size:15px">${trial ? `Your ${label} trial is live. No charge until the trial ends.` : `Your ${label} subscription has started. Your first charge is today.`}</p>
+    <p style="color:rgba(238,242,238,0.75);margin:8px 0 0;font-size:15px">${trial ? `Your ${label} trial is live. ${trialOffer} No charge until the trial ends.` : `Your ${label} subscription has started. Your first charge is today. ${pricePhrase}. Cancel anytime.`}</p>
   </div>
   <div style="padding:28px">
     <p style="font-size:16px;color:#0c1210">Hi ${escapeHtml(name)},</p>
@@ -159,7 +161,7 @@ async function sendWelcomeEmail(customerEmail, customerName, planLabel, claimUrl
 
   const bodyText = `Hi ${name},
 
-${trialEnded ? reusedCopy + '\n\n' : ''}Thanks for starting FitMunch ${label}. ${trial ? 'Your trial is live.' : 'Your subscription has started and your first charge is today.'}
+${trialEnded ? reusedCopy + '\n\n' : ''}Thanks for starting FitMunch ${label}. ${trial ? `Your trial is live. ${trialOffer}` : `Your subscription has started and your first charge is today. ${pricePhrase}. Cancel anytime.`}
 ${attachText}
 
 Open dashboard: ${dashboardUrl}

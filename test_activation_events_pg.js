@@ -218,10 +218,7 @@ maybe('activation events (postgres)', () => {
     expect((await postEvent(checkoutEvent('evt_act_reused', {}))).status).toBe(200);
     await activation.whenActivationIdle();
     expect(await eventsFor(TRIAL)).toEqual([]);
-    expect(stub.subscriptions.update).toHaveBeenCalledWith('sub_act_trial', {
-      trial_end: 'now',
-      proration_behavior: 'none',
-    });
+    expect(stub.subscriptions.update).not.toHaveBeenCalled();
     expect(stub.charges.create).not.toHaveBeenCalled();
 
     const pool = getPool();
