@@ -1,0 +1,44 @@
+name: iOS paywall EQA static locks
+
+# EQA LOCKED (Sun 6 Dec 2026, Elite QA). Commit UNCHANGED at .github/workflows/ios-paywall-ci-locks.yml in the step 0 lock-only commit.
+# Runs every EQA paywall static lock with node only (no simulator, no secrets): paywall rows, b12 paywall-id rows, and the C1/C2/C3 CI-cause rows.
+on:
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.head_ref || github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  paywall-locks:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+
+      - name: Use Node.js 20
+        uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        with:
+          node-version: "20"
+
+      - name: Run EQA paywall locks
+        run: |
+          set -o pipefail
+          mkdir -p artifacts/paywall-locks
+          node eqa/eqa_ios_paywall_run.js . | tee artifacts/paywall-locks/paywall-run.txt
+          node eqa/eqa_ios_paywall_ci_r2.js . | tee artifacts/paywall-locks/ci-r2.txt
+
+      - name: Upload lock output
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: paywall-locks-${{ github.sha }}
+          path: |
+            artifacts/paywall-locks/
+            !**/DerivedData/**
+          if-no-files-found: error
+          retention-days: 14
