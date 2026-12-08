@@ -140,7 +140,7 @@ final class FlowRecordingUITests: XCTestCase {
         let passwordField = app.secureTextFields["auth-password"]
         XCTAssertTrue(passwordField.waitForExistence(timeout: 4), "Password field missing")
         passwordField.tap()
-        passwordField.typeText(password)
+        pasteSecret(password, into: passwordField, in: app)
         if app.keyboards.buttons["Done"].exists {
             app.keyboards.buttons["Done"].tap()
         } else if app.keyboards.buttons["Return"].exists {

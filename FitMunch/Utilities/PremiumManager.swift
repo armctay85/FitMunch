@@ -291,10 +291,13 @@ class PremiumManager: ObservableObject {
 
     private func plansFromOfferings() async -> LoadedPlans {
         do {
+            Logger(subsystem: "com.fitmunch.app", category: "storekit")
+                .notice("Requesting offering \(Constants.Offerings.primary, privacy: .public)")
             let offerings = try await Purchases.shared.offerings()
-            let offering = offerings.current
-                ?? offerings.offering(identifier: Constants.Offerings.main)
+            let offering = offerings.offering(identifier: Constants.Offerings.primary)
             guard let offering else { return LoadedPlans() }
+            Logger(subsystem: "com.fitmunch.app", category: "storekit")
+                .notice("Loaded offering \(Constants.Offerings.primary, privacy: .public)")
 
             let packages = offering.availablePackages
             let ids = PaywallCatalog.selectSellableIds(
