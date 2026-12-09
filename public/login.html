@@ -288,9 +288,9 @@ input{border-radius:12px;min-height:48px}
  <div class="logo-text">Fit<span>Munch</span></div>
  </div>
 
- <div id="premium-intent" style="display:none;margin-bottom:18px;padding:12px 14px;border:1px solid rgba(31,157,74,.35);background:rgba(31,157,74,.1);border-radius:4px">
+ <div id="premium-intent" style="margin-bottom:18px;padding:12px 14px;border:1px solid rgba(31,157,74,.35);background:rgba(31,157,74,.1);border-radius:4px">
  <div style="font-family:'Bricolage Grotesque','Bricolage Grotesque Fallback',system-ui,sans-serif;font-size:.78rem;font-weight:700;color:var(--green);letter-spacing:.04em;text-transform:uppercase;margin-bottom:4px">Premium trial</div>
- <div style="font-size:.85rem;color:var(--sub);line-height:1.45">Create your account, then secure card payment opens. 14-day trial, then A$19.99 a month. Cancel anytime.</div>
+ <div style="font-size:.85rem;color:var(--sub);line-height:1.45">14-day free trial, then A$19.99 a month. Cancel anytime. If this email or this card has already had a FitMunch trial, you'll be charged A$19.99 today.</div>
  </div>
  <div id="free-intent" style="display:none;margin-bottom:18px;padding:12px 14px;border:1px solid var(--border);background:#0a1610;border-radius:4px">
  <div style="font-family:'Bricolage Grotesque','Bricolage Grotesque Fallback',system-ui,sans-serif;font-size:.78rem;font-weight:700;color:var(--sub);letter-spacing:.04em;text-transform:uppercase;margin-bottom:4px">Free account</div>
@@ -426,7 +426,7 @@ input{border-radius:12px;min-height:48px}
    <div><dt>Plan</dt><dd id="review-plan">Premium</dd></div>
    <div><dt>Price</dt><dd id="review-price">A$19.99 a month</dd></div>
    <div><dt>Today</dt><dd id="review-today">A$0</dd></div>
-   <div><dt>Trial</dt><dd id="review-terms">14-day free trial. Cancel anytime.</dd></div>
+   <div><dt>Trial</dt><dd id="review-terms">14-day free trial, then A$19.99 a month. Cancel anytime. If this email or this card has already had a FitMunch trial, you'll be charged A$19.99 today.</dd></div>
    <div><dt>First billing date</dt><dd id="review-date"></dd></div>
   </dl>
   <p id="review-cancel">Cancel before that date and you are not charged.</p>
@@ -473,6 +473,8 @@ input{border-radius:12px;min-height:48px}
  const premiumCheckoutPlan = annualBilling ? 'premium-annual' : 'premium';
  // Same length as TRIAL_PERIOD_DAYS in lib/fitmunch-checkout.js. Do not change it here.
  const TRIAL_DAYS = 14;
+ const TRIAL_TERMS_MONTHLY = "14-day free trial, then A$19.99 a month. Cancel anytime. If this email or this card has already had a FitMunch trial, you'll be charged A$19.99 today.";
+ const TRIAL_TERMS_YEARLY = "14-day free trial, then A$149.99 a year. Cancel anytime. If this email or this card has already had a FitMunch trial, you'll be charged A$149.99 today.";
  // Email-first trial: a signed-out Premium visitor gives only an email, pays
  // secure card payment straight away, then sets a password from the emailed link.
  let emailFirst = false;
@@ -503,13 +505,8 @@ input{border-radius:12px;min-height:48px}
   const regBtn = document.getElementById('register-btn');
   if (regBtn && plan === 'premium') regBtn.textContent = registerLabel;
   if (banner && plan === 'premium') {
-    const priceLine = annualBilling ? 'A$149.99 a year' : 'A$19.99 a month';
-    const firstCharge = new Date(Date.now() + TRIAL_DAYS * 24 * 60 * 60 * 1000)
-      .toLocaleDateString('en-AU', { weekday: 'short', day: 'numeric', month: 'short', year: 'numeric' });
     banner.querySelector('div').textContent = '14-day free trial';
-    banner.querySelectorAll('div')[1].textContent = (emailFirst
-      ? 'Enter your email, then review the plan before any payment. '
-      : 'Create your account, then secure card payment opens. ') + '14-day free trial, then ' + priceLine + ' from day 15. Card required. Cancel anytime before then and you pay nothing. First charge: ' + firstCharge + '.';
+    banner.querySelectorAll('div')[1].textContent = annualBilling ? TRIAL_TERMS_YEARLY : TRIAL_TERMS_MONTHLY;
   }
   if (emailFirst) {
     ['reg-name-group', 'reg-password-group'].forEach((id) => {
@@ -521,6 +518,8 @@ input{border-radius:12px;min-height:48px}
   }
   if (regBtn && coachPlan) regBtn.textContent = 'Start Coach trial';
  } else if (pendingClaim || window.location.hash === '#new-link') {
+  const paidBanner = document.getElementById('premium-intent');
+  if (paidBanner) paidBanner.style.display = 'none';
   const claimBanner = document.getElementById('claim-intent');
   if (claimBanner) claimBanner.style.display = 'block';
   if (!pendingClaim) {
@@ -533,6 +532,8 @@ input{border-radius:12px;min-height:48px}
   const regBtn = document.getElementById('register-btn');
   if (regBtn) regBtn.textContent = registerLabel;
  } else {
+  const paidBanner = document.getElementById('premium-intent');
+  if (paidBanner) paidBanner.style.display = 'none';
   const freeBanner = document.getElementById('free-intent');
   if (freeBanner) freeBanner.style.display = 'block';
  }
@@ -947,7 +948,7 @@ input{border-radius:12px;min-height:48px}
   document.getElementById('review-plan').textContent = 'Premium';
   document.getElementById('review-price').textContent = priceLine;
   document.getElementById('review-today').textContent = 'A$0';
-  document.getElementById('review-terms').textContent = TRIAL_DAYS + '-day free trial. Cancel anytime.';
+  document.getElementById('review-terms').textContent = annualBilling ? TRIAL_TERMS_YEARLY : TRIAL_TERMS_MONTHLY;
   document.getElementById('review-date').textContent = firstLabel;
   document.getElementById('review-cancel').textContent = 'Cancel before ' + firstLabel + ' and you are not charged.';
   const tabs = document.querySelector('.tabs');

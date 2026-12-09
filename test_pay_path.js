@@ -46,7 +46,8 @@ describe('Public Premium CTA', () => {
     const login = await request(app).get('/login.html?plan=premium').expect(200);
     expect(login.text).toContain('Start Premium trial');
     expect(login.text).toContain('Start the 14-day trial');
-    expect(login.text).toContain("' from day 15. Card required. Cancel anytime before then and you pay nothing. First charge: '");
+    expect(login.text).toContain("14-day free trial, then A$19.99 a month. Cancel anytime. If this email or this card has already had a FitMunch trial, you'll be charged A$19.99 today.");
+    expect(login.text).toContain("14-day free trial, then A$149.99 a year. Cancel anytime. If this email or this card has already had a FitMunch trial, you'll be charged A$149.99 today.");
     // Wilson r2: straight to Stripe. Subscribers see the sign-in message;
     // a used trial is shown before the browser leaves for Stripe.
     expect(login.text).toContain("d.message || 'You already have FitMunch Premium on this email. We sent you a sign-in link.'");
@@ -60,7 +61,7 @@ describe('Public Premium CTA', () => {
     expect(login.text).toContain("paidNote.textContent = 'Secure card payment opens next. Your first charge is today.';");
     // QA r3 L1: the subscriber state hides the Checkout note.
     expect(login.text).toContain("if (signInNote) signInNote.style.display = 'none';");
-    expect(login.text).toContain("'14-day free trial, then ' + priceLine");
+    expect(login.text).toContain('annualBilling ? TRIAL_TERMS_YEARLY : TRIAL_TERMS_MONTHLY');
     expect(login.text).toContain("annualBilling ? 'A$149.99 a year' : 'A$19.99 a month'");
     expect(login.text).toContain('secure card payment opens');
     expect(login.text).toContain("registerLabel = plan === 'premium' ? (emailFirst ? 'Start the 14-day trial' : 'Start Premium trial')");
