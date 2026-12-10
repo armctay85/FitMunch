@@ -505,8 +505,10 @@ input{border-radius:12px;min-height:48px}
   const regBtn = document.getElementById('register-btn');
   if (regBtn && plan === 'premium') regBtn.textContent = registerLabel;
   if (banner && plan === 'premium') {
+    const firstCharge = new Date(Date.now() + TRIAL_DAYS * 24 * 60 * 60 * 1000)
+      .toLocaleDateString('en-AU', { weekday: 'short', day: 'numeric', month: 'short', year: 'numeric' });
     banner.querySelector('div').textContent = '14-day free trial';
-    banner.querySelectorAll('div')[1].textContent = annualBilling ? TRIAL_TERMS_YEARLY : TRIAL_TERMS_MONTHLY;
+    banner.querySelectorAll('div')[1].textContent = (annualBilling ? TRIAL_TERMS_YEARLY : TRIAL_TERMS_MONTHLY) + ' Card required. First charge: ' + firstCharge + '.';
   }
   if (emailFirst) {
     ['reg-name-group', 'reg-password-group'].forEach((id) => {
