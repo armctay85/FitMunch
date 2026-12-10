@@ -635,13 +635,15 @@ describe('guest checkout links on signup', () => {
       complete(csId) {
         const session = S.sessions.find((row) => row.id === csId);
         session.status = 'complete';
+        const priceId = (session.params.line_items && session.params.line_items[0] && session.params.line_items[0].price)
+          || (session.params.metadata && session.params.metadata.priceId);
         const sub = {
           id: id('sub'),
           customer: session.customer,
           status: 'trialing',
           created: 100 + S.n,
           current_period_end: Math.floor(Date.now() / 1000) + 14 * 24 * 60 * 60,
-          items: { data: [{ price: { id: session.params.line_items[0].price } }] },
+          items: { data: [{ price: { id: priceId } }] },
           metadata: {
             ...((session.params.subscription_data && session.params.subscription_data.metadata) || {}),
             product: 'fitmunch',

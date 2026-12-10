@@ -162,13 +162,15 @@ function makeFakeStripe() {
       const cs = S.sessions.find((x) => x.id === csId);
       if (!cs || cs.status !== 'open') return null;
       cs.status = 'complete';
+      const priceId = (cs.params.line_items && cs.params.line_items[0] && cs.params.line_items[0].price)
+        || (cs.params.metadata && cs.params.metadata.priceId);
       const sub = {
         id: id('sub'),
         customer: cs.customer,
         status: 'trialing',
         created: Date.now() / 1000 + S.n,
-        trial_days: cs.params.subscription_data.trial_period_days,
-        items: { data: [{ price: { id: cs.params.line_items[0].price } }] },
+        trial_days: cs.params.subscription_data ? cs.params.subscription_data.trial_period_days : 14,
+        items: { data: [{ price: { id: priceId } }] },
         metadata: { product: 'fitmunch', plan: cs.params.metadata.plan },
       };
       S.subs.push(sub);
@@ -255,8 +257,9 @@ describe('checkout duplicate harness', () => {
     expect(o.charges_at_trial_end_AUD).toBe(19.99);
     expect(fake.S.sessions[0].params.mode).toBe('setup');
     expect(fake.S.sessions[0].params.metadata.fm_card_setup).toBe('1');
-    expect(fake.S.sessions[0].params.subscription_data.trial_period_days).toBeUndefined();
-    expect(fake.S.sessions[0].params.line_items[0].price).toBe(PRICE_IDS.premium);
+    expect(fake.S.sessions[0].params.subscription_data).toBeUndefined();
+    expect(fake.S.sessions[0].params.line_items).toBeUndefined();
+    expect(fake.S.sessions[0].params.metadata.priceId).toBe(PRICE_IDS.premium);
     expect(fake.rawRequest.mock.calls[0][3].idempotencyKey).toEqual(expect.stringContaining(PRICE_IDS.premium));
     expect(fake.rawRequest.mock.calls[0][3].idempotencyKey).toEqual(expect.stringContaining('cus_existing'));
   });
@@ -513,8 +516,9 @@ describe('checkout entry guards', () => {
     expect(second.body.url).toBe(first.body.url);
     expect(fake.S.sessions).toHaveLength(1);
     expect(fake.S.sessions[0].params.mode).toBe('setup');
-    expect(fake.S.sessions[0].params.subscription_data.trial_period_days).toBeUndefined();
-    expect(fake.S.sessions[0].params.line_items[0].price).toBe(PRICE_IDS.premium);
+    expect(fake.S.sessions[0].params.subscription_data).toBeUndefined();
+    expect(fake.S.sessions[0].params.line_items).toBeUndefined();
+    expect(fake.S.sessions[0].params.metadata.priceId).toBe(PRICE_IDS.premium);
 
     fake.complete(fake.S.sessions[0].id);
     const third = await postSession().expect(200);
@@ -698,7 +702,8 @@ describe('unauthenticated checkout privacy', () => {
     expect(JSON.stringify(fake.S.sessions[0].params)).not.toMatch(/allow_redisplay|saved_payment_method|pm_saved_card|cus_victim/);
     expect(fake.S.sessions[0].params.mode).toBe('setup');
     expect(fake.S.sessions[0].params.metadata.priceId).toBe(PRICE_IDS.premium);
-    expect(fake.S.sessions[0].params.subscription_data.trial_period_days).toBeUndefined();
+    expect(fake.S.sessions[0].params.subscription_data).toBeUndefined();
+    expect(fake.S.sessions[0].params.line_items).toBeUndefined();
     expect(res.body).toEqual({ success: true, url: fake.S.sessions[0].url, id: fake.S.sessions[0].id, trial: true });
   });
 
@@ -1147,9 +1152,10 @@ describe('email-first trial and yearly Premium', () => {
     expect(params.success_url).toBe('https://www.fitmunch.com.au/success.html?session_id={CHECKOUT_SESSION_ID}');
     expect(params.cancel_url).toBe('https://www.fitmunch.com.au/login.html?plan=premium&cancelled=1#register');
     expect(params.mode).toBe('setup');
-    expect(params.line_items[0].price).toBe(PRICE_IDS.premium);
+    expect(params.line_items).toBeUndefined();
+    expect(params.subscription_data).toBeUndefined();
+    expect(params.metadata.priceId).toBe(PRICE_IDS.premium);
     expect(params.payment_method_collection).toBe('always');
-    expect(params.subscription_data.trial_period_days).toBeUndefined();
   });
 
   test('a double submit makes one customer and one session, never on an existing customer', async () => {
@@ -1189,10 +1195,10 @@ describe('email-first trial and yearly Premium', () => {
       .expect(200);
     const params = fake.S.sessions[0].params;
     expect(params.mode).toBe('setup');
-    expect(params.line_items[0].price).toBe(ANNUAL);
+    expect(params.line_items).toBeUndefined();
+    expect(params.subscription_data).toBeUndefined();
     expect(params.metadata.plan).toBe('premium-annual');
     expect(params.metadata.priceId).toBe(ANNUAL);
-    expect(params.subscription_data.trial_period_days).toBeUndefined();
     expect(params.cancel_url).toContain('billing=annual');
     expect(planForPriceId(ANNUAL)).toBe('premium-annual');
     expect(tierForPriceId(ANNUAL)).toBe('premium');
@@ -1305,15 +1311,19 @@ describe('trial guard (Elite QA PR 78 M1)', () => {
         expect(fake.S.sessions).toHaveLength(1);
         const params = fake.S.sessions[0].params;
         expect(params.mode).toBe(used ? 'subscription' : 'setup');
-        expect(params.line_items).toHaveLength(1);
-        expect(params.line_items[0].price).toBe(plan === 'premium' ? PRICE_IDS.premium : YEARLY);
+        const priceId = plan === 'premium' ? PRICE_IDS.premium : YEARLY;
         if (used) {
+          expect(params.line_items).toHaveLength(1);
+          expect(params.line_items[0].price).toBe(priceId);
           expect(Object.prototype.hasOwnProperty.call(params.subscription_data, 'trial_period_days')).toBe(false);
           expect(params.metadata.trial).toBe('0');
           expect(res.body.trial).toBe(false);
         } else {
+          expect(params.line_items).toBeUndefined();
+          expect(params.subscription_data).toBeUndefined();
+          expect(params.metadata.priceId).toBe(priceId);
           expect(params.metadata.fm_card_setup).toBe('1');
-          expect(params.subscription_data.trial_period_days).toBeUndefined();
+          expect(params.setup_intent_data.metadata.plan).toBe(plan);
           expect(res.body.trial).toBe(true);
         }
       });
@@ -1331,7 +1341,8 @@ describe('trial guard (Elite QA PR 78 M1)', () => {
     expect(res.body.trial).toBe(true);
     expect(fake.S.sessions[0].params.mode).toBe('setup');
     expect(fake.S.sessions[0].params.metadata.plan).toBe('premium');
-    expect(fake.S.sessions[0].params.subscription_data.trial_period_days).toBeUndefined();
+    expect(fake.S.sessions[0].params.subscription_data).toBeUndefined();
+    expect(fake.S.sessions[0].params.metadata.priceId).toBe(PRICE_IDS.premium);
   });
 
   test('a Stripe failure is a generic error with no account detail', async () => {

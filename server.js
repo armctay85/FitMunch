@@ -1430,6 +1430,33 @@ function trialEndIso(sub) {
   return date.toISOString();
 }
 
+function sessionIsCardSetup(session) {
+  return session?.mode === 'setup' || session?.metadata?.fm_card_setup === '1';
+}
+
+function safeStripeCheckoutUrl(url) {
+  return typeof url === 'string' && url.startsWith('https://checkout.stripe.com/') ? url : '';
+}
+
+// The reused-card Checkout is a separate open session. The success page for
+// the finished card setup needs its URL. Nothing here is charged.
+async function openNoTrialCheckoutUrl(stripe, session) {
+  const customerId = typeof session?.customer === 'string' ? session.customer : session?.customer?.id;
+  if (!customerId || typeof stripe?.checkout?.sessions?.list !== 'function') return '';
+  try {
+    const open = await stripe.checkout.sessions.list({ customer: customerId, status: 'open', limit: 20 });
+    const priceId = session?.metadata?.priceId || '';
+    const planId = session?.metadata?.plan || '';
+    const hit = (open?.data || []).find((cs) => {
+      const meta = cs?.metadata || {};
+      return meta.trial === '0' && (meta.priceId === priceId || meta.plan === planId);
+    });
+    return safeStripeCheckoutUrl(hit && hit.url);
+  } catch (_) {
+    return '';
+  }
+}
+
 // ── SESSION LOOKUP (used by success page) ─────────────────────────────────────
 // Unauthenticated: anyone holding a session id can call this, so it must never
 // return a claim token, personal data (email), or the Stripe customer id, and
@@ -1454,14 +1481,25 @@ app.get('/api/checkout/session', async (req, res) => {
     const sub = await subscriptionForSuccessPage(session);
     const trialEndsAt = trialEndIso(sub);
     const noTrialSub = Boolean(sub && sub.status === 'active' && !sub.trial_end);
+    const cardSetup = sessionIsCardSetup(session);
+    // A finished card setup with no trialing subscription is not a trial.
+    // The page must not say the trial has started. The no-trial Checkout,
+    // when one is still open, is the link the customer finishes to pay.
+    const setupWithoutTrial = cardSetup && !trialEndsAt;
+    let noTrialCheckoutUrl = '';
+    if (setupWithoutTrial && !noTrialSub) {
+      noTrialCheckoutUrl = await openNoTrialCheckoutUrl(stripe, session);
+    }
     const body = {
       plan: session.metadata?.plan || null,
       planLabel: session.metadata?.plan || null,
       paymentStatus: session.payment_status,
       guestCheckout,
-      trial: trialEndsAt ? true : (noTrialSub || session.metadata?.trial === '0' ? false : session.metadata?.trial !== '0'),
+      trial: trialEndsAt ? true : (noTrialSub || session.metadata?.trial === '0' || setupWithoutTrial ? false : session.metadata?.trial !== '0'),
     };
+    if (cardSetup) body.cardSetup = true;
     if (trialEndsAt) body.trialEndsAt = trialEndsAt;
+    if (noTrialCheckoutUrl) body.noTrialCheckoutUrl = noTrialCheckoutUrl;
     res.json(body);
   } catch (e) {
     res.status(404).json({ error: 'Session not found.' });
