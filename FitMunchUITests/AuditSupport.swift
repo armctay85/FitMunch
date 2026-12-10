@@ -277,9 +277,9 @@ extension XCTestCase {
     }
 
     func planCard(_ app: XCUIApplication, id: String) -> XCUIElement {
-        let button = app.buttons["paywall-plan-\(id)"]
+        let button = app.buttons["paywall-plan-\(id)"].firstMatch
         if button.exists { return button }
-        return app.otherElements["paywall-plan-\(id)"]
+        return app.otherElements["paywall-plan-\(id)"].firstMatch
     }
 
     func waitForPlanCard(_ app: XCUIApplication, id: String, timeout: TimeInterval) -> XCUIElement? {
@@ -288,10 +288,10 @@ extension XCTestCase {
         var swipes = 0
         while Date() < deadline {
             let queries = [
-                app.buttons["paywall-plan-\(id)"],
-                app.otherElements["paywall-plan-\(id)"],
-                app.staticTexts["paywall-plan-title-\(id)"],
-                app.staticTexts["paywall-price-\(id)"],
+                app.buttons["paywall-plan-\(id)"].firstMatch,
+                app.otherElements["paywall-plan-\(id)"].firstMatch,
+                app.staticTexts["paywall-plan-title-\(id)"].firstMatch,
+                app.staticTexts["paywall-price-\(id)"].firstMatch,
             ]
             for query in queries where query.exists {
                 return query
@@ -425,11 +425,11 @@ extension XCTestCase {
     /// `.frame` on a missing query fails the test with a snapshot error.
     /// Existence is the only safe probe.
     private func presentElement(_ identifier: String, in app: XCUIApplication) -> XCUIElement? {
-        let button = app.buttons[identifier]
+        let button = app.buttons[identifier].firstMatch
         if button.exists { return button }
-        let text = app.staticTexts[identifier]
+        let text = app.staticTexts[identifier].firstMatch
         if text.exists { return text }
-        let other = app.otherElements[identifier]
+        let other = app.otherElements[identifier].firstMatch
         if other.exists { return other }
         return nil
     }
