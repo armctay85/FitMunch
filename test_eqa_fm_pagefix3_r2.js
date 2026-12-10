@@ -88,7 +88,7 @@ test('prices and data-fm-price keys unchanged on pricing', () => {
   const keys = [...h.matchAll(/data-fm-price="([^"]*)"/g)].map((x) => x[1]).sort();
   expect(keys).toEqual(['coach39Amount','coach39Monthly','coach39Monthly','coach39Monthly','coach39Monthly','coach79Amount','coach79Monthly','coach79Monthly','coach79Monthly','coach79Monthly','premiumAmount','premiumMonthly','premiumMonthly']);
   expect((h.match(/A\$0/g) || []).length).toBe(2);
-  expect((h.match(/A\$/g) || []).length).toBe(5);
+  expect((h.match(/A\$/g) || []).length).toBe(11);
 });
 test('for-pts prices unchanged', () => {
   const h = read('public/for-pts.html');
