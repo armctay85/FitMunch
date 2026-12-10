@@ -32,7 +32,7 @@ struct PaywallView: View {
     var body: some View {
         NavigationStack {
             ScrollView {
-                VStack(spacing: 16) {
+                VStack(spacing: 14) {
                     headerSection
                     if isLoadingPlans {
                         paywallLoadingCards
@@ -44,10 +44,14 @@ struct PaywallView: View {
                     if let timeline = trialTimeline {
                         trialTimelineSection(timeline)
                     }
+                    if !plans.isEmpty {
+                        pricingSection
+                    }
+                    bottomBar
                 }
                 .padding(.horizontal)
                 .padding(.top, 4)
-                .padding(.bottom, 8)
+                .padding(.bottom, 16)
             }
             .contentMargins(.top, 0, for: .scrollContent)
             .accessibilityIdentifier("paywall-root")
@@ -70,21 +74,6 @@ struct PaywallView: View {
             }
             .refreshable {
                 await loadPlansWithRetry()
-            }
-            // Plan cards stay in this inset, above the Apple renewal sentence.
-            // Inside the scroll they rested under that sentence, so the monthly
-            // price could not be read while the annual price stayed clear.
-            .safeAreaInset(edge: .bottom, spacing: 8) {
-                VStack(spacing: 0) {
-                    if !plans.isEmpty {
-                        pricingSection
-                            .padding(.horizontal)
-                            .padding(.top, 8)
-                            .padding(.bottom, 4)
-                    }
-                    bottomBar
-                }
-                .background(Theme.surface.ignoresSafeArea(edges: .bottom))
             }
             .alert("Couldn't complete that", isPresented: $showErrorAlert) {
                 Button("Retry") {
@@ -139,15 +128,21 @@ struct PaywallView: View {
             Text("Eat to your goals with every shop")
                 .font(.title.weight(.bold))
                 .multilineTextAlignment(.center)
+                .fixedSize(horizontal: false, vertical: true)
                 .frame(maxWidth: .infinity)
                 .accessibilityIdentifier("paywall-headline")
         }
     }
 
     private var benefitsSection: some View {
-        VStack(spacing: 10) {
-            ForEach(PaywallBenefits.rows, id: \.title) { row in
-                BenefitRow(icon: row.icon, title: row.title, tint: Theme.green)
+        VStack(spacing: 8) {
+            ForEach(Array(PaywallBenefits.rows.enumerated()), id: \.element.title) { index, row in
+                BenefitRow(
+                    icon: row.icon,
+                    title: row.title,
+                    tint: Theme.green,
+                    identifier: "paywall-feature-\(index)"
+                )
             }
         }
     }
@@ -196,6 +191,7 @@ struct PaywallView: View {
                     )
                 }
             }
+            .accessibilityElement(children: .contain)
             .accessibilityIdentifier("paywall-plans")
         }
     }
@@ -280,11 +276,9 @@ struct PaywallView: View {
                 }
             }
         }
-        .padding(.horizontal, 16)
-        .padding(.top, 10)
-        .padding(.bottom, 6)
+        .padding(.top, 8)
+        .padding(.bottom, 4)
         .frame(maxWidth: .infinity)
-        .background(Theme.surface.ignoresSafeArea(edges: .bottom))
     }
 
     private func subscribeButton(_ plan: PaywallPlan) -> some View {
@@ -523,6 +517,7 @@ private struct PackageCard: View {
             )
         }
         .buttonStyle(.plain)
+        .frame(minHeight: 44)
         .accessibilityIdentifier("paywall-plan-\(plan.id)")
         .accessibilityLabel(voiceOverLabel)
     }
@@ -585,18 +580,22 @@ private struct BenefitRow: View {
     let icon: String
     let title: String
     let tint: Color
+    let identifier: String
 
     var body: some View {
-        HStack(spacing: 16) {
+        HStack(spacing: 12) {
             Image(systemName: icon)
-                .font(.title3)
-                .foregroundColor(tint)
-                .frame(width: 32)
-            Text(title)
                 .font(.body)
-            Spacer()
+                .foregroundColor(tint)
+                .frame(width: 28, height: 28)
+            Text(title)
+                .font(.subheadline)
+                .fixedSize(horizontal: false, vertical: true)
+            Spacer(minLength: 0)
         }
+        .frame(minHeight: 44)
         .accessibilityElement(children: .combine)
+        .accessibilityIdentifier(identifier)
     }
 }
 
