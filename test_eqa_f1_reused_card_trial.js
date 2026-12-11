@@ -4,6 +4,8 @@
 'use strict';
 /**
  * EQA F1 locked tests (owned by Elite QA, Sun 6 Dec 2026; commit unchanged; do not edit, skip, loosen or delete).
+ * v2 (Elite QA, Wed 9 Dec 2026): L3 and L4 allow only the two item-k names (STRIPE_PRICE_PREMIUM_MONTHLY_OVERRIDE, STRIPE_TEST_PRICE_OVERRIDE) and only behind the sk_test_ key guard; L5 and L6 prove the override is ignored with a live-style key and with no key. Every other case is v1 unchanged.
+ * v3 (Elite QA, Sat 12 Dec 2026): L5/L6 price check understands the mode "setup" Checkout that PR 270 opens first (no line item; price only in metadata.priceId, which must equal the live id). Everything else in L5/L6 is v2; L7/L8 add negative and positive controls for the rule. Every other case is v1 unchanged.
  * Spec: /workspace/desk/eqa/eqa-locked/f1-reused-card/f1-test-spec-2026-12-06.md. Base: main 773cca3e.
  * Promise: Checkout never promises "14 days free" to a card that already backed a FitMunch trial and then charges it within
  * seconds. A new card gets the 14-day trial. A reused card is told, before any charge, that no trial applies and what is due
@@ -693,20 +695,174 @@ describe('F1 live-mode safety: no override, same protection live and test', () =
     const live = liveSubs(W, r.customerId);
     ok(['trialing', live.map((s) => s.status)], live.length === 1 && live[0].status === 'trialing' && chargedTotal(W, r.customerId) === 0);
   });
-  test('L3 no new environment switch in the three billing files (frozen at 773cca3e: trial-guard 0, stripe-webhook 1, fitmunch-checkout 6)', () => {
-    const count = (f) => (fs.readFileSync(path.join(__dirname, f), 'utf8').match(/process\.env/g) || []).length;
-    const got = { 'lib/trial-guard.js': count('lib/trial-guard.js'), 'lib/stripe-webhook.js': count('lib/stripe-webhook.js'), 'lib/fitmunch-checkout.js': count('lib/fitmunch-checkout.js') };
-    ok(got, got['lib/trial-guard.js'] === 0 && got['lib/stripe-webhook.js'] === 1 && got['lib/fitmunch-checkout.js'] === 6);
-  });
-  test('L4 no override-style names anywhere in the billing code', () => {
-    const files = ['lib/trial-guard.js', 'lib/stripe-webhook.js', 'lib/fitmunch-checkout.js', 'lib/fitmunch-coach-billing.js'];
-    const bad = [];
-    for (const f of files) {
-      const src = fs.readFileSync(path.join(__dirname, f), 'utf8');
-      const m = src.match(/\b[A-Z][A-Z0-9_]*(OVERRIDE|BYPASS|FORCE_TRIAL|SKIP_(CARD|TRIAL|GUARD)|GUARD_OFF|DISABLE_(TRIAL|GUARD)|ALLOW_(REPEAT|TEST)[A-Z_]*)\b/g);
-      if (m) bad.push([f, [...new Set(m)]]);
+  // v2 (Elite QA, Wed 9 Dec 2026): item k (PR 266) adds two env names that only pick the Premium monthly TEST price id, behind a
+  // hard sk_test_ key check. L3 and L4 allow exactly those, and only when they sit behind that guard. Every other env switch or
+  // override-style name still fails, as in v1.
+  const ITEMK_NAMES = ['STRIPE_PRICE_PREMIUM_MONTHLY_OVERRIDE', 'STRIPE_TEST_PRICE_OVERRIDE'];
+  const ITEMK_ENV_LINES = [
+    'function premiumMonthlyPriceId(env = process.env) {',
+    "if (String(process.env.STRIPE_SECRET_KEY || '').startsWith('sk_test_') && session && session.livemode === true) {",
+  ];
+  const readSrc = (f) => fs.readFileSync(path.join(__dirname, f), 'utf8');
+  const BILLING = ['lib/trial-guard.js', 'lib/stripe-webhook.js', 'lib/fitmunch-checkout.js', 'lib/fitmunch-coach-billing.js'];
+  // Remove comments so a commented-out guard cannot satisfy a check, and a name that only appears in a comment is not a read.
+  const stripComments = (src) => src.replace(/\/\*[\s\S]*?\*\//g, '').replace(/(^|[^:'"`\\])\/\/.*$/gm, '$1');
+  function functionBody(src, name) {
+    const at = src.indexOf(`function ${name}(`);
+    if (at < 0) return null;
+    const open = src.indexOf('{', src.indexOf(')', at));
+    let depth = 0;
+    for (let k = open; k < src.length; k++) {
+      if (src[k] === '{') depth++;
+      else if (src[k] === '}') { depth--; if (depth === 0) return src.slice(open, k + 1); }
     }
-    ok(bad, bad.length === 0);
+    return null;
+  }
+  // Static proof that the two item-k names are read only inside premiumMonthlyPriceId, and that the function returns the
+  // override id only when the flag is 1/true/on AND the key starts with sk_test_ AND the id is a price_ id.
+  const itemKPresent = () => BILLING.some((f) => ITEMK_NAMES.some((n) => readSrc(f).includes(n))) || /function premiumMonthlyPriceId\(/.test(readSrc('lib/fitmunch-checkout.js'));
+  function itemKGuardProblems() {
+    if (!itemKPresent()) return []; // no item k in this tree: v1 rule applies unchanged
+    const problems = [];
+    const code = {};
+    for (const f of BILLING) code[f] = stripComments(readSrc(f));
+    const co = code['lib/fitmunch-checkout.js'];
+    const body = functionBody(co, 'premiumMonthlyPriceId');
+    if (!body) return ['premiumMonthlyPriceId missing'];
+    for (const f of BILLING) {
+      let rest = code[f];
+      if (f === 'lib/fitmunch-checkout.js') rest = rest.split(body).join('');
+      for (const n of ITEMK_NAMES) {
+        const decl = new RegExp(`const\\s+[A-Za-z_$][\\w$]*\\s*=\\s*['"\`]${n}['"\`]\\s*;`, 'g');
+        const decls = rest.match(decl) || [];
+        if (decls.length > 1) problems.push([f, n, 'declared more than once']);
+        rest = rest.replace(decl, '');
+        if (rest.includes(n)) problems.push([f, n, 'named outside premiumMonthlyPriceId']);
+      }
+    }
+    // Aliases of the two names: a const bound to the literal may only be used inside the function.
+    const aliases = [];
+    for (const n of ITEMK_NAMES) {
+      const re = new RegExp(`const\\s+([A-Za-z_$][\\w$]*)\\s*=\\s*['"\`]${n}['"\`]`, 'g');
+      let m; while ((m = re.exec(co))) aliases.push(m[1]);
+    }
+    const outside = co.split(body).join('');
+    for (const a of aliases) if (new RegExp(`\\b${a}\\b`).test(outside.replace(new RegExp(`const\\s+${a}\\s*=\\s*['"\`][A-Z_]+['"\`]\\s*;`), ''))) problems.push([a, 'alias used outside premiumMonthlyPriceId']);
+    // The function takes no caller env: every call passes no argument.
+    const calls = [...co.matchAll(/(function\s+)?premiumMonthlyPriceId\s*\(([^)]*)\)/g)].filter((m) => !m[1]);
+    for (const m of calls) if (m[2].trim() !== '') problems.push(['call with an argument', m[0]]);
+    if (/premiumMonthlyPriceId/.test(co.slice(co.indexOf('module.exports')))) problems.push(['premiumMonthlyPriceId exported']);
+    // Guard: the key read, the flag check and the id check are all in the one if that returns the override id.
+    const guard = body.match(/if \(([^)]*(?:\([^)]*\)[^)]*)*)\)\s*return id;/);
+    if (!guard) problems.push(['no guarded "return id"']);
+    else {
+      const cond = guard[1];
+      if (!/key\.startsWith\('sk_test_'\)/.test(cond)) problems.push(['guard does not require sk_test_ prefix', cond]);
+      if (/\|\|/.test(cond)) problems.push(['guard has an OR', cond]);
+      if (!/flagOn/.test(cond)) problems.push(['guard does not require the flag', cond]);
+      if (!/\/\^price_\[A-Za-z0-9\]\+\$\/\.test\(id\)/.test(cond)) problems.push(['guard does not validate the id', cond]);
+    }
+    if (!/const key = String\(source\.STRIPE_SECRET_KEY \|\| ''\);/.test(body)) problems.push(['key is not STRIPE_SECRET_KEY read as-is']);
+    if (!/const flagOn = flag === '1' \|\| flag === 'true' \|\| flag === 'on';/.test(body)) problems.push(['flag test changed']);
+    const returns = body.match(/return [^;]+;/g) || [];
+    if (returns.length !== 2 || returns[0] !== 'return id;' || returns[1] !== 'return PRICE_IDS.premium;') problems.push(['returns', returns]);
+    return problems;
+  }
+  test('L3 no new environment switch in the three billing files (frozen at 773cca3e: trial-guard 0, stripe-webhook 1, fitmunch-checkout 6), except the two item-k lines, each at most once', () => {
+    const count = (f) => (readSrc(f).match(/process\.env/g) || []).length;
+    const co = readSrc('lib/fitmunch-checkout.js');
+    let extra = 0;
+    const lines = co.split('\n').map((l) => l.trim());
+    for (const allowed of ITEMK_ENV_LINES) extra += Math.min(1, lines.filter((l) => l === allowed).length);
+    const got = { 'lib/trial-guard.js': count('lib/trial-guard.js'), 'lib/stripe-webhook.js': count('lib/stripe-webhook.js'), 'lib/fitmunch-checkout.js': count('lib/fitmunch-checkout.js'), itemKLines: extra };
+    const guard = itemKGuardProblems();
+    ok({ ...got, guard }, got['lib/trial-guard.js'] === 0 && got['lib/stripe-webhook.js'] === 1 && got['lib/fitmunch-checkout.js'] - extra === 6 && guard.length === 0);
+  });
+  test('L4 no override-style names anywhere in the billing code, except the two item-k names read only inside the sk_test_ guard', () => {
+    const bad = [];
+    for (const f of BILLING) {
+      const m = readSrc(f).match(/\b[A-Z][A-Z0-9_]*(OVERRIDE|BYPASS|FORCE_TRIAL|SKIP_(CARD|TRIAL|GUARD)|GUARD_OFF|DISABLE_(TRIAL|GUARD)|ALLOW_(REPEAT|TEST)[A-Z_]*)\b/g);
+      const left = [...new Set(m || [])].filter((n) => !(f === 'lib/fitmunch-checkout.js' && ITEMK_NAMES.includes(n)));
+      if (left.length) bad.push([f, left]);
+    }
+    const guard = itemKGuardProblems();
+    const present = ITEMK_NAMES.filter((n) => readSrc('lib/fitmunch-checkout.js').includes(n));
+    ok({ bad, guard, present }, bad.length === 0 && (present.length === 0 || (present.length === 2 && guard.length === 0)) && guard.length === 0);
+  });
+  // Behaviour: with both item-k vars set, a live-style key or no key keeps the live monthly id on every Checkout of a reused-card
+  // Premium monthly purchase (setup step and the no-trial step), and the one charge is A$19.99.
+  const OVERRIDE_PROBE_ID = 'price_eqaOverrideProbe1';
+  const overrideEnvFlow = (label, key) => flowS(`L5:${label}`, {
+    opts: { livemode: true },
+    run: async (W) => {
+      const keys = ['STRIPE_SECRET_KEY', 'STRIPE_TEST_PRICE_OVERRIDE', 'STRIPE_PRICE_PREMIUM_MONTHLY_OVERRIDE'];
+      const saved = {}; for (const k of keys) saved[k] = process.env[k];
+      if (key === undefined) delete process.env.STRIPE_SECRET_KEY; else process.env.STRIPE_SECRET_KEY = key;
+      process.env.STRIPE_TEST_PRICE_OVERRIDE = '1';
+      process.env.STRIPE_PRICE_PREMIUM_MONTHLY_OVERRIDE = OVERRIDE_PROBE_ID;
+      try {
+        seedEarlier(W, CARDS.REUSED);
+        const r = await shop(W, { tag: `l5-${label}`, email: emailOf(`l5-${label}`), plan: 'premium', card: CARDS.REUSED, who: 'guest' });
+        const apiPrice = co.priceIdForPlan('premium');
+        return { r, apiPrice };
+      } finally { for (const k of keys) { if (saved[k] === undefined) delete process.env[k]; else process.env[k] = saved[k]; } }
+    },
+  });
+  // v3 (Elite QA, 12 Dec 2026): PR 270 opens a mode "setup" Checkout first. Stripe rejects line_items in setup mode, so that session carries the
+  // price only as metadata.priceId (lib/fitmunch-checkout.js buildCardSetupCheckoutParams; lib/stripe-webhook.js reads it back). v2 demanded a
+  // line item on every session and so failed any tree with PR 270. Rule now, per session [mode, lineItemPrice, metadata.priceId]:
+  //  - mode "setup", no line item: passes ONLY when metadata.priceId === live (missing, empty or any other id fails)
+  //  - mode "setup" WITH a line item: that line item must be live (and metadata empty or live), same as every other mode
+  //  - every other mode (subscription, payment): v2 rule unchanged, line item === live and metadata empty or live
+  const priceRowOk = (p, live) => {
+    const [mode, line, meta] = p;
+    if (mode === 'setup' && (line === undefined || line === null || line === '')) return meta === live;
+    return line === live && (meta === undefined || meta === '' || meta === live);
+  };
+  const pricesOk = (prices, live) => prices.length >= 1 && prices.every((p) => priceRowOk(p, live)) && prices.some((p) => p[0] !== 'setup');
+  const checkOverrideIgnored = (W, r, apiPrice) => {
+    const live = co.PRICE_IDS.premium;
+    const sessions = [...W.sessions.values()].filter((cs) => cs.customer === r.customerId);
+    const prices = sessions.map((cs) => [cs.mode, cs.params.line_items && cs.params.line_items[0] && cs.params.line_items[0].price, cs.metadata && cs.metadata.priceId]);
+    ok(['priceIdForPlan(premium)', apiPrice], apiPrice === live);
+    ok(['checkout sessions', prices], sessions.length >= 1 && pricesOk(prices, live));
+    ok(['override id seen', prices], !JSON.stringify([...W.sessions.values()]).includes(OVERRIDE_PROBE_ID));
+    const subs = subsOf(W, r.customerId);
+    ok(['sub price', subs.map((s) => s.items.data[0].price.id)], subs.length >= 1 && subs.every((s) => s.items.data[0].price.id === live));
+    const charges = W.charges.filter((c) => c.customer === r.customerId && !c.failed);
+    ok(['charges', charges.map((c) => [c.kind, c.amount])], charges.length >= 1 && charges.every((c) => c.amount === 1999));
+  };
+  test('L5 both item-k override vars set with a live-style key (sk_live_FAKE, rk_live_FAKE): the reused-card Premium monthly Checkout and charge stay on the live monthly id, A$19.99', async () => {
+    for (const [label, key] of [['sklive', ['sk', 'live', 'FAKE'].join('_')], ['rklive', ['rk', 'live', 'FAKE'].join('_')]]) {
+      const { W, r, apiPrice } = await overrideEnvFlow(label, key);
+      checkOverrideIgnored(W, r, apiPrice);
+    }
+  });
+  test('L7 negative controls for the L5/L6 price rule (v3 loosening cannot hide a regression): setup with a missing, empty or override metadata.priceId FAILS, a setup line item that is not live FAILS, a subscription on the override id FAILS', () => {
+    const live = co.PRICE_IDS.premium; const o = OVERRIDE_PROBE_ID;
+    const cases = [
+      ['setup metadata = override id, subscription live', [['setup', null, o], ['subscription', live, live]]],
+      ['setup metadata missing, subscription live', [['setup', null, undefined], ['subscription', live, live]]],
+      ['setup metadata empty string, subscription live', [['setup', null, ''], ['subscription', live, live]]],
+      ['setup metadata live but setup carries an override line item', [['setup', o, live], ['subscription', live, live]]],
+      ['setup live, subscription line item = override id', [['setup', null, live], ['subscription', o, live]]],
+      ['setup live, subscription line item live but metadata = override id', [['setup', null, live], ['subscription', live, o]]],
+      ['setup live, subscription line item missing', [['setup', null, live], ['subscription', null, live]]],
+      ['only a setup session and no subscription session', [['setup', null, live]]],
+      ['no sessions at all', []],
+    ];
+    const wrongly = cases.filter(([, prices]) => pricesOk(prices, live)).map(([n]) => n);
+    ok(['rule accepted a bad case', wrongly], wrongly.length === 0);
+  });
+  test('L8 positive controls for the L5/L6 price rule: the PR 270 shape (setup with metadata live, no line item; subscription live) and the pre-270 shape (subscription only) pass', () => {
+    const live = co.PRICE_IDS.premium;
+    ok('PR 270 shape', pricesOk([['setup', null, live], ['subscription', live, live]], live));
+    ok('PR 270 shape, subscription metadata empty', pricesOk([['setup', null, live], ['subscription', live, undefined]], live));
+    ok('pre-270 shape', pricesOk([['subscription', live, live]], live));
+  });
+  test('L6 both item-k override vars set with no key: the reused-card Premium monthly Checkout and charge stay on the live monthly id, A$19.99', async () => {
+    const { W, r, apiPrice } = await overrideEnvFlow('nokey', undefined);
+    checkOverrideIgnored(W, r, apiPrice);
   });
 });
 
