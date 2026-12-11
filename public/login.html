@@ -288,16 +288,13 @@ input{border-radius:12px;min-height:48px}
  <div class="logo-text">Fit<span>Munch</span></div>
  </div>
 
- <div id="premium-intent" style="display:none;margin-bottom:18px;padding:12px 14px;border:1px solid rgba(31,157,74,.35);background:rgba(31,157,74,.1);border-radius:4px">
+ <div id="premium-intent" style="margin-bottom:18px;padding:12px 14px;border:1px solid rgba(31,157,74,.35);background:rgba(31,157,74,.1);border-radius:4px">
  <div style="font-family:'Bricolage Grotesque','Bricolage Grotesque Fallback',system-ui,sans-serif;font-size:.78rem;font-weight:700;color:var(--green);letter-spacing:.04em;text-transform:uppercase;margin-bottom:4px">Premium trial</div>
  <div style="font-size:.85rem;color:var(--sub);line-height:1.45">14-day free trial, then A$19.99 a month. Cancel anytime. If this email or this card has already had a FitMunch trial, you'll be charged A$19.99 today.</div>
  </div>
  <div id="free-intent" style="display:none;margin-bottom:18px;padding:12px 14px;border:1px solid var(--border);background:#0a1610;border-radius:4px">
  <div style="font-family:'Bricolage Grotesque','Bricolage Grotesque Fallback',system-ui,sans-serif;font-size:.78rem;font-weight:700;color:var(--sub);letter-spacing:.04em;text-transform:uppercase;margin-bottom:4px">Free account</div>
  <div style="font-size:.85rem;color:var(--sub);line-height:1.45">This creates a free account. No card and no payment. Premium is optional later from billing.</div>
- </div>
- <div id="billing-intent" style="display:block;margin-bottom:18px;padding:12px 14px;border:1px solid rgba(31,157,74,.35);background:rgba(31,157,74,.1);border-radius:4px">
- <div style="font-size:.85rem;color:var(--sub);line-height:1.45">Sign in to open Billing and update your card.</div>
  </div>
  <div id="claim-intent" class="claim-card" style="display:none">
  <div class="claim-kicker" style="color:var(--green)">Finish your account</div>
@@ -493,15 +490,7 @@ input{border-radius:12px;min-height:48px}
   pendingClaim = String(window.__fmClaimToken || '');
   delete window.__fmClaimToken;
  } catch (e) {}
- const billingBanner = document.getElementById('billing-intent');
- if (urlParams.get('next') === 'billing') {
-  const paidBanner = document.getElementById('premium-intent');
-  if (paidBanner) paidBanner.style.display = 'none';
-  const freeBanner = document.getElementById('free-intent');
-  if (freeBanner) freeBanner.style.display = 'none';
-  if (billingBanner) billingBanner.style.display = 'block';
- } else if (paidPlan) {
-  if (billingBanner) billingBanner.style.display = 'none';
+ if (paidPlan) {
   const banner = document.getElementById('premium-intent');
   if (banner) {
     banner.style.display = 'block';
@@ -531,7 +520,6 @@ input{border-radius:12px;min-height:48px}
   }
   if (regBtn && coachPlan) regBtn.textContent = 'Start Coach trial';
  } else if (pendingClaim || window.location.hash === '#new-link') {
-  if (billingBanner) billingBanner.style.display = 'none';
   const paidBanner = document.getElementById('premium-intent');
   if (paidBanner) paidBanner.style.display = 'none';
   const claimBanner = document.getElementById('claim-intent');
@@ -546,7 +534,6 @@ input{border-radius:12px;min-height:48px}
   const regBtn = document.getElementById('register-btn');
   if (regBtn) regBtn.textContent = registerLabel;
  } else {
-  if (billingBanner) billingBanner.style.display = 'none';
   const paidBanner = document.getElementById('premium-intent');
   if (paidBanner) paidBanner.style.display = 'none';
   const freeBanner = document.getElementById('free-intent');

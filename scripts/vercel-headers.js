@@ -70,7 +70,7 @@ const STATIC_PAGES = ['/login.html', '/app.html', '/success.html'];
 
 // Paths that carry a secret in the URL (reset link, guest claim, checkout
 // session id) must not leak it in the Referer header.
-const NO_REFERRER_PATHS = ['/login', '/login.html', '/success.html', '/checkout/success'];
+const NO_REFERRER_PATHS = ['/login', '/login.html', '/login-billing.html', '/success.html', '/checkout/success'];
 
 function buildHeaderRules() {
   const rules = [

@@ -91,6 +91,35 @@
       "source": "/help",
       "destination": "/support",
       "statusCode": 301
+    },
+    {
+      "source": "/login.html",
+      "has": [
+        {
+          "type": "query",
+          "key": "next",
+          "value": "billing"
+        },
+        {
+          "type": "query",
+          "key": "intent",
+          "value": "cancel"
+        }
+      ],
+      "destination": "/login-billing.html?next=billing&intent=cancel",
+      "statusCode": 302
+    },
+    {
+      "source": "/login.html",
+      "has": [
+        {
+          "type": "query",
+          "key": "next",
+          "value": "billing"
+        }
+      ],
+      "destination": "/login-billing.html?next=billing",
+      "statusCode": 302
     }
   ],
   "rewrites": [
@@ -476,6 +505,23 @@
     {
       "source": "/login",
       "headers": [
+        {
+          "key": "Referrer-Policy",
+          "value": "no-referrer"
+        },
+        {
+          "key": "Cache-Control",
+          "value": "no-store"
+        }
+      ]
+    },
+    {
+      "source": "/login-billing.html",
+      "headers": [
+        {
+          "key": "Access-Control-Allow-Origin",
+          "value": "https://www.fitmunch.com.au"
+        },
         {
           "key": "Referrer-Policy",
           "value": "no-referrer"

@@ -230,26 +230,6 @@ describe('Trust bar 8: Start free does not force Premium Stripe', () => {
     expect(login.text).toContain('This creates a free account. No card and no payment');
     expect(login.text).toContain('Create Free Account');
     expect(login.text).toMatch(/if \(!plan\) \{[\s\S]*\/api\/checkout/);
-    // Vercel serves this file for every query. Premium and free start hidden.
-    // JS shows the free-account block when next is not billing.
-    expect(login.text).toContain('id="premium-intent" style="display:none;');
-    expect(login.text).toContain('id="free-intent" style="display:none;');
-    expect(login.text).toContain('id="billing-intent" style="display:block;');
-    expect(login.text).toContain("if (freeBanner) freeBanner.style.display = 'block'");
-    expect(login.text).toContain("if (billingBanner) billingBanner.style.display = 'none'");
-  });
-
-  it('next=billing is the same static file, with the card line visible and the other banners hidden', async () => {
-    const plain = await request(app).get('/login.html').expect(200);
-    const login = await request(app).get('/login.html?next=billing').expect(200);
-    expect(login.headers['referrer-policy']).toBe('no-referrer');
-    expect(login.text).toBe(plain.text);
-    expect(login.text).toContain('Sign in to open Billing and update your card.');
-    expect(login.text).toContain('id="billing-intent" style="display:block;');
-    expect(login.text).toContain('id="free-intent" style="display:none;');
-    expect(login.text).toContain('id="premium-intent" style="display:none;');
-    expect(login.text).toContain("urlParams.get('next') === 'billing'");
-    expect(login.text).toContain("window.location.href = '/app.html#billing'");
   });
 });
 
