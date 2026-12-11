@@ -170,7 +170,8 @@ function sessionMeta(fake, index = 0) {
   const session = fake.S.sessions[index];
   return {
     session: session.params.metadata,
-    subscription: session.params.subscription_data.metadata,
+    subscription: (session.params.setup_intent_data && session.params.setup_intent_data.metadata)
+      || (session.params.subscription_data && session.params.subscription_data.metadata),
     idempotencyKey: fake.rawRequest.mock.calls[index][3].idempotencyKey,
   };
 }
@@ -621,7 +622,7 @@ describe('Stripe metadata from the trial flow', () => {
     expect(fake.rawRequest).toHaveBeenCalledTimes(1);
     expect(fake.S.sessions[0].params.metadata.utm_source).toBeUndefined();
     expect(fake.S.sessions[0].params.metadata.source_page).toBeUndefined();
-    expect(fake.S.sessions[0].params.subscription_data.metadata.utm_campaign).toBeUndefined();
+    expect(fake.S.sessions[0].params.setup_intent_data.metadata.utm_campaign).toBeUndefined();
   });
 
   it('a repeated guest nonce returns the first session, so later utm is not written', async () => {
@@ -636,6 +637,6 @@ describe('Stripe metadata from the trial flow', () => {
     expect(second.body.url).toBe(first.body.url);
     expect(fake.S.sessions).toHaveLength(1);
     expect(fake.S.sessions[0].params.metadata.utm_source).toBeUndefined();
-    expect(fake.S.sessions[0].params.subscription_data.metadata.source_page).toBeUndefined();
+    expect(fake.S.sessions[0].params.setup_intent_data.metadata.source_page).toBeUndefined();
   });
 });

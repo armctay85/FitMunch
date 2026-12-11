@@ -168,6 +168,7 @@ module.exports = {
     '**/test_eqa_fm38b_r1_allergen_fields.js',
     '**/test_eqa_fm_goals_prefill.js',
     '**/test_eqa_fm38c_dairy_order.js',
+    '**/test_eqa_f1_reused_card_trial.js',
     '**/test_eqa_fm38d_exclusion_matrix.js',
     '**/test_eqa_fm38e_exclusion_extension.js',
   ],

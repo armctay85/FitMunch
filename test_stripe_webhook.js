@@ -337,7 +337,7 @@ describe('webhook brand filter and idempotency', () => {
     };
     try {
       expect((await postEvent(event)).status).toBe(200);
-      expect(fake.subscriptions.update).toHaveBeenCalledWith('sub_rc', { trial_end: 'now', proration_behavior: 'none' });
+      expect(fake.subscriptions.update).not.toHaveBeenCalled();
       expect(sendWelcomeEmail).toHaveBeenCalledWith('rc@example.com', 'Rc', 'Premium', undefined, { trial: false, trialEnded: true });
       const steps = scheduled.mock.calls.map((c) => c[0] && (c[0].eventType || (c[0].eventData && c[0].eventData.step)));
       expect(steps).not.toContain('trial_started');
@@ -635,13 +635,15 @@ describe('guest checkout links on signup', () => {
       complete(csId) {
         const session = S.sessions.find((row) => row.id === csId);
         session.status = 'complete';
+        const priceId = (session.params.line_items && session.params.line_items[0] && session.params.line_items[0].price)
+          || (session.params.metadata && session.params.metadata.priceId);
         const sub = {
           id: id('sub'),
           customer: session.customer,
           status: 'trialing',
           created: 100 + S.n,
           current_period_end: Math.floor(Date.now() / 1000) + 14 * 24 * 60 * 60,
-          items: { data: [{ price: { id: session.params.line_items[0].price } }] },
+          items: { data: [{ price: { id: priceId } }] },
           metadata: {
             ...((session.params.subscription_data && session.params.subscription_data.metadata) || {}),
             product: 'fitmunch',
