@@ -378,6 +378,7 @@
     "js/fm-storage.js",
     "js/fm-track.js",
     "login.html",
+    "login-billing.html",
     "macro-meal-planner.html",
     "meal-plan-for-one.html",
     "meal-plan-software-personal-trainers.html",
