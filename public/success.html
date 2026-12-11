@@ -290,7 +290,10 @@ async function openBillingPortal(e) {
   try {
     let data = null;
     let cfg = null;
-    for (let attempt = 0; attempt < 3; attempt++) {
+    // A finished card setup can return before the webhook records a trial or the no-trial Checkout.
+    // Re-check for about 8s, backing off, before the reused-card text.
+    const setupPollWaits = [500, 1000, 2000, 4500];
+    for (let attempt = 0; attempt <= setupPollWaits.length; attempt++) {
       const [resp, priceCfg] = await Promise.all([
         fetch(`/api/checkout/session?session_id=${encodeURIComponent(sessionId)}`),
         attempt === 0 ? loadPriceConfig() : Promise.resolve(cfg),
@@ -300,8 +303,8 @@ async function openBillingPortal(e) {
       data = await resp.json();
       const payUrl = stripePayUrl(data.noTrialCheckoutUrl);
       const settled = data.trial !== false || payUrl || !data.cardSetup;
-      if (settled || attempt === 2) break;
-      await new Promise((resolve) => setTimeout(resolve, 700));
+      if (settled || attempt === setupPollWaits.length) break;
+      await new Promise((resolve) => setTimeout(resolve, setupPollWaits[attempt]));
     }
     if (data) {
       if (data.plan) {

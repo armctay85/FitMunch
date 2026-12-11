@@ -1155,7 +1155,7 @@ describe('email-first trial and yearly Premium', () => {
     expect(params.line_items).toBeUndefined();
     expect(params.subscription_data).toBeUndefined();
     expect(params.metadata.priceId).toBe(PRICE_IDS.premium);
-    expect(params.payment_method_collection).toBe('always');
+    expect(params).not.toHaveProperty('payment_method_collection');
   });
 
   test('a double submit makes one customer and one session, never on an existing customer', async () => {

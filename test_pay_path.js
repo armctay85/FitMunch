@@ -17,6 +17,7 @@ const {
   STRIPE_CHECKOUT_LOCALE,
   jwtSecret,
   buildSubscriptionCheckoutParams,
+  buildCardSetupCheckoutParams,
   createFitMunchCheckoutSession,
   honestyFailures,
   normalizeCheckoutPlan,
@@ -108,6 +109,25 @@ describe('Checkout session contract', () => {
     expect(JSON.stringify(params)).not.toMatch(/Wipper|wipper|Develoop/i);
     expect(JSON.stringify(params)).not.toContain('en-AU');
     expect(params.success_url).toBe('https://www.fitmunch.com.au/app.html?subscribed=1');
+  });
+
+  it('setup-mode params never include payment_method_collection; subscription-mode params still do', () => {
+    const shared = {
+      customerId: 'cus_test',
+      priceId: PRICE_IDS.premium,
+      origin: 'https://www.fitmunch.com.au',
+      plan: 'premium',
+      email: 'stranger@example.com',
+    };
+    const setup = buildCardSetupCheckoutParams(shared);
+    expect(setup.mode).toBe('setup');
+    expect(setup).not.toHaveProperty('payment_method_collection');
+
+    for (const trial of [true, false]) {
+      const subscription = buildSubscriptionCheckoutParams({ ...shared, trial });
+      expect(subscription.mode).toBe('subscription');
+      expect(subscription.payment_method_collection).toBe('always');
+    }
   });
 
   it('creates the session with rawRequest + dahlia and never strips branding', async () => {
@@ -308,7 +328,7 @@ describe('POST /api/checkout pay path', () => {
     expect(res.body.id).toBe('cs_pay_path');
     expect(created).toHaveLength(1);
     expect(created[0].params.adaptive_pricing).toEqual({ enabled: false });
-    expect(created[0].params.payment_method_collection).toBe('always');
+    expect(created[0].params).not.toHaveProperty('payment_method_collection');
     expect(created[0].params.mode).toBe('setup');
     expect(created[0].params.metadata.fm_card_setup).toBe('1');
     expect(created[0].params.subscription_data).toBeUndefined();
