@@ -41,7 +41,8 @@ describe('public copy hotfix', () => {
   test('terms carries exactly "No GST is charged."', () => {
     const html = fs.readFileSync(path.join(PUBLIC, 'terms.html'), 'utf8');
     expect(visibleText(html)).toContain('No GST is charged.');
-    expect(visibleText(html)).toContain('Your subscription is charged to your Apple ID within 24 hours before renewal. Manage or cancel it in Settings > Apple ID > Subscriptions.');
+    expect(visibleText(html)).toContain('If your email or card has already had a FitMunch trial, there is no free trial and you\'re charged when you subscribe.');
+    expect(visibleText(html)).toContain('If you subscribe in the FitMunch iOS app, Apple bills your Apple ID and the subscription renews automatically unless you turn it off at least 24 hours before the current period ends. Manage or cancel it in your iPhone Settings under your name, then Subscriptions.');
   });
 
   // EQA lock FM-78 (1 Dec 2026). FM-79 not gated: iOS PaywallView.swift:275 and

@@ -46,6 +46,7 @@ module.exports = {
     '**/test_ai_allergen_stopgap.js',
     '**/test_ai_allergen_stopgap_pg.js',
     '**/test_progress_log_pg.js',
+    '**/test_log_delete_pg.js',
     '**/test_onboard_rendered.js',
     '**/test_first_week_wow.js',
     '**/test_first_week_wow_rendered.js',

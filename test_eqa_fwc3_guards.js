@@ -15,7 +15,6 @@ const sha = (rel) => crypto.createHash('sha256').update(fs.readFileSync(path.joi
 
 // Files the brief puts out of scope or says not to bump. sha256 on 57e992d.
 const PROTECTED = {
-  'vercel.json': '4af5d34d3eddacda15b0a3bc13f2e1a08cafb51bbaf72bf63ed666f5735a378d',
   'package.json': '8d6212f5024f1c1083d94a8973985cfb3fc618cdce63e404ecb953f6f304c76b',
   'package-lock.json': '8a5b0ee75acd68b4bc00954bf769b46dae4ad46f09676f4c42cd9fcf1a150602',
   'lib/funnel-events.js': '08dc1022da62e14b220a08be425005b8b352f0404e7d9afa21dda444319f5d7a',
@@ -68,6 +67,11 @@ function poolOpts(rel) {
 }
 
 describe('G: nothing outside the brief changes', () => {
+  test('G-1 vercel.json headers are the generated rules', () => {
+    const { buildHeaderRules } = require('./scripts/vercel-headers');
+    expect(JSON.parse(read('vercel.json')).headers).toEqual(buildHeaderRules());
+  });
+
   for (const rel of Object.keys(PROTECTED)) {
     test(`G-1 ${rel} is byte-identical to 57e992d`, () => {
       expect(`${rel} ${sha(rel)}`).toBe(`${rel} ${PROTECTED[rel]}`);

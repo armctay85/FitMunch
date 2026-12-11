@@ -230,6 +230,17 @@ describe('Trust bar 8: Start free does not force Premium Stripe', () => {
     expect(login.text).toContain('This creates a free account. No card and no payment');
     expect(login.text).toContain('Create Free Account');
     expect(login.text).toMatch(/if \(!plan\) \{[\s\S]*\/api\/checkout/);
+    expect(login.text).toContain('id="billing-intent" style="display:none;');
+  });
+
+  it('next=billing is a card update sign-in in the HTML, with no free-account banner', async () => {
+    const login = await request(app).get('/login.html?next=billing').expect(200);
+    expect(login.headers['referrer-policy']).toBe('no-referrer');
+    expect(login.text).toContain('Sign in to open Billing and update your card.');
+    expect(login.text).toContain('id="billing-intent" style="display:block;');
+    expect(login.text).toContain('id="free-intent" style="display:none;');
+    expect(login.text).toContain('id="premium-intent" style="display:none;');
+    expect(login.text).toContain("window.location.href = '/app.html#billing'");
   });
 });
 
@@ -240,7 +251,7 @@ describe('Trust bar 10: stranger first run is their receipt', () => {
     const hero = home.text.split('<header class="hero">')[1].split('</header>')[0];
     expect(fold).toContain('class="trial-bar"');
     expect(fold).toContain('data-fm-price="premiumMonthly"');
-    expect(fold).not.toContain('A$19.99');
+    expect(fold).toContain('A$19.99 a month');
     expect(fold).toContain('Cancel anytime');
     expect(hero).toContain('Your week of meals, planned to your macros.');
     expect(hero).toContain('Set a goal. FitMunch plans 7 days of meals and training, writes the shopping list and scores your receipt.');
@@ -260,7 +271,7 @@ describe('Trust bar 10: stranger first run is their receipt', () => {
     expect(home.text).toContain('data-first-scan');
     expect(home.text).toContain('/js/fm-first-scan.js');
     expect(home.text).toContain('data-fm-price="premiumMonthly"');
-    expect(home.text).not.toContain('A$19.99');
+    expect(home.text).toContain('A$19.99 a month');
     expect(home.text).toContain('Start the 14-day trial');
     const trialHrefs = [];
     const trialRe = /<a\b([^>]*)>([\s\S]*?)<\/a>/gi;
