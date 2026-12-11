@@ -253,16 +253,64 @@ async function openBillingPortal(e) {
     }
   }
 
+  function stripePayUrl(value) {
+    return typeof value === 'string' && value.indexOf('https://checkout.stripe.com/') === 0 ? value : '';
+  }
+  function paintNoTrialBlock(data, lines) {
+    const block = document.getElementById('trialBlock');
+    ['trialEndLine', 'trialNextLine'].forEach((id) => {
+      const extra = document.getElementById(id);
+      if (extra) extra.remove();
+    });
+    block.querySelector('h3').textContent = lines.title;
+    const list = block.querySelector('ul');
+    list.textContent = '';
+    lines.items.forEach((t) => {
+      const li = document.createElement('li');
+      li.textContent = t;
+      list.appendChild(li);
+    });
+    const payUrl = stripePayUrl(data.noTrialCheckoutUrl);
+    if (payUrl) {
+      const link = document.createElement('a');
+      link.href = payUrl;
+      link.className = 'fm-btn fm-btn-leaf';
+      link.textContent = 'Continue to payment';
+      link.style.display = 'inline-block';
+      link.style.marginTop = '12px';
+      block.appendChild(link);
+    }
+  }
+  function paidNoTrialLines(cfg, data) {
+    const price = configPrice(cfg, data.plan === 'premium-annual' ? 'premiumAnnualLabel' : 'premiumMonthly');
+    const charge = price ? ('Your first charge (' + price + ') is today') : 'Your first charge is today';
+    return { title: 'Premium has started', items: ['Full access starts now', charge, 'Cancel anytime from Billing'] };
+  }
+
   try {
-    const [resp, cfg] = await Promise.all([
-      fetch(`/api/checkout/session?session_id=${encodeURIComponent(sessionId)}`),
-      loadPriceConfig(),
-    ]);
-    if (resp.ok) {
-      const data = await resp.json();
+    let data = null;
+    let cfg = null;
+    // A finished card setup can return before the webhook records a trial or the no-trial Checkout.
+    // Re-check for about 8s, backing off, before the reused-card text.
+    const setupPollWaits = [500, 1000, 2000, 4500];
+    for (let attempt = 0; attempt <= setupPollWaits.length; attempt++) {
+      const [resp, priceCfg] = await Promise.all([
+        fetch(`/api/checkout/session?session_id=${encodeURIComponent(sessionId)}`),
+        attempt === 0 ? loadPriceConfig() : Promise.resolve(cfg),
+      ]);
+      if (priceCfg) cfg = priceCfg;
+      if (!resp.ok) break;
+      data = await resp.json();
+      const payUrl = stripePayUrl(data.noTrialCheckoutUrl);
+      const settled = data.trial !== false || payUrl || !data.cardSetup;
+      if (settled || attempt === setupPollWaits.length) break;
+      await new Promise((resolve) => setTimeout(resolve, setupPollWaits[attempt]));
+    }
+    if (data) {
       if (data.plan) {
         planNameEl.textContent = planChipText(data.plan, cfg, data.planLabel);
       }
+      const payUrl = stripePayUrl(data.noTrialCheckoutUrl);
       if (data.trial !== false) {
         const phrase = trialEndPhrase(data.trialEndsAt);
         const endLine = document.getElementById('trialEndLine');
@@ -277,6 +325,23 @@ async function openBillingPortal(e) {
             ? ('Your trial ends on ' + phrase + '. Full access is on.')
             : 'Full access is on. Cancel before the trial ends and you are not charged.';
         }
+      } else if (payUrl) {
+        const price = configPrice(cfg, data.plan === 'premium-annual' ? 'premiumAnnualLabel' : 'premiumMonthly');
+        const due = price ? (price + ' is due today') : 'The amount on the next page is due today';
+        if (!data.guestCheckout) {
+          document.getElementById('successTitle').textContent = 'No free trial on this card';
+          document.getElementById('successSub').textContent = 'Finish payment to start Premium. Your first charge is today.';
+        }
+        paintNoTrialBlock(data, {
+          title: 'No free trial',
+          items: ['No free trial on this card', due, 'Nothing is charged until you finish Checkout'],
+        });
+      } else {
+        if (!data.guestCheckout) {
+          document.getElementById('successTitle').textContent = 'Premium has started';
+          document.getElementById('successSub').textContent = 'Your first charge is today. Cancel anytime from Billing.';
+        }
+        paintNoTrialBlock(data, paidNoTrialLines(cfg, data));
       }
       if (data.guestCheckout) {
         document.getElementById('claimBlock').style.display = 'block';
@@ -284,28 +349,18 @@ async function openBillingPortal(e) {
         // buttons, which would only bounce to sign-in.
         document.getElementById('successTitle').textContent = 'Check your email';
         document.getElementById('successSub').textContent = data.trial === false
-          ? 'Premium has started. Your first charge is today. Set your password from the link we sent to finish your account.'
+          ? (payUrl
+            ? 'No free trial on this card. Finish payment to start Premium. Your first charge is today.'
+            : 'Premium has started. Your first charge is today. Set your password from the link we sent to finish your account.')
           : 'Your 14-day trial has started. Set your password from the link we sent to finish your account.';
-        if (data.trial === false) {
+        if (data.trial === false && !payUrl) {
           // No trial applied, so the trial block must not promise one.
-          const price = configPrice(cfg, data.plan === 'premium-annual' ? 'premiumAnnualLabel' : 'premiumMonthly');
-          const charge = price ? ('Your first charge (' + price + ') is today') : 'Your first charge is today';
           const block = document.getElementById('trialBlock');
-          ['trialEndLine', 'trialNextLine'].forEach((id) => {
-            const extra = document.getElementById(id);
-            if (extra) extra.remove();
-          });
           block.querySelector('h3').textContent = 'Premium has started';
-          const list = block.querySelector('ul');
-          list.textContent = '';
-          ['Full access starts now', charge, 'Cancel anytime from Billing'].forEach((t) => {
-            const li = document.createElement('li');
-            li.textContent = t;
-            list.appendChild(li);
-          });
         }
-        if (data.trial === false) document.getElementById('claimText').firstChild.textContent = document.getElementById('claimText').firstChild.textContent.replace('Your trial has started.', 'Premium has started.');
+        if (data.trial === false) document.getElementById('claimText').firstChild.textContent = document.getElementById('claimText').firstChild.textContent.replace('Your trial has started.', payUrl ? 'No free trial on this card.' : 'Premium has started.');
         // One "Check your email" (the hero) for guests, not two.
+        // The payment link stays in the plan block when Checkout is still open.
         ['successActions', 'nextSteps', 'welcomeNote'].forEach((id) => {
           const el = document.getElementById(id);
           if (el) el.style.display = 'none';
