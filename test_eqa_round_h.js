@@ -68,7 +68,7 @@ describe('EQA Round H: home trial banner', () => {
     expect(miss).toEqual([]);
   });
   it('H5 the period sits straight after the price span (closing tags allowed, no whitespace, not deleted)', () => {
-    expect(/data-fm-price="premiumMonthly"[^>]*><\/span>(?:<\/span>)*\./.test(bar)).toBe(true);
+    expect(/data-fm-price="premiumMonthly"[^>]*>A\$19\.99 a month<\/span>(?:<\/span>)*\./.test(bar)).toBe(true);
   });
 });
 

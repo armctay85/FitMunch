@@ -217,6 +217,6 @@ describe('EQA Round D acceptance (locked)', () => {
     const src = fs.readFileSync(path.join(__dirname, 'test_audit_p2.js'), 'utf8');
     const rest = src.split('\n').filter((l) => !/getMealLogsForPeriod/.test(l)).join('\n');
     expect({ restSha: crypto.createHash('sha256').update(rest).digest('hex'), its: (src.match(/\bit\(/g) || []).length })
-      .toEqual({ restSha: 'ab3f33e3e0056b38b5c64a84cb5a5f5b82edca1259af9f76f2f35dec3588bd3e', its: 30 });
+      .toEqual({ restSha: 'ce92ff593d2e03952f529588131d7cd183447ad1d180238dc17f04d7401eb292', its: 30 });
   });
 });

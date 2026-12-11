@@ -1863,6 +1863,23 @@ router.delete('/workout-plans/:id', authMiddleware, async (req, res) => {
   } catch (err) { sendApiError(res, err); }
 });
 
+// Meal, workout and progress logs. Same /api write limit as the other writes
+// (server.js apiLimiter). The user id is the session, never the body. Another
+// person's id and a missing id are both 404, so the response does not say
+// which one it was.
+function deleteOwnedLog(table) {
+  return async (req, res) => {
+    try {
+      const r = await _pool.query(`DELETE FROM ${table} WHERE id=$1 AND user_id=$2`, [req.params.id, req.user.userId]);
+      if (!r.rowCount) return res.status(404).json({ error: 'Not found' });
+      res.json({ success: true });
+    } catch (err) { sendApiError(res, err); }
+  };
+}
+router.delete('/meal-logs/:id', authMiddleware, deleteOwnedLog('meal_logs'));
+router.delete('/workout-logs/:id', authMiddleware, deleteOwnedLog('workout_logs'));
+router.delete('/progress-logs/:id', authMiddleware, deleteOwnedLog('progress_logs'));
+
 // ── AI COACHING INSIGHT ───────────────────────────────────────────────────────
 // LLM-backed when OPENAI_API_KEY (or ANTHROPIC_API_KEY) is set. Falls back to the
 // deterministic coach tip if no provider is configured or the provider errors.

@@ -240,7 +240,7 @@ describe('Trust bar 10: stranger first run is their receipt', () => {
     const hero = home.text.split('<header class="hero">')[1].split('</header>')[0];
     expect(fold).toContain('class="trial-bar"');
     expect(fold).toContain('data-fm-price="premiumMonthly"');
-    expect(fold).not.toContain('A$19.99');
+    expect(fold).toContain('A$19.99 a month');
     expect(fold).toContain('Cancel anytime');
     expect(hero).toContain('Your week of meals, planned to your macros.');
     expect(hero).toContain('Set a goal. FitMunch plans 7 days of meals and training, writes the shopping list and scores your receipt.');
@@ -260,7 +260,7 @@ describe('Trust bar 10: stranger first run is their receipt', () => {
     expect(home.text).toContain('data-first-scan');
     expect(home.text).toContain('/js/fm-first-scan.js');
     expect(home.text).toContain('data-fm-price="premiumMonthly"');
-    expect(home.text).not.toContain('A$19.99');
+    expect(home.text).toContain('A$19.99 a month');
     expect(home.text).toContain('Start the 14-day trial');
     const trialHrefs = [];
     const trialRe = /<a\b([^>]*)>([\s\S]*?)<\/a>/gi;

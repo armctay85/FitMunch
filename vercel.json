@@ -91,6 +91,35 @@
       "source": "/help",
       "destination": "/support",
       "statusCode": 301
+    },
+    {
+      "source": "/login.html",
+      "has": [
+        {
+          "type": "query",
+          "key": "next",
+          "value": "billing"
+        },
+        {
+          "type": "query",
+          "key": "intent",
+          "value": "cancel"
+        }
+      ],
+      "destination": "/login-billing.html?next=billing&intent=cancel",
+      "statusCode": 302
+    },
+    {
+      "source": "/login.html",
+      "has": [
+        {
+          "type": "query",
+          "key": "next",
+          "value": "billing"
+        }
+      ],
+      "destination": "/login-billing.html?next=billing",
+      "statusCode": 302
     }
   ],
   "rewrites": [
@@ -172,11 +201,7 @@
         },
         {
           "key": "Cache-Control",
-          "value": "public, max-age=0, s-maxage=3600, stale-while-revalidate=86400"
-        },
-        {
-          "key": "Vercel-CDN-Cache-Control",
-          "value": "public, s-maxage=3600, stale-while-revalidate=86400"
+          "value": "no-store"
         }
       ]
     },
@@ -473,17 +498,30 @@
         },
         {
           "key": "Cache-Control",
-          "value": "public, max-age=0, s-maxage=3600, stale-while-revalidate=86400"
-        },
-        {
-          "key": "Vercel-CDN-Cache-Control",
-          "value": "public, s-maxage=3600, stale-while-revalidate=86400"
+          "value": "no-store"
         }
       ]
     },
     {
       "source": "/login",
       "headers": [
+        {
+          "key": "Referrer-Policy",
+          "value": "no-referrer"
+        },
+        {
+          "key": "Cache-Control",
+          "value": "no-store"
+        }
+      ]
+    },
+    {
+      "source": "/login-billing.html",
+      "headers": [
+        {
+          "key": "Access-Control-Allow-Origin",
+          "value": "https://www.fitmunch.com.au"
+        },
         {
           "key": "Referrer-Policy",
           "value": "no-referrer"

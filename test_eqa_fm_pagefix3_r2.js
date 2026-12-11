@@ -79,26 +79,33 @@ test('for-pts customer-visible copy has no word portal', () => {
   expect(/portal/i.test(text)).toBe(false);
   expect(text).toContain('Plans appear directly in their FitMunch account, no more emailing PDFs.');
 });
-test('terms.html byte-identical to main 57e992d (out of scope this round; Apple ID paragraph stays for the iOS Terms of Use)', () => {
-  expect(sha('public/terms.html')).toBe('1e8818c1b1b454724d3704a91722f644f6c7a2c95ed28d71fca65fdf3c798239');
-  expect(read('public/terms.html')).toContain('Your subscription is charged to your Apple ID within 24 hours before renewal.');
+test('terms Payments states the repeat-trial rule and the iOS Apple billing line', () => {
+  const terms = read('public/terms.html');
+  expect(terms).toContain('If your email or card has already had a FitMunch trial, there is no free trial and you\'re charged when you subscribe.');
+  expect(terms).toContain('If you subscribe in the FitMunch iOS app, Apple bills your Apple ID and the subscription renews automatically unless you turn it off at least 24 hours before the current period ends. Manage or cancel it in your iPhone Settings under your name, then Subscriptions.');
+  expect(terms).not.toContain('Settings > Apple ID > Subscriptions');
 });
 test('prices and data-fm-price keys unchanged on pricing', () => {
   const h = read('public/pricing.html');
   const keys = [...h.matchAll(/data-fm-price="([^"]*)"/g)].map((x) => x[1]).sort();
   expect(keys).toEqual(['coach39Amount','coach39Monthly','coach39Monthly','coach39Monthly','coach39Monthly','coach79Amount','coach79Monthly','coach79Monthly','coach79Monthly','coach79Monthly','premiumAmount','premiumMonthly','premiumMonthly']);
   expect((h.match(/A\$0/g) || []).length).toBe(2);
-  expect((h.match(/A\$/g) || []).length).toBe(11);
+  // Each data-fm-price slot now carries its price in the HTML (JS still overwrites from config).
+  expect((h.match(/A\$/g) || []).length).toBe(24);
 });
 test('for-pts prices unchanged', () => {
   const h = read('public/for-pts.html');
   expect((h.match(/A\$39/g) || []).length).toBe(3);
   expect((h.match(/A\$79/g) || []).length).toBe(3);
 });
-test('home, shared CSS and vercel.json byte-identical to main 57e992d', () => {
-  expect(sha('public/index.html')).toBe('e5dc242a3ab71dd98eb2b61b3ff5e770b48616d666f28cd37fb9fce4eb7b2457');
+test('home prices are in the HTML, shared CSS is unchanged, vercel.json matches the header generator', () => {
+  const home = read('public/index.html');
+  expect(home).toContain('data-fm-price="premiumMonthly">A$19.99 a month');
+  expect(home).toContain('data-fm-price="premiumAmount">A$19.99');
+  expect(home).toContain('<span>A$0</span>');
   expect(sha('public/css/fm-shell.css')).toBe('61c4405fd8363a186f4e2ca50524928165fe66dceff752104dc7fb68fc4d98fd');
-  expect(sha('vercel.json')).toBe('4af5d34d3eddacda15b0a3bc13f2e1a08cafb51bbaf72bf63ed666f5735a378d');
+  const { buildHeaderRules } = require('./scripts/vercel-headers');
+  expect(JSON.parse(read('vercel.json')).headers).toEqual(buildHeaderRules());
 });
 test('no em dashes or new price words in the two heroes', () => {
   for (const [f, c] of [['public/pricing.html', 'pr-hero'], ['public/for-pts.html', 'pt-hero']]) {

@@ -3406,10 +3406,13 @@ async function loadTodayMeals() {
  totalCarbs += item.carbs||0;
  totalFat += item.fat||0;
  const isFav = (S.favourites||[]).some(f=>f.item_type==='food'&&f.item_id===(item.foodName||item.food_name));
+ const mealLogId = Number(item.id);
+ const mealDelete = Number.isInteger(mealLogId) && mealLogId > 0 ? `<button type="button" class="btn btn-ghost2 btn-sm" onclick="deleteMealLog(${mealLogId})">Delete</button>` : '';
  return `<div class="food-item">
  <div class="food-name">${escapeHtml(item.foodName||item.food_name)}</div>
  <div><div class="food-cals">${escapeHtml(item.calories)} cal</div><div class="food-macro">P:${item.protein||0}g C:${item.carbs||0}g F:${item.fat||0}g</div></div>
  <button class="fav-btn ${isFav?'active':''}" onclick="toggleFav('food',${escapeHtml(JSON.stringify(String(item.foodName||'')))},{name:${escapeHtml(JSON.stringify(String(item.foodName||'')))},calories:${Number(item.calories)||0}});this.classList.toggle('active')">❤️</button>
+ ${mealDelete}
  </div>`;
  }).join('') : `<div class="meal-empty-row"><span>Nothing logged yet</span><button class="btn btn-ghost2 btn-sm" onclick="openLogMealFor('${type}')">+ Add ${type}</button></div>`;
  });
@@ -3570,6 +3573,7 @@ async function loadWorkoutLog() {
  <div class="exercise-detail">${w.duration||0}min · ${w.calories_burned||0} cal</div>
  <div style="margin-left:auto;font-size:.72rem;color:var(--text3)">${timeAgo(w.date)}</div>
  <button class="fav-btn" data-fav-type="workout" data-fav-id="${w.id}" data-fav-name="${(w.workout_type||'workout').replace(/['"<>&]/g,'')}" onclick="favFromBtn(this)">❤️</button>
+ ${Number.isInteger(Number(w.id)) && Number(w.id) > 0 ? `<button type="button" class="btn btn-ghost2 btn-sm" onclick="deleteWorkoutLog(${Number(w.id)})">Delete</button>` : ''}
  </div>`).join('') : '<div class="empty-state"><div class="ei">🏋️</div><div class="et">No workouts logged yet</div><div class="es">Log your first session - sets, minutes, or just the type.</div><button class="btn btn-green ea" onclick="openModal(\'modal-log-workout\')">+ Log session</button></div>';
 }
 
@@ -3647,16 +3651,29 @@ async function loadProgressLog() {
  }
 
  el.innerHTML = allProg.length ? allProg.slice(0,30).map(p=>`
- <div style="display:flex;align-items:center;gap:12px;padding:12px 14px;border-bottom:1px solid var(--border)">
+ <div style="display:flex;flex-wrap:wrap;align-items:center;gap:12px;padding:12px 14px;border-bottom:1px solid var(--border)">
  <span style="font-size:.75rem;color:var(--text3);min-width:80px">${new Date(p.date).toLocaleDateString('en-AU',{day:'numeric',month:'short',year:'2-digit'})}</span>
  ${p.weight?`<span class="tag tag-green">${escapeHtml(p.weight)}kg</span>`:''}
  ${p.body_fat_percentage?`<span class="tag tag-amber">${escapeHtml(p.body_fat_percentage)}% BF</span>`:''}
  ${p.measurements?.waist?`<span class="tag tag-blue">Waist ${escapeHtml(p.measurements.waist)}cm</span>`:''}
  ${p.measurements?.chest?`<span class="tag" style="background:#f3e8ff;color:#7c3aed">Chest ${escapeHtml(p.measurements.chest)}cm</span>`:''}
  ${p.notes?`<span style="font-size:.72rem;color:var(--text2);flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${escapeHtml(p.notes)}</span>`:''}
+ ${Number.isInteger(Number(p.id)) && Number(p.id) > 0 ? `<button type="button" class="btn btn-ghost2 btn-sm" style="flex:0 0 auto" onclick="deleteProgressLog(${Number(p.id)})">Delete</button>` : ''}
  </div>`).join('')
  : '<div class="empty-state"><div class="ei">📈</div><div class="et">No measurements logged</div><div class="es">Tap the button above to log your first measurement.</div></div>';
 }
+
+async function deleteOwnedLog(path, reload) {
+ try {
+  const r = await API(path, { method: 'DELETE' });
+  if (!r || r.success !== true) { toast('Could not delete that log', 'error'); return; }
+  toast('Deleted');
+  if (reload) reload();
+ } catch (_) { toast('Could not delete that log', 'error'); }
+}
+function deleteMealLog(id) { return deleteOwnedLog('/meal-logs/' + id, loadTodayMeals); }
+function deleteWorkoutLog(id) { return deleteOwnedLog('/workout-logs/' + id, loadWorkoutLog); }
+function deleteProgressLog(id) { return deleteOwnedLog('/progress-logs/' + id, loadProgressLog); }
 
 async function logProgressEntry() {
  const body = {

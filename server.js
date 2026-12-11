@@ -115,7 +115,7 @@ app.use(helmet({
 // Helmet sets strict-origin-when-cross-origin. On Vercel that header wins over
 // vercel.json for function responses, including the /login 301. Override it
 // for the login page before anything else writes the response.
-const NO_REFERRER_PATH = /^\/login(?:\.html)?\/?$/i;
+const NO_REFERRER_PATH = /^\/login(?:-billing)?(?:\.html)?\/?$/i;
 app.use((req, res, next) => {
   if (NO_REFERRER_PATH.test(req.path)) res.setHeader('Referrer-Policy', 'no-referrer');
   next();
@@ -212,6 +212,14 @@ app.use((req, res, next) => {
   res.status(404).sendFile(NOT_FOUND_PAGE);
 });
 
+// Vercel serves public/login.html before any rewrite, so the card-update
+// URL redirects to the static billing sign-in page. Same rule as vercel.json.
+app.get('/login.html', (req, res, next) => {
+  if (!req.query || req.query.next !== 'billing') return next();
+  const query = req.query.intent === 'cancel' ? '?next=billing&intent=cancel' : '?next=billing';
+  res.redirect(302, '/login-billing.html' + query);
+});
+
 app.use(express.static(PUBLIC_DIR, {
   etag: true,
   index: 'index.html',
@@ -219,6 +227,7 @@ app.use(express.static(PUBLIC_DIR, {
     applyFileCache(res, filePath);
     if (
       filePath.endsWith(`${path.sep}login.html`) || filePath.endsWith('/login.html') ||
+      filePath.endsWith(`${path.sep}login-billing.html`) || filePath.endsWith('/login-billing.html') ||
       filePath.endsWith(`${path.sep}success.html`) || filePath.endsWith('/success.html')
     ) {
       res.setHeader('Referrer-Policy', 'no-referrer');
