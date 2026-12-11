@@ -16,6 +16,26 @@ describe('trainer prices match pricing.html (A$39 / A$79)', () => {
     expect(prices.COACH_39_MONTHLY_LABEL).toBe('A$39 a month');
     expect(prices.COACH_79_MONTHLY_LABEL).toBe('A$79 a month');
   });
+  test('Coach card, cells and FAQ keep the trial line and do not carry the Premium reused-card charge', () => {
+    const pricing = read('pricing.html');
+    const coachStart = pricing.indexOf('<div class="p-name">Coach</div>');
+    const coachCard = pricing.slice(coachStart, pricing.indexOf('See Coach plans', coachStart));
+    expect(coachCard).toContain('14-day trial, card required. Cancel before the trial ends and you are not charged.');
+    expect(coachCard).not.toContain("you'll be charged A$19.99 today");
+    const coachTrialCells = [...pricing.matchAll(/<td data-label="Coach[^"]*">([^<]*)<\/td>/g)]
+      .map((m) => m[1])
+      .filter((text) => /charged/.test(text));
+    expect(coachTrialCells).toEqual([
+      'Yes. Cancel before the trial ends and you are not charged.',
+      'Yes. Cancel before the trial ends and you are not charged.',
+    ]);
+    const faqStart = pricing.indexOf('What do the two Coach plans include?');
+    const faq = pricing.slice(faqStart, pricing.indexOf('</section>', faqStart));
+    expect(faq).toContain('Cancel before the trial ends and you are not charged.');
+    expect(faq).not.toContain("you'll be charged A$19.99 today");
+    expect(pricing).toContain('id="premium-trial-note">14-day free trial, then A$19.99 a month. Cancel anytime. Premium: if this email or this card has already had a FitMunch trial, you\'ll be charged A$19.99 today.');
+    expect(pricing).toContain('<td data-label="Premium">Yes. Cancel before the trial ends and you are not charged. Premium: if this email or this card has already had a FitMunch trial, you\'ll be charged A$19.99 today.</td>');
+  });
   test('in-app Billing shows A$39 and A$79 and sells the coach plans', () => {
     expect(app).toContain('>A$39<');
     expect(app).toContain('>A$79<');

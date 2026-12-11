@@ -276,7 +276,7 @@ html,body{max-width:100%;overflow-x:hidden}
       <article class="plan">
         <div class="p-name">Coach</div>
         <div class="p-price"><span data-fm-price="coach39Amount">A$39</span> <small>and</small> <span data-fm-price="coach79Amount">A$79</span> <small>a month</small></div>
-        <p class="p-desc"><span data-fm-price="coach39Monthly">A$39 a month</span> for up to 10 clients, or <span data-fm-price="coach79Monthly">A$79 a month</span> unlimited. 14-day trial, card required. Cancel before the trial ends and you are not charged. Premium: if this email or this card has already had a FitMunch trial, you'll be charged A$19.99 today.</p>
+        <p class="p-desc"><span data-fm-price="coach39Monthly">A$39 a month</span> for up to 10 clients, or <span data-fm-price="coach79Monthly">A$79 a month</span> unlimited. 14-day trial, card required. Cancel before the trial ends and you are not charged.</p>
         <ul>
           <li>Up to 10 clients on <span data-fm-price="coach39Monthly">A$39 a month</span>, unlimited on <span data-fm-price="coach79Monthly">A$79 a month</span></li>
           <li>7-day meal plans from each client's targets</li>
@@ -388,8 +388,8 @@ html,body{max-width:100%;overflow-x:hidden}
             <th scope="row">14-day free trial</th>
             <td data-label="Free">No</td>
             <td data-label="Premium">Yes. Cancel before the trial ends and you are not charged. Premium: if this email or this card has already had a FitMunch trial, you'll be charged A$19.99 today.</td>
-            <td data-label="Coach, 10 clients">Yes. Cancel before the trial ends and you are not charged. Premium: if this email or this card has already had a FitMunch trial, you'll be charged A$19.99 today.</td>
-            <td data-label="Coach, unlimited">Yes. Cancel before the trial ends and you are not charged. Premium: if this email or this card has already had a FitMunch trial, you'll be charged A$19.99 today.</td>
+            <td data-label="Coach, 10 clients">Yes. Cancel before the trial ends and you are not charged.</td>
+            <td data-label="Coach, unlimited">Yes. Cancel before the trial ends and you are not charged.</td>
           </tr>
         </tbody>
       </table>
@@ -414,7 +414,7 @@ html,body{max-width:100%;overflow-x:hidden}
       <h3>How do refunds work?</h3>
       <p>Refunds after a charge are at our discretion. There is no automatic money-back window after the first charge. Email <a href="mailto:support@fitmunch.com.au">support@fitmunch.com.au</a> with your account email and the reason. We reply within 1 business day. If a refund is approved, it is processed with secure card payment and typically appears within 5 to 10 business days, depending on your bank. See the <a href="/refund">refund policy</a>.</p>
       <h3>What do the two Coach plans include?</h3>
-      <p><span data-fm-price="coach39Monthly">A$39 a month</span> covers up to 10 active clients. <span data-fm-price="coach79Monthly">A$79 a month</span> covers unlimited active clients. Both include a 14-day trial with secure card payment, a 7-day meal plan from each client's targets, dietary flags, a draft supermarket list, and a share link or PDF. Cancel before the trial ends and you are not charged. Premium: if this email or this card has already had a FitMunch trial, you'll be charged A$19.99 today.</p>
+      <p><span data-fm-price="coach39Monthly">A$39 a month</span> covers up to 10 active clients. <span data-fm-price="coach79Monthly">A$79 a month</span> covers unlimited active clients. Both include a 14-day trial with secure card payment, a 7-day meal plan from each client's targets, dietary flags, a draft supermarket list, and a share link or PDF. Cancel before the trial ends and you are not charged.</p>
     </section>
 
     <section class="plain-block" id="terms-plain" aria-labelledby="terms-plain-title">
@@ -494,7 +494,7 @@ try {
     const trialNote = document.getElementById('premium-trial-note');
     if (trialNote) {
       trialNote.textContent = annual
-        ? "14-day free trial, then A$149.99 a year. Cancel anytime. If this email or this card has already had a FitMunch trial, you'll be charged A$149.99 today."
+        ? "14-day free trial, then A$149.99 a year. Cancel anytime. Premium: if this email or this card has already had a FitMunch trial, you'll be charged A$149.99 today."
         : "14-day free trial, then A$19.99 a month. Cancel anytime. Premium: if this email or this card has already had a FitMunch trial, you'll be charged A$19.99 today.";
     }
   }
