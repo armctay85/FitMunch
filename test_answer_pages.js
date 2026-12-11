@@ -202,7 +202,8 @@ describe('answer pages: copy guards', () => {
     expect(html).toContain('.ln-answer .ln-price>.ln-price-fallback,.ln-answer .ln-price>.ln-price-live{grid-area:1/1;min-width:0}');
     expect(html).toContain('.ln-answer .ln-price.is-ready>.ln-price-fallback{visibility:hidden}');
     expect(html).not.toContain('min-width:16ch');
-    expect(html).not.toMatch(/\$\d|A\$/);
+    const withoutCaveat = html.split("If this email or this card has already had a FitMunch trial, you'll be charged A$19.99 today.").join('');
+    expect(withoutCaveat).not.toMatch(/\$\d|A\$/);
     expect(html).toContain('>See current plans and prices</a>.');
     expect(html).not.toMatch(/<\/span>\.\s*Card on file/);
   });

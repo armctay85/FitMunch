@@ -467,10 +467,16 @@ describe('checkout return copy', () => {
     expect(appHtml).toContain('aria-live="polite"');
   });
 
-  test('success.html contains no price literal', () => {
+  test('success.html contains no price literal except the reused-trial caveat', () => {
     const html = fs.readFileSync(path.join(__dirname, 'public/success.html'), 'utf8');
-    expect(html).not.toMatch(/A\$[0-9]/);
-    expect(html).not.toMatch(/19\.99|149\.99/);
+    expect(html).toContain("If this email or this card has already had a FitMunch trial, you'll be charged A$19.99 today.");
+    expect(html).toContain('Still confirming your card');
+    expect(html).toContain('Your first charge is today');
+    const stripped = html
+      .replace(/If this email or this card has already had a FitMunch trial, you'll be charged A\$19\.99 today\./g, '')
+      .replace(/If this email or this card has already had a FitMunch trial, you'll be charged A\$149\.99 today\./g, '');
+    expect(stripped).not.toMatch(/A\$[0-9]/);
+    expect(stripped).not.toMatch(/19\.99|149\.99/);
     expect(html).toContain("fetch('/api/pricing/config', { headers: { Accept: 'application/json' }, cache: 'no-store' })");
     expect(html).toContain("premium: ['FitMunch Premium', 'premiumMonthly']");
     expect(html).toContain("'premium-annual': ['FitMunch Premium', 'premiumAnnualLabel']");
@@ -539,6 +545,26 @@ describe('checkout return copy', () => {
     expect(html).toContain("document.getElementById('successTitle').textContent = 'Check your email';");
     expect(html).not.toContain('Your trial is started');
   });
+
+  test('a card setup that is still unsettled does not tell a new card the first charge is today', async () => {
+    const dom = renderSuccessPage('?session_id=cs_pending', {
+      session: { plan: 'premium', trial: false, cardSetup: true, guestCheckout: false },
+      config: { premiumMonthly: 'A$19.99 a month' },
+    });
+    const doc = dom.window.document;
+    const deadline = Date.now() + 18000;
+    let title = '';
+    while (Date.now() < deadline) {
+      title = doc.getElementById('successTitle').textContent;
+      if (title === 'We are still checking this card') break;
+      await new Promise((resolve) => setTimeout(resolve, 40));
+    }
+    expect(title).toBe('We are still checking this card');
+    expect(doc.getElementById('successSub').textContent).toBe('Refresh this page in a minute. Nothing is charged while we check.');
+    expect(doc.getElementById('successTitle').textContent).not.toBe(doc.getElementById('successSub').textContent);
+    expect(doc.getElementById('trialBlock').textContent).not.toMatch(/first charge is today|charged today/i);
+    dom.window.close();
+  }, 20000);
 
   test('session lookup adds the trial end date and still hides the customer', async () => {
     const trialEnd = Math.floor(Date.parse('2025-11-13T13:00:00.000Z') / 1000);

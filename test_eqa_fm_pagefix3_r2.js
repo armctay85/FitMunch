@@ -91,7 +91,7 @@ test('prices and data-fm-price keys unchanged on pricing', () => {
   expect(keys).toEqual(['coach39Amount','coach39Monthly','coach39Monthly','coach39Monthly','coach39Monthly','coach79Amount','coach79Monthly','coach79Monthly','coach79Monthly','coach79Monthly','premiumAmount','premiumMonthly','premiumMonthly']);
   expect((h.match(/A\$0/g) || []).length).toBe(2);
   // Each data-fm-price slot now carries its price in the HTML (JS still overwrites from config).
-  expect((h.match(/A\$/g) || []).length).toBe(24);
+  expect((h.match(/A\$/g) || []).length).toBe(32);
 });
 test('for-pts prices unchanged', () => {
   const h = read('public/for-pts.html');

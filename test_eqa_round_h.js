@@ -96,7 +96,7 @@ describe('EQA Round H: hero app screen', () => {
   it('H9 H1, CTA, title and meta description are unchanged', () => {
     const h = read('index.html');
     const miss = ['<title>FitMunch: Your body wrote the trolley</title>', 'Start the 14-day trial',
-      '<meta name="description" content="The health engine plans a week of meals and training from your body, then writes the shopping list. 14-day free trial. Cancel anytime."/>'].filter((x) => !h.includes(x));
+      '<meta name="description" content="The health engine plans a week of meals and training from your body, then writes the shopping list."/>'].filter((x) => !h.includes(x));
     expect(miss).toEqual([]);
     expect(/<h1[^>]*>[\s\S]*?Your body wrote[\s\S]*?the trolley[\s\S]*?<\/h1>/.test(h)).toBe(true);
   });

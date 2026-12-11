@@ -100,8 +100,8 @@ body.fm-body{
   <div class="success-card">
     <div class="success-head">
       <div class="brand">Fit<span>Munch</span></div>
-      <h1 id="successTitle">Your trial has started.</h1>
-      <p id="successSub">Full access is on. Cancel before the trial ends and you are not charged.</p>
+      <h1 id="successTitle">Confirming your card</h1>
+      <p id="successSub">This takes a moment.</p>
     </div>
     <div class="success-body">
       <div id="loading" class="loading">
@@ -292,25 +292,38 @@ async function openBillingPortal(e) {
     let cfg = null;
     // A finished card setup can return before the webhook records a trial or the no-trial Checkout.
     // Re-check for about 8s, backing off, before the reused-card text.
+    function chargeTodayCaveat(plan) {
+      return plan === 'premium-annual'
+        ? "If this email or this card has already had a FitMunch trial, you'll be charged A$149.99 today."
+        : "If this email or this card has already had a FitMunch trial, you'll be charged A$19.99 today.";
+    }
     const setupPollWaits = [500, 1000, 2000, 4500];
-    for (let attempt = 0; attempt <= setupPollWaits.length; attempt++) {
+    const extraPollWaits = [1500, 1500];
+    let settled = false;
+    async function readSession(includePrices) {
       const [resp, priceCfg] = await Promise.all([
         fetch(`/api/checkout/session?session_id=${encodeURIComponent(sessionId)}`),
-        attempt === 0 ? loadPriceConfig() : Promise.resolve(cfg),
+        includePrices ? loadPriceConfig() : Promise.resolve(cfg),
       ]);
       if (priceCfg) cfg = priceCfg;
-      if (!resp.ok) break;
+      if (!resp.ok) return false;
       data = await resp.json();
       const payUrl = stripePayUrl(data.noTrialCheckoutUrl);
-      const settled = data.trial !== false || payUrl || !data.cardSetup;
-      if (settled || attempt === setupPollWaits.length) break;
+      settled = data.trial !== false || !!payUrl || !data.cardSetup;
+      return true;
+    }
+    for (let attempt = 0; attempt <= setupPollWaits.length; attempt++) {
+      const ok = await readSession(attempt === 0);
+      if (!ok || settled || attempt === setupPollWaits.length) break;
       await new Promise((resolve) => setTimeout(resolve, setupPollWaits[attempt]));
     }
-    if (data) {
+    function paintResult(finalPending) {
       if (data.plan) {
         planNameEl.textContent = planChipText(data.plan, cfg, data.planLabel);
       }
       const payUrl = stripePayUrl(data.noTrialCheckoutUrl);
+      const pendingSetup = data.trial === false && !payUrl && !settled;
+      const caveat = chargeTodayCaveat(data.plan);
       if (data.trial !== false) {
         const phrase = trialEndPhrase(data.trialEndsAt);
         const endLine = document.getElementById('trialEndLine');
@@ -330,18 +343,33 @@ async function openBillingPortal(e) {
         const due = price ? (price + ' is due today') : 'The amount on the next page is due today';
         if (!data.guestCheckout) {
           document.getElementById('successTitle').textContent = 'No free trial on this card';
-          document.getElementById('successSub').textContent = 'Finish payment to start Premium. Your first charge is today.';
+          document.getElementById('successSub').textContent = 'Finish payment to start Premium. Your first charge is today. ' + caveat;
         }
         paintNoTrialBlock(data, {
           title: 'No free trial',
-          items: ['No free trial on this card', due, 'Nothing is charged until you finish Checkout'],
+          items: ['No free trial on this card', due, caveat, 'Nothing is charged until you finish Checkout'],
+        });
+      } else if (pendingSetup) {
+        if (!data.guestCheckout) {
+          document.getElementById('successTitle').textContent = finalPending ? 'We are still checking this card' : 'Still confirming your card';
+          document.getElementById('successSub').textContent = finalPending
+            ? 'Refresh this page in a minute. Nothing is charged while we check.'
+            : 'Nothing is charged while we check.';
+        }
+        paintNoTrialBlock(data, {
+          title: 'Card check',
+          items: finalPending
+            ? ['Your card is saved', 'Refresh this page in a minute', 'Nothing is charged while we check']
+            : ['Your card is saved', 'Nothing is charged while we check'],
         });
       } else {
         if (!data.guestCheckout) {
           document.getElementById('successTitle').textContent = 'Premium has started';
-          document.getElementById('successSub').textContent = 'Your first charge is today. Cancel anytime from Billing.';
+          document.getElementById('successSub').textContent = 'Your first charge is today. ' + caveat;
         }
-        paintNoTrialBlock(data, paidNoTrialLines(cfg, data));
+        const lines = paidNoTrialLines(cfg, data);
+        lines.items.push(caveat);
+        paintNoTrialBlock(data, lines);
       }
       if (data.guestCheckout) {
         document.getElementById('claimBlock').style.display = 'block';
@@ -350,21 +378,46 @@ async function openBillingPortal(e) {
         document.getElementById('successTitle').textContent = 'Check your email';
         document.getElementById('successSub').textContent = data.trial === false
           ? (payUrl
-            ? 'No free trial on this card. Finish payment to start Premium. Your first charge is today.'
-            : 'Premium has started. Your first charge is today. Set your password from the link we sent to finish your account.')
+            ? ('No free trial on this card. Finish payment to start Premium. Your first charge is today. ' + caveat)
+            : (pendingSetup
+              ? (finalPending
+                ? 'Refresh this page in a minute. Nothing is charged while we check.'
+                : 'Nothing is charged while we check.')
+              : ('Premium has started. Your first charge is today. Set your password from the link we sent to finish your account. ' + caveat)))
           : 'Your 14-day trial has started. Set your password from the link we sent to finish your account.';
-        if (data.trial === false && !payUrl) {
+        if (data.trial === false && !payUrl && settled) {
           // No trial applied, so the trial block must not promise one.
           const block = document.getElementById('trialBlock');
           block.querySelector('h3').textContent = 'Premium has started';
         }
-        if (data.trial === false) document.getElementById('claimText').firstChild.textContent = document.getElementById('claimText').firstChild.textContent.replace('Your trial has started.', payUrl ? 'No free trial on this card.' : 'Premium has started.');
+        if (pendingSetup) {
+          const block = document.getElementById('trialBlock');
+          block.querySelector('h3').textContent = 'Card check';
+        }
+        if (data.trial === false && !pendingSetup) document.getElementById('claimText').firstChild.textContent = document.getElementById('claimText').firstChild.textContent.replace('Your trial has started.', payUrl ? 'No free trial on this card.' : 'Premium has started.');
         // One "Check your email" (the hero) for guests, not two.
         // The payment link stays in the plan block when Checkout is still open.
         ['successActions', 'nextSteps', 'welcomeNote'].forEach((id) => {
           const el = document.getElementById(id);
           if (el) el.style.display = 'none';
         });
+      }
+    }
+    if (data) {
+      const payUrlNow = stripePayUrl(data.noTrialCheckoutUrl);
+      const pendingNow = data.trial === false && !payUrlNow && !settled;
+      if (pendingNow) {
+        paintResult(false);
+        loadingEl.style.display = 'none';
+        contentEl.style.display = 'block';
+        for (let extra = 0; extra < extraPollWaits.length; extra++) {
+          await new Promise((resolve) => setTimeout(resolve, extraPollWaits[extra]));
+          const ok = await readSession(false);
+          if (!ok || settled) break;
+        }
+        paintResult(data.trial === false && !stripePayUrl(data.noTrialCheckoutUrl) && !settled);
+      } else {
+        paintResult(false);
       }
     }
   } catch (err) {
