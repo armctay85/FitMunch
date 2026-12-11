@@ -125,6 +125,12 @@ describe('Checkout session contract', () => {
     const setup = buildCardSetupCheckoutParams(shared);
     expect(setup.mode).toBe('setup');
     expect(setup).not.toHaveProperty('payment_method_collection');
+    expect(setup.custom_text).toEqual({ submit: { message: '14-day free trial, then A$19.99 a month' } });
+    const yearly = buildCardSetupCheckoutParams({ ...shared, plan: 'premium-annual' });
+    expect(yearly.mode).toBe('setup');
+    expect(yearly.custom_text).toEqual({ submit: { message: '14-day free trial, then A$149.99 a year' } });
+    const trialSub = buildSubscriptionCheckoutParams({ ...shared, trial: true });
+    expect(trialSub.custom_text).toBeUndefined();
 
     for (const trial of [true, false]) {
       const subscription = buildSubscriptionCheckoutParams({ ...shared, trial });
@@ -510,7 +516,8 @@ describe('Email-first trial pages (PR 78 Shoulds)', () => {
     expect(html).toContain("['Full access starts now', charge, 'Cancel anytime from Billing']");
     expect(html).toContain('Your trial has started.');
     expect(html).not.toContain('Your trial is started');
-    expect(html).not.toMatch(/A\$[0-9]/);
-    expect(html).not.toMatch(/19\.99|149\.99/);
+    const stripped = html.replace(/If this email or this card has already had a FitMunch trial, you'll be charged A\$19\.99 today\./g, '');
+    expect(stripped).not.toMatch(/A\$[0-9]/);
+    expect(stripped).not.toMatch(/19\.99|149\.99/);
   });
 });

@@ -4,6 +4,7 @@
  */
 const crypto = require('crypto');
 const { destinationAddress } = require('../lib/resend-inbound');
+const { PREMIUM_PRICE } = require('../lib/public-prices');
 const RESEND_API = 'https://api.resend.com/emails';
 
 // Resend stores this header for 24 hours. A repeat with the same key returns
@@ -86,8 +87,8 @@ const CLAIM_LINK_WINDOW_COPY = 'This link works once, within 7 days.';
  * Post-checkout welcome (Premium consumer or PT).
  */
 const REUSED_CARD_COPY = {
-  premium: 'This card already had a FitMunch trial, so Premium started today at A$19.99 a month. Cancel anytime from Billing.',
-  'premium-annual': 'This card already had a FitMunch trial, so Premium started today at A$149.99 a year. Cancel anytime from Billing.',
+  premium: `This card already had a FitMunch trial, so Premium started today at ${PREMIUM_PRICE.monthlyLabel}. Cancel anytime from Billing.`,
+  'premium-annual': `This card already had a FitMunch trial, so Premium started today at ${PREMIUM_PRICE.annualLabel}. Cancel anytime from Billing.`,
 };
 
 async function sendWelcomeEmail(customerEmail, customerName, planLabel, claimUrl, { trial = true, trialEnded = false } = {}) {
@@ -101,8 +102,8 @@ async function sendWelcomeEmail(customerEmail, customerName, planLabel, claimUrl
   const subject = isPt
     ? `Welcome to FitMunch ${label}`
     : 'Welcome to FitMunch Premium';
-  const pricePhrase = /year/i.test(String(planLabel || '')) ? 'A$149.99 a year' : 'A$19.99 a month';
-  const trialOffer = 'Your 14-day free trial has started, then A$19.99 a month (or A$149.99 a year), cancel anytime.';
+  const pricePhrase = /year/i.test(String(planLabel || '')) ? PREMIUM_PRICE.annualLabel : PREMIUM_PRICE.monthlyLabel;
+  const trialOffer = `Your 14-day free trial has started, then ${PREMIUM_PRICE.monthlyLabel} (or ${PREMIUM_PRICE.annualLabel}), cancel anytime.`;
 
   const nextSteps = isPt
     ? `<ol style="margin:0;padding-left:20px;color:#0c1210;line-height:1.8">
@@ -246,8 +247,8 @@ function simpleEmail({ lead, buttonUrl, buttonLabel, footer }) {
 }
 
 const TRIAL_USED_COPY = {
-  premium: 'Your trial was used; Premium starts today at A$19.99 a month.',
-  'premium-annual': 'Your trial was used; Premium starts today at A$149.99 a year.',
+  premium: `Your trial was used; Premium starts today at ${PREMIUM_PRICE.monthlyLabel}.`,
+  'premium-annual': `Your trial was used; Premium starts today at ${PREMIUM_PRICE.annualLabel}.`,
 };
 
 /** Signed-in Billing. The app opens /api/billing-portal from that page. */

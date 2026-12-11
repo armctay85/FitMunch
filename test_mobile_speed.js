@@ -19,11 +19,11 @@ const { contentHash, versionedUrl, unstampedAssetRefs } = require('./lib/asset-v
 describe('mobile speed cache policy', () => {
   const app = require('./server');
 
-  it('does not cache the homepage, because the plan price is in the HTML', async () => {
+  it('caches the homepage shell on the edge', async () => {
     for (const route of ['/', '/index.html']) {
       const res = await request(app).get(route).expect(200);
-      expect(res.headers['cache-control']).toBe(PRICE_CACHE);
-      expect(res.headers['vercel-cdn-cache-control']).toBeUndefined();
+      expect(res.headers['cache-control']).toBe(MARKETING_CACHE);
+      expect(res.headers['vercel-cdn-cache-control']).toBe('public, s-maxage=3600, stale-while-revalidate=86400');
       expect(res.text).toContain('A$19.99 a month');
       expect(res.text).toContain('<span>A$0</span>');
       expect(res.text).toContain('data-fm-price="premiumMonthly"');
@@ -113,7 +113,8 @@ describe('mobile speed cache policy', () => {
     expect(isMarketingDocument('/pricing')).toBe(true);
     expect(isMarketingDocument('/login.html')).toBe(false);
     expect(isMarketingDocument('/api/health')).toBe(false);
-    expect(isPriceDocument('/')).toBe(true);
+    expect(isPriceDocument('/')).toBe(false);
+    expect(isPriceDocument('/index.html')).toBe(false);
     expect(isPriceDocument('/pricing')).toBe(true);
     expect(isPriceDocument('/pricing.html')).toBe(true);
     expect(isPrivatePath('/coach.html')).toBe(true);
@@ -152,11 +153,11 @@ describe('vercel header rules for cache freshness', () => {
   const rule = (source) => rules.find((row) => row.source === source);
   const cache = (source) => (rule(source).headers.find((h) => h.key === 'Cache-Control') || {}).value;
 
-  it('does not store the homepage, because the plan price is in the HTML', () => {
+  it('stores the homepage on the edge, in line with the other static pages', () => {
     expect(rule('/')).toBeTruthy();
-    expect(cache('/')).toBe('no-store');
-    expect(rule('/').headers.some((h) => h.key === 'Vercel-CDN-Cache-Control')).toBe(false);
-    expect(cache('/index.html')).toBe('no-store');
+    expect(cache('/')).toBe(MARKETING_CACHE);
+    expect(rule('/').headers.find((h) => h.key === 'Vercel-CDN-Cache-Control').value).toBe('public, s-maxage=3600, stale-while-revalidate=86400');
+    expect(cache('/index.html')).toBe(MARKETING_CACHE);
   });
 
   it('stores neither pricing.html nor /404.html nor coach.html', () => {

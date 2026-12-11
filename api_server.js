@@ -1317,8 +1317,12 @@ function validUserIdParam(v) { return typeof v === 'string' && (UUID_RE.test(v) 
 
 // Reject malformed path ids before any query runs (400, never a pg 500).
 router.param('id', (req, res, next, v) => {
-  if (positiveIntId(v) === null) return res.status(400).json({ success: false, error: 'Invalid id' });
-  next();
+  if (positiveIntId(v) !== null) return next();
+  // Meal, workout and progress deletes: a bad id is 404, the same as a missing row.
+  if (req.method === 'DELETE' && /^\/(meal-logs|workout-logs|progress-logs)\//.test(req.path || '')) {
+    return res.status(404).json({ error: 'Not found' });
+  }
+  return res.status(400).json({ success: false, error: 'Invalid id' });
 });
 router.param('clientId', (req, res, next, v) => {
   if (!validUserIdParam(v)) return res.status(400).json({ success: false, error: 'Invalid client id' });
@@ -1870,7 +1874,9 @@ router.delete('/workout-plans/:id', authMiddleware, async (req, res) => {
 function deleteOwnedLog(table) {
   return async (req, res) => {
     try {
-      const r = await _pool.query(`DELETE FROM ${table} WHERE id=$1 AND user_id=$2`, [req.params.id, req.user.userId]);
+      const id = positiveIntId(req.params.id);
+      if (id === null) return res.status(404).json({ error: 'Not found' });
+      const r = await _pool.query(`DELETE FROM ${table} WHERE id=$1 AND user_id=$2`, [id, req.user.userId]);
       if (!r.rowCount) return res.status(404).json({ error: 'Not found' });
       res.json({ success: true });
     } catch (err) { sendApiError(res, err); }

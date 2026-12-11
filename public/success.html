@@ -101,7 +101,7 @@ body.fm-body{
     <div class="success-head">
       <div class="brand">Fit<span>Munch</span></div>
       <h1 id="successTitle">Your trial has started.</h1>
-      <p id="successSub">Full access is on. Cancel before the trial ends and you are not charged.</p>
+      <p id="successSub">Full access is on. Cancel before the trial ends and you are not charged. If this email or this card has already had a FitMunch trial, you'll be charged A$19.99 today.</p>
     </div>
     <div class="success-body">
       <div id="loading" class="loading">
@@ -111,13 +111,13 @@ body.fm-body{
         <div class="plan-badge" id="planName">FitMunch</div>
         <div class="info-block" id="trialBlock">
           <h3>14-day trial</h3>
-          <p id="trialEndLine">Your trial has started. Cancel before it ends and you are not charged.</p>
+          <p id="trialEndLine">Your trial has started. Cancel before it ends and you are not charged. If this email or this card has already had a FitMunch trial, you'll be charged A$19.99 today.</p>
           <ul>
             <li>Full access with no charge until the trial ends</li>
-            <li>Cancel anytime before the trial ends and you are not charged</li>
+            <li>Cancel anytime before the trial ends and you are not charged. If this email or this card has already had a FitMunch trial, you'll be charged A$19.99 today.</li>
             <li>Your card is on file. The first charge is after 14 days if you stay subscribed</li>
           </ul>
-          <p id="trialNextLine">Next: open FitMunch and plan the week. Cancel from Billing before the trial ends and you are not charged.</p>
+          <p id="trialNextLine">Next: open FitMunch and plan the week. Cancel from Billing before the trial ends and you are not charged. If this email or this card has already had a FitMunch trial, you'll be charged A$19.99 today.</p>
         </div>
         <div class="info-block" id="welcomeNote">
           <h3>Check your email</h3>
@@ -292,7 +292,9 @@ async function openBillingPortal(e) {
     let cfg = null;
     // A finished card setup can return before the webhook records a trial or the no-trial Checkout.
     // Re-check for about 8s, backing off, before the reused-card text.
+    const reusedCaveat = "If this email or this card has already had a FitMunch trial, you'll be charged A$19.99 today.";
     const setupPollWaits = [500, 1000, 2000, 4500];
+    let settled = false;
     for (let attempt = 0; attempt <= setupPollWaits.length; attempt++) {
       const [resp, priceCfg] = await Promise.all([
         fetch(`/api/checkout/session?session_id=${encodeURIComponent(sessionId)}`),
@@ -302,7 +304,7 @@ async function openBillingPortal(e) {
       if (!resp.ok) break;
       data = await resp.json();
       const payUrl = stripePayUrl(data.noTrialCheckoutUrl);
-      const settled = data.trial !== false || payUrl || !data.cardSetup;
+      settled = data.trial !== false || !!payUrl || !data.cardSetup;
       if (settled || attempt === setupPollWaits.length) break;
       await new Promise((resolve) => setTimeout(resolve, setupPollWaits[attempt]));
     }
@@ -311,19 +313,20 @@ async function openBillingPortal(e) {
         planNameEl.textContent = planChipText(data.plan, cfg, data.planLabel);
       }
       const payUrl = stripePayUrl(data.noTrialCheckoutUrl);
+      const pendingSetup = data.trial === false && !payUrl && !settled;
       if (data.trial !== false) {
         const phrase = trialEndPhrase(data.trialEndsAt);
         const endLine = document.getElementById('trialEndLine');
         if (endLine) {
-          endLine.textContent = phrase
+          endLine.textContent = (phrase
             ? ('Your trial ends on ' + phrase + '. Cancel before then and you are not charged.')
-            : 'Your trial has started. Cancel before it ends and you are not charged.';
+            : 'Your trial has started. Cancel before it ends and you are not charged.') + ' ' + reusedCaveat;
         }
         if (!data.guestCheckout) {
           document.getElementById('successTitle').textContent = 'Your trial has started.';
-          document.getElementById('successSub').textContent = phrase
-            ? ('Your trial ends on ' + phrase + '. Full access is on.')
-            : 'Full access is on. Cancel before the trial ends and you are not charged.';
+          document.getElementById('successSub').textContent = (phrase
+            ? ('Your trial ends on ' + phrase + '. Full access is on. ' + reusedCaveat)
+            : "Full access is on. Cancel before the trial ends and you are not charged. If this email or this card has already had a FitMunch trial, you'll be charged A$19.99 today.");
         }
       } else if (payUrl) {
         const price = configPrice(cfg, data.plan === 'premium-annual' ? 'premiumAnnualLabel' : 'premiumMonthly');
@@ -335,6 +338,15 @@ async function openBillingPortal(e) {
         paintNoTrialBlock(data, {
           title: 'No free trial',
           items: ['No free trial on this card', due, 'Nothing is charged until you finish Checkout'],
+        });
+      } else if (pendingSetup) {
+        if (!data.guestCheckout) {
+          document.getElementById('successTitle').textContent = 'Still confirming your card';
+          document.getElementById('successSub').textContent = 'Still confirming your card.';
+        }
+        paintNoTrialBlock(data, {
+          title: 'Still confirming your card',
+          items: ['Your card is saved', 'We are still checking this card', 'Nothing is charged while we check'],
         });
       } else {
         if (!data.guestCheckout) {
@@ -351,14 +363,20 @@ async function openBillingPortal(e) {
         document.getElementById('successSub').textContent = data.trial === false
           ? (payUrl
             ? 'No free trial on this card. Finish payment to start Premium. Your first charge is today.'
-            : 'Premium has started. Your first charge is today. Set your password from the link we sent to finish your account.')
-          : 'Your 14-day trial has started. Set your password from the link we sent to finish your account.';
-        if (data.trial === false && !payUrl) {
+            : (pendingSetup
+              ? 'Still confirming your card.'
+              : 'Premium has started. Your first charge is today. Set your password from the link we sent to finish your account.'))
+          : ('Your 14-day trial has started. Set your password from the link we sent to finish your account. ' + reusedCaveat);
+        if (data.trial === false && !payUrl && settled) {
           // No trial applied, so the trial block must not promise one.
           const block = document.getElementById('trialBlock');
           block.querySelector('h3').textContent = 'Premium has started';
         }
-        if (data.trial === false) document.getElementById('claimText').firstChild.textContent = document.getElementById('claimText').firstChild.textContent.replace('Your trial has started.', payUrl ? 'No free trial on this card.' : 'Premium has started.');
+        if (pendingSetup) {
+          const block = document.getElementById('trialBlock');
+          block.querySelector('h3').textContent = 'Still confirming your card';
+        }
+        if (data.trial === false && !pendingSetup) document.getElementById('claimText').firstChild.textContent = document.getElementById('claimText').firstChild.textContent.replace('Your trial has started.', payUrl ? 'No free trial on this card.' : 'Premium has started.');
         // One "Check your email" (the hero) for guests, not two.
         // The payment link stays in the plan block when Checkout is still open.
         ['successActions', 'nextSteps', 'welcomeNote'].forEach((id) => {

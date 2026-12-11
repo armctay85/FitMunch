@@ -87,3 +87,26 @@ maybe('goal weight uses the latest log dated now or earlier (real SQL)', () => {
     expect((await goal(150)).status).toBe(400);
   });
 });
+
+describe('progress history body fat reaches the list and the chart', () => {
+  const { bodyFatTag, bodyFatChartSeries, bodyFatValue } = require('./public/js/fm-body-fat');
+  // GET /api/progress/history returns drizzle rows. shared/schema.js:80 names the
+  // column bodyFatPercentage (stored as body_fat_percentage). api_server.js:359
+  // writes that key. server/storage.js getProgressHistory returns the select rows.
+  const history = [
+    { date: '2026-12-01T00:00:00.000Z', weight: 80, bodyFatPercentage: 18.5 },
+    { date: '2026-12-08T00:00:00.000Z', weight: 79.4, bodyFatPercentage: 18.1 },
+    { date: '2026-11-20T00:00:00.000Z', weight: 81, body_fat_percentage: 19 },
+    { date: '2026-11-01T00:00:00.000Z', weight: 82 },
+  ];
+
+  it('a bodyFatPercentage payload paints the % BF tag and the chart series', () => {
+    expect(history.map(bodyFatTag)).toEqual(['18.5% BF', '18.1% BF', '19% BF', '']);
+    expect(bodyFatChartSeries(history)).toEqual([18.5, 18.1, 19]);
+    expect(bodyFatValue(history[0])).toBe(18.5);
+    const appHtml = require('fs').readFileSync(require('path').join(__dirname, 'public/app.html'), 'utf8');
+    expect(appHtml).toContain('fmBodyFat.bodyFatTag(p)');
+    expect(appHtml).toContain('fmBodyFat.bodyFatChartSeries(bfData)');
+    expect(appHtml).not.toContain('p.body_fat_percentage');
+  });
+});

@@ -16,6 +16,7 @@
 <link rel="stylesheet" href="/css/fm-fonts.css?v=b02c36607739"/>
 <link rel="stylesheet" href="/css/fm-tokens.css?v=39dcf7777ed5"/>
 <script src="/js/chart.umd.min.js?v=84d0e233daba"></script>
+<script src="/js/fm-body-fat.js?v=14ebdf50dca2"></script>
 <script src="/js/fm-targets.js?v=1b151ef97c15"></script>
 <script src="/js/fm-item-name.js?v=e88e8ebb27f3"></script>
 <script src="/js/fm-week-wow.js?v=17ebe9d7753e"></script>
@@ -203,9 +204,11 @@ body{font-family:'Literata','Literata Fallback',Georgia,serif;background:var(--p
 .portal-plan-name{font-size:.95rem;font-weight:800;color:var(--ink);margin-bottom:4px;font-family:'Bricolage Grotesque','Bricolage Grotesque Fallback',system-ui,sans-serif}
 .portal-plan-meta{font-size:.75rem;color:var(--mute)}
 
-.workout-item{display:flex;align-items:center;gap:10px;padding:10px 12px;background:var(--surface);border:1px solid var(--line);border-radius:4px;margin-bottom:6px}
-.exercise-name{flex:1;font-size:.82rem;font-weight:600;font-family:'Bricolage Grotesque','Bricolage Grotesque Fallback',system-ui,sans-serif}
-.exercise-detail{font-size:.72rem;color:var(--mute2);font-family:'IBM Plex Mono',monospace}
+.workout-item{display:flex;flex-wrap:wrap;align-items:center;gap:8px 10px;max-width:100%;min-width:0;padding:10px 12px;background:var(--surface);border:1px solid var(--line);border-radius:4px;margin-bottom:6px}
+.workout-item .tag,.workout-item .exercise-name,.workout-item .exercise-detail{max-width:100%;min-width:0;overflow-wrap:anywhere}
+.workout-item .fav-btn,.workout-item .btn{flex:0 0 auto}
+.exercise-name{flex:1 1 8rem;font-size:.82rem;font-weight:600;font-family:'Bricolage Grotesque','Bricolage Grotesque Fallback',system-ui,sans-serif}
+.exercise-detail{flex:1 1 auto;font-size:.72rem;color:var(--mute2);font-family:'IBM Plex Mono',monospace}
 
 .tag{display:inline-block;font-size:.62rem;font-weight:700;padding:2px 7px;border-radius:3px;text-transform:uppercase;letter-spacing:.04em;font-family:'Bricolage Grotesque','Bricolage Grotesque Fallback',system-ui,sans-serif}
 .tag-green{background:rgba(31,157,74,.1);color:var(--leaf2);border:1px solid rgba(31,157,74,.25)}
@@ -601,7 +604,7 @@ html.fm-guest #app-gate{align-items:flex-start;min-height:100vh;padding:24px 16p
     </section>
     <section class="fr-path">
      <h2>Start the 14-day trial</h2>
-     <p>A card is needed for the trial. Cancel before the trial ends and you are not charged.</p>
+     <p>A card is needed for the trial. Cancel before the trial ends and you are not charged. If this email or this card has already had a FitMunch trial, you'll be charged A$19.99 today.</p>
      <a class="fr-trial" href="/login.html?plan=premium#register">Start the 14-day trial</a>
     </section>
    </div>
@@ -680,7 +683,7 @@ html.fm-guest #app-gate{align-items:flex-start;min-height:100vh;padding:24px 16p
  <div id="home-upgrade-nudge" class="trial-banner" hidden role="region" aria-label="Start the 14-day trial">
   <div class="trial-banner-copy">
    <strong id="home-free-ai" hidden></strong>
-   <p>Start the 14-day trial, then <span data-fm-price="premiumMonthly"></span>. Cancel before the trial ends and you are not charged.</p>
+   <p>Start the 14-day trial, then <span data-fm-price="premiumMonthly"></span>. Cancel before the trial ends and you are not charged. If this email or this card has already had a FitMunch trial, you'll be charged A$19.99 today.</p>
   </div>
   <button type="button" class="trial-banner-btn" id="home-upgrade-cta" onclick="startCheckout('premium', this)">Start the 14-day trial</button>
  </div>
@@ -1091,7 +1094,7 @@ html.fm-guest #app-gate{align-items:flex-start;min-height:100vh;padding:24px 16p
 
 <!-- ══ BILLING ══ -->
 <div class="view" id="view-billing">
- <div class="view-header"><div><div class="view-title">Upgrade to Premium</div><div class="view-sub">Unlimited scans, coach and weekly plans. 14-day free trial. Cancel anytime.</div></div></div>
+ <div class="view-header"><div><div class="view-title">Upgrade to Premium</div><div class="view-sub">Unlimited scans, coach and weekly plans. 14-day free trial. Cancel anytime. If this email or this card has already had a FitMunch trial, you'll be charged A$19.99 today.</div></div></div>
  <div class="scroll-body">
  <div id="billing-usage" style="max-width:700px;margin-bottom:14px"></div>
  <div id="billing-coach" hidden style="max-width:700px;margin-bottom:24px">
@@ -2177,7 +2180,7 @@ function showCheckoutReturn(kind, sync) {
    detail.textContent = phrase
     ? ('Your trial ends on ' + phrase + '.')
     : 'Full access is on. The end date shows here once Billing confirms it.';
-   next.textContent = 'Next: use FitMunch as usual. Cancel from Billing before the trial ends and you are not charged.';
+   next.textContent = "Next: use FitMunch as usual. Cancel from Billing before the trial ends and you are not charged. If this email or this card has already had a FitMunch trial, you'll be charged A$19.99 today.";
    btn.textContent = 'Manage trial';
   }
   btn.addEventListener('click', () => openBillingPortal(btn));
@@ -2567,7 +2570,7 @@ function renderDetailTab(tab) {
  `<div style="display:flex;align-items:center;gap:12px;padding:10px 0;border-bottom:1px solid var(--border)">
  <span style="font-size:.75rem;color:var(--text3);min-width:70px">${timeAgo(p.date)}</span>
  ${p.weight?`<span class="tag tag-green">${escapeHtml(p.weight)}kg</span>`:''}
- ${p.body_fat_percentage?`<span class="tag tag-amber">${escapeHtml(p.body_fat_percentage)}% BF</span>`:''}
+ ${window.fmBodyFat.bodyFatTag(p)?`<span class="tag tag-amber">${escapeHtml(window.fmBodyFat.bodyFatTag(p))}</span>`:''}
  ${p.notes?`<span style="font-size:.75rem;color:var(--text2)">${escapeHtml(p.notes)}</span>`:''}
  </div>`
  ).join('') : '<div class="empty-state"><div class="es">No progress logs yet.</div></div>';
@@ -3571,7 +3574,7 @@ async function loadWorkoutLog() {
  <span class="tag tag-blue">${escapeHtml(w.workout_type||w.workoutType)}</span>
  <div class="exercise-name">${escapeHtml(w.notes||'Session')}</div>
  <div class="exercise-detail">${w.duration||0}min · ${w.calories_burned||0} cal</div>
- <div style="margin-left:auto;font-size:.72rem;color:var(--text3)">${timeAgo(w.date)}</div>
+ <div style="flex:1 1 auto;min-width:0;font-size:.72rem;color:var(--text3)">${timeAgo(w.date)}</div>
  <button class="fav-btn" data-fav-type="workout" data-fav-id="${w.id}" data-fav-name="${(w.workout_type||'workout').replace(/['"<>&]/g,'')}" onclick="favFromBtn(this)">❤️</button>
  ${Number.isInteger(Number(w.id)) && Number(w.id) > 0 ? `<button type="button" class="btn btn-ghost2 btn-sm" onclick="deleteWorkoutLog(${Number(w.id)})">Delete</button>` : ''}
  </div>`).join('') : '<div class="empty-state"><div class="ei">🏋️</div><div class="et">No workouts logged yet</div><div class="es">Log your first session - sets, minutes, or just the type.</div><button class="btn btn-green ea" onclick="openModal(\'modal-log-workout\')">+ Log session</button></div>';
@@ -3631,14 +3634,14 @@ async function loadProgressLog() {
  options:{ responsive:true, plugins:{legend:{display:false},tooltip:{callbacks:{label:ctx=>ctx.parsed.y+'kg'}}}, scales:{y:{grid:{color:'rgba(0,0,0,.05)'},ticks:{font:{size:11},callback:v=>v+'kg'}},x:{grid:{display:false},ticks:{font:{size:10},maxTicksLimit:8}}} }
  });
 
- const bfData = sorted.filter(p=>p.body_fat_percentage&&parseFloat(p.body_fat_percentage)>0);
+ const bfData = sorted.filter(p => window.fmBodyFat.bodyFatValue(p) != null);
  if (bfData.length >= 2) {
  document.getElementById('bf-chart-card').style.display='';
  const bfctx = document.getElementById('bfChart').getContext('2d');
  if (window._bfChart) window._bfChart.destroy();
  window._bfChart = new Chart(bfctx, {
  type:'line',
- data:{ labels:bfData.map(p=>new Date(p.date).toLocaleDateString('en-AU',{day:'numeric',month:'short'})), datasets:[{ data:bfData.map(p=>parseFloat(p.body_fat_percentage)), borderColor:'#f59e0b', backgroundColor:'rgba(245,158,11,.08)', fill:true, tension:0.4, pointRadius:5, pointBackgroundColor:'#d97706', borderWidth:2.5 }] },
+ data:{ labels:bfData.map(p=>new Date(p.date).toLocaleDateString('en-AU',{day:'numeric',month:'short'})), datasets:[{ data:window.fmBodyFat.bodyFatChartSeries(bfData), borderColor:'#f59e0b', backgroundColor:'rgba(245,158,11,.08)', fill:true, tension:0.4, pointRadius:5, pointBackgroundColor:'#d97706', borderWidth:2.5 }] },
  options:{ responsive:true, plugins:{legend:{display:false},tooltip:{callbacks:{label:ctx=>ctx.parsed.y+'%'}}}, scales:{y:{grid:{color:'rgba(0,0,0,.05)'},ticks:{font:{size:11},callback:v=>v+'%'}},x:{grid:{display:false},ticks:{font:{size:10}}}} }
  });
  }
@@ -3654,7 +3657,7 @@ async function loadProgressLog() {
  <div style="display:flex;flex-wrap:wrap;align-items:center;gap:12px;padding:12px 14px;border-bottom:1px solid var(--border)">
  <span style="font-size:.75rem;color:var(--text3);min-width:80px">${new Date(p.date).toLocaleDateString('en-AU',{day:'numeric',month:'short',year:'2-digit'})}</span>
  ${p.weight?`<span class="tag tag-green">${escapeHtml(p.weight)}kg</span>`:''}
- ${p.body_fat_percentage?`<span class="tag tag-amber">${escapeHtml(p.body_fat_percentage)}% BF</span>`:''}
+ ${window.fmBodyFat.bodyFatTag(p)?`<span class="tag tag-amber">${escapeHtml(window.fmBodyFat.bodyFatTag(p))}</span>`:''}
  ${p.measurements?.waist?`<span class="tag tag-blue">Waist ${escapeHtml(p.measurements.waist)}cm</span>`:''}
  ${p.measurements?.chest?`<span class="tag" style="background:#f3e8ff;color:#7c3aed">Chest ${escapeHtml(p.measurements.chest)}cm</span>`:''}
  ${p.notes?`<span style="font-size:.72rem;color:var(--text2);flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${escapeHtml(p.notes)}</span>`:''}
@@ -3664,6 +3667,7 @@ async function loadProgressLog() {
 }
 
 async function deleteOwnedLog(path, reload) {
+ if (!window.confirm('Delete this log?')) return;
  try {
   const r = await API(path, { method: 'DELETE' });
   if (!r || r.success !== true) { toast('Could not delete that log', 'error'); return; }

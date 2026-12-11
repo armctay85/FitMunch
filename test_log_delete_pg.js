@@ -63,6 +63,34 @@ async function count(table, id) {
   return r.rows[0].n;
 }
 
+describe('DELETE owned logs reject a bad id before SQL', () => {
+  const express = require('express');
+  const request = require('supertest');
+  const jwt = require('jsonwebtoken');
+  const gate = express();
+  gate.use(express.json());
+  gate.use('/api', require('./api_server'));
+  const token = `Bearer ${jwt.sign({ userId: '00000000-0000-4000-8000-000000000d01' }, process.env.JWT_SECRET || 'fitmunch-dev-secret')}`;
+
+  it.each([
+    '/api/meal-logs/abc',
+    '/api/workout-logs/1.5',
+    '/api/progress-logs/0',
+    '/api/meal-logs/-1',
+    '/api/workout-logs/2147483648',
+    '/api/progress-logs/99999999999',
+  ])('%s is 404', async (route) => {
+    const res = await request(gate).delete(route).set('Authorization', token);
+    expect(res.status).toBe(404);
+    expect(res.body).toEqual({ error: 'Not found' });
+  });
+
+  it('a digits-only id inside int32 is accepted and then asks for a session when none is sent', async () => {
+    const res = await request(gate).delete('/api/meal-logs/2147483647');
+    expect(res.status).toBe(401);
+  });
+});
+
 maybe('DELETE owned logs (real SQL)', () => {
   it.each(TABLES)('(a) %s: own log delete is 200 and the row is gone', async (route, table, sql) => {
     const id = await insert(sql, U1);

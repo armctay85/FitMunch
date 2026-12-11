@@ -299,9 +299,10 @@ describe('Coach plan HTTP', () => {
     expect(page.text).toContain('id="coach-preview"');
     expect(page.text).toContain('data-fm-price="coach39Amount"');
     expect(page.text).toContain('data-fm-price="coach79Amount"');
-    expect(page.text).toContain('data-fm-price="coach39Monthly"');
-    expect(page.text).toContain('data-fm-price="coach79Monthly"');
-    expect(page.text).not.toMatch(/A\$39|A\$79/);
+    expect(page.text).toContain('data-fm-price="coach39Amount">A$39');
+    expect(page.text).toContain('data-fm-price="coach79Amount">A$79');
+    expect(page.text).toContain('data-fm-price="coach39Monthly">A$39 a month');
+    expect(page.text).toContain('data-fm-price="coach79Monthly">A$79 a month');
     expect(read('public/js/fm-coach.js')).toContain("api('/api/coach/preview-session'");
     expect(read('public/js/fm-coach.js')).toContain('id="coach-form"');
     expect(read('public/js/fm-coach.js')).toContain('value="fish-free"');
