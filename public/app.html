@@ -3651,14 +3651,14 @@ async function loadProgressLog() {
  }
 
  el.innerHTML = allProg.length ? allProg.slice(0,30).map(p=>`
- <div style="display:flex;align-items:center;gap:12px;padding:12px 14px;border-bottom:1px solid var(--border)">
+ <div style="display:flex;flex-wrap:wrap;align-items:center;gap:12px;padding:12px 14px;border-bottom:1px solid var(--border)">
  <span style="font-size:.75rem;color:var(--text3);min-width:80px">${new Date(p.date).toLocaleDateString('en-AU',{day:'numeric',month:'short',year:'2-digit'})}</span>
  ${p.weight?`<span class="tag tag-green">${escapeHtml(p.weight)}kg</span>`:''}
  ${p.body_fat_percentage?`<span class="tag tag-amber">${escapeHtml(p.body_fat_percentage)}% BF</span>`:''}
  ${p.measurements?.waist?`<span class="tag tag-blue">Waist ${escapeHtml(p.measurements.waist)}cm</span>`:''}
  ${p.measurements?.chest?`<span class="tag" style="background:#f3e8ff;color:#7c3aed">Chest ${escapeHtml(p.measurements.chest)}cm</span>`:''}
  ${p.notes?`<span style="font-size:.72rem;color:var(--text2);flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${escapeHtml(p.notes)}</span>`:''}
- ${Number.isInteger(Number(p.id)) && Number(p.id) > 0 ? `<button type="button" class="btn btn-ghost2 btn-sm" onclick="deleteProgressLog(${Number(p.id)})">Delete</button>` : ''}
+ ${Number.isInteger(Number(p.id)) && Number(p.id) > 0 ? `<button type="button" class="btn btn-ghost2 btn-sm" style="flex:0 0 auto" onclick="deleteProgressLog(${Number(p.id)})">Delete</button>` : ''}
  </div>`).join('')
  : '<div class="empty-state"><div class="ei">📈</div><div class="et">No measurements logged</div><div class="es">Tap the button above to log your first measurement.</div></div>';
 }

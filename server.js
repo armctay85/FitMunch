@@ -212,17 +212,6 @@ app.use((req, res, next) => {
   res.status(404).sendFile(NOT_FOUND_PAGE);
 });
 
-// Card-update sign-in. The free-account banner is the default page. ?next=billing
-// is a different page in the HTML itself, so it still reads correctly with
-// JavaScript off. Any other /login.html request falls through to the file.
-app.get('/login.html', (req, res, next) => {
-  if (!req.query || req.query.next !== 'billing') return next();
-  const html = fs.readFileSync(path.join(PUBLIC_DIR, 'login.html'), 'utf8')
-    .replace('id="premium-intent" style="', 'id="premium-intent" style="display:none;')
-    .replace('id="billing-intent" style="display:none;', 'id="billing-intent" style="display:block;');
-  res.type('html').send(html);
-});
-
 app.use(express.static(PUBLIC_DIR, {
   etag: true,
   index: 'index.html',
