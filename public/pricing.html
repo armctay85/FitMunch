@@ -213,7 +213,7 @@ html,body{max-width:100%;overflow-x:hidden}
   <div class="pr-hero-grid">
     <div class="pr-hero-copy">
       <div class="kicker">Your body wrote the trolley</div>
-      <h1>The full week. <span data-fm-price="premiumMonthly">A$19.99 a month</span>.</h1>
+      <h1>The full week. <span id="premium-hero-price" data-fm-price="premiumMonthly">A$19.99 a month</span>.</h1>
       <p>Commit to the week. FitMunch plans meals, training, and the shop from the body you log. 14-day free trial. Cancel anytime. Premium: if this email or this card has already had a FitMunch trial, you'll be charged A$19.99 today.</p>
       <div style="display:flex;flex-wrap:wrap;gap:10px;margin-top:22px">
         <a class="fm-btn fm-btn-leaf" href="/login.html?plan=premium&utm_source=pricing&utm_medium=hero&utm_campaign=premium_trial#register" data-fm-auth="register" data-fm-plan="premium">Start the 14-day trial</a>
@@ -303,7 +303,7 @@ html,body{max-width:100%;overflow-x:hidden}
           <tr>
             <th scope="row">Price</th>
             <td data-label="Free">A$0 forever</td>
-            <td data-label="Premium"><span data-fm-price="premiumMonthly">A$19.99 a month</span></td>
+            <td data-label="Premium"><span id="premium-compare-price" data-fm-price="premiumMonthly">A$19.99 a month</span></td>
             <td data-label="Coach, 10 clients"><span data-fm-price="coach39Monthly">A$39 a month</span></td>
             <td data-label="Coach, unlimited"><span data-fm-price="coach79Monthly">A$79 a month</span></td>
           </tr>
@@ -506,6 +506,11 @@ try {
     ['faq-reused-charge', 'terms-reused-charge'].forEach((id) => {
       const el = document.getElementById(id);
       if (el) el.textContent = reusedCharge;
+    });
+    const premiumLabel = charge + (annual ? ' a year' : ' a month');
+    ['premium-hero-price', 'premium-compare-price'].forEach((id) => {
+      const el = document.getElementById(id);
+      if (el) el.textContent = premiumLabel;
     });
   }
   fetch('/api/pricing/config', { headers: { Accept: 'application/json' } })
