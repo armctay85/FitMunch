@@ -34,7 +34,17 @@ describe('trainer prices match pricing.html (A$39 / A$79)', () => {
     expect(faq).toContain('Cancel before the trial ends and you are not charged.');
     expect(faq).not.toContain("you'll be charged A$19.99 today");
     expect(pricing).toContain('id="premium-trial-note">14-day free trial, then A$19.99 a month. Cancel anytime. Premium: if this email or this card has already had a FitMunch trial, you\'ll be charged A$19.99 today.');
-    expect(pricing).toContain('<td data-label="Premium">Yes. Cancel before the trial ends and you are not charged. Premium: if this email or this card has already had a FitMunch trial, you\'ll be charged A$19.99 today.</td>');
+    expect(pricing).toContain('<td data-label="Premium" id="premium-trial-compare">Yes. Cancel before the trial ends and you are not charged. Premium: if this email or this card has already had a FitMunch trial, you\'ll be charged A$19.99 today.</td>');
+  });
+  test('the Premium comparison cell keeps the monthly charge in HTML, and the yearly toggle rewrites that cell', () => {
+    const pricing = read('pricing.html');
+    const monthly = "Yes. Cancel before the trial ends and you are not charged. Premium: if this email or this card has already had a FitMunch trial, you'll be charged A$19.99 today.";
+    const yearly = "Yes. Cancel before the trial ends and you are not charged. Premium: if this email or this card has already had a FitMunch trial, you'll be charged A$149.99 today.";
+    expect(pricing).toContain(`<td data-label="Premium" id="premium-trial-compare">${monthly}</td>`);
+    const handler = pricing.slice(pricing.indexOf('function setBilling(mode)'), pricing.indexOf("fetch('/api/pricing/config'"));
+    expect(handler).toContain("getElementById('premium-trial-compare')");
+    expect(handler).toContain(yearly);
+    expect(handler).toContain(monthly);
   });
   test('in-app Billing shows A$39 and A$79 and sells the coach plans', () => {
     expect(app).toContain('>A$39<');

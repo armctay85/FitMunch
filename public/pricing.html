@@ -387,7 +387,7 @@ html,body{max-width:100%;overflow-x:hidden}
           <tr>
             <th scope="row">14-day free trial</th>
             <td data-label="Free">No</td>
-            <td data-label="Premium">Yes. Cancel before the trial ends and you are not charged. Premium: if this email or this card has already had a FitMunch trial, you'll be charged A$19.99 today.</td>
+            <td data-label="Premium" id="premium-trial-compare">Yes. Cancel before the trial ends and you are not charged. Premium: if this email or this card has already had a FitMunch trial, you'll be charged A$19.99 today.</td>
             <td data-label="Coach, 10 clients">Yes. Cancel before the trial ends and you are not charged.</td>
             <td data-label="Coach, unlimited">Yes. Cancel before the trial ends and you are not charged.</td>
           </tr>
@@ -491,11 +491,16 @@ try {
         a.href = u.pathname + u.search + u.hash;
       } catch (e) {}
     });
+    const trialCellMonthly = "Yes. Cancel before the trial ends and you are not charged. Premium: if this email or this card has already had a FitMunch trial, you'll be charged A$19.99 today.";
+    const trialCellYearly = "Yes. Cancel before the trial ends and you are not charged. Premium: if this email or this card has already had a FitMunch trial, you'll be charged A$149.99 today.";
+    const trialCell = document.getElementById('premium-trial-compare');
+    if (trialCell) trialCell.textContent = annual ? trialCellYearly : trialCellMonthly;
     const trialNote = document.getElementById('premium-trial-note');
     if (trialNote) {
+      const charge = ((annual ? trialCellYearly : trialCellMonthly).match(/A\$\d+(?:\.\d+)?/) || [])[0] || '';
       trialNote.textContent = annual
-        ? "14-day free trial, then A$149.99 a year. Cancel anytime. Premium: if this email or this card has already had a FitMunch trial, you'll be charged A$149.99 today."
-        : "14-day free trial, then A$19.99 a month. Cancel anytime. Premium: if this email or this card has already had a FitMunch trial, you'll be charged A$19.99 today.";
+        ? "14-day free trial, then A$149.99 a year. Cancel anytime. Premium: if this email or this card has already had a FitMunch trial, you'll be charged " + charge + " today."
+        : "14-day free trial, then A$19.99 a month. Cancel anytime. Premium: if this email or this card has already had a FitMunch trial, you'll be charged " + charge + " today.";
     }
   }
   fetch('/api/pricing/config', { headers: { Accept: 'application/json' } })
