@@ -406,7 +406,7 @@ html,body{max-width:100%;overflow-x:hidden}
     <section class="plain-block" id="faq" aria-labelledby="faq-title">
       <h2 id="faq-title">Questions</h2>
       <h3>How does the 14-day trial work?</h3>
-      <p>Paid plans start with a 14-day trial. Secure card payment collects a card before the trial begins. Cancel before the trial ends and you are not charged. Premium: if this email or this card has already had a FitMunch trial, you'll be charged A$19.99 today. That is how the trial works. It is not a 14-day refund after a paid charge.</p>
+      <p>Paid plans start with a 14-day trial. Secure card payment collects a card before the trial begins. Cancel before the trial ends and you are not charged. <span id="faq-reused-charge">Premium: if this email or this card has already had a FitMunch trial, you'll be charged A$19.99 today.</span> That is how the trial works. It is not a 14-day refund after a paid charge.</p>
       <h3>Can I cancel anytime?</h3>
       <p>Cancel anytime in Billing. After the first charge, subscriptions auto-renew unless you cancel. Access continues to the end of the paid period.</p>
       <h3>How does billing work?</h3>
@@ -419,7 +419,7 @@ html,body{max-width:100%;overflow-x:hidden}
 
     <section class="plain-block" id="terms-plain" aria-labelledby="terms-plain-title">
       <h2 id="terms-plain-title">Terms, in plain English</h2>
-      <p>Paid plans start with a 14-day trial. Secure card payment collects a card before the trial begins. Cancel before the trial ends and you are not charged. Premium: if this email or this card has already had a FitMunch trial, you'll be charged A$19.99 today. After the first charge, subscriptions auto-renew unless you cancel. Cancel anytime in billing. Access continues to the end of the paid period. Refunds after a charge are at our discretion. Email <a href="mailto:support@fitmunch.com.au">support@fitmunch.com.au</a> or see the <a href="/refund">refund policy</a>. No GST is charged.</p>
+      <p>Paid plans start with a 14-day trial. Secure card payment collects a card before the trial begins. Cancel before the trial ends and you are not charged. <span id="terms-reused-charge">Premium: if this email or this card has already had a FitMunch trial, you'll be charged A$19.99 today.</span> After the first charge, subscriptions auto-renew unless you cancel. Cancel anytime in billing. Access continues to the end of the paid period. Refunds after a charge are at our discretion. Email <a href="mailto:support@fitmunch.com.au">support@fitmunch.com.au</a> or see the <a href="/refund">refund policy</a>. No GST is charged.</p>
       <p><a href="/terms">Read the terms</a>.</p>
     </section>
 
@@ -495,13 +495,18 @@ try {
     const trialCellYearly = "Yes. Cancel before the trial ends and you are not charged. Premium: if this email or this card has already had a FitMunch trial, you'll be charged A$149.99 today.";
     const trialCell = document.getElementById('premium-trial-compare');
     if (trialCell) trialCell.textContent = annual ? trialCellYearly : trialCellMonthly;
+    const charge = ((annual ? trialCellYearly : trialCellMonthly).match(/A\$\d+(?:\.\d+)?/) || [])[0] || '';
     const trialNote = document.getElementById('premium-trial-note');
     if (trialNote) {
-      const charge = ((annual ? trialCellYearly : trialCellMonthly).match(/A\$\d+(?:\.\d+)?/) || [])[0] || '';
       trialNote.textContent = annual
         ? "14-day free trial, then A$149.99 a year. Cancel anytime. Premium: if this email or this card has already had a FitMunch trial, you'll be charged " + charge + " today."
         : "14-day free trial, then A$19.99 a month. Cancel anytime. Premium: if this email or this card has already had a FitMunch trial, you'll be charged " + charge + " today.";
     }
+    const reusedCharge = "Premium: if this email or this card has already had a FitMunch trial, you'll be charged " + charge + " today.";
+    ['faq-reused-charge', 'terms-reused-charge'].forEach((id) => {
+      const el = document.getElementById(id);
+      if (el) el.textContent = reusedCharge;
+    });
   }
   fetch('/api/pricing/config', { headers: { Accept: 'application/json' } })
     .then((r) => (r.ok ? r.json() : null))
