@@ -90,8 +90,7 @@ function redact(text, env = process.env) {
   let out = String(text ?? '');
   const key = String(env.STRIPE_SECRET_KEY || '').trim();
   if (key) out = out.split(key).join('[redacted]');
-  out = out.replace(/\b(?:sk|rk)_(?:test|live)_[A-Za-z0-9]+/g, '[redacted]');
-  out = out.replace(/(\b(?:sk|rk)_(?:test|live)_)[^\s'"]+/g, '$1[redacted]');
+  out = out.replace(/(?:sk|rk)_(?:test|live)_[A-Za-z0-9_-]+/gi, '[redacted]');
   out = out.replace(/https:\/\/checkout\.stripe\.com\/\S+/g, '[checkout-url]');
   return out;
 }
@@ -100,6 +99,10 @@ function checkoutDecision(mode) {
   if (mode === 'test') return 'run';
   if (mode === 'absent') return 'skip';
   return 'refuse';
+}
+
+function shouldOpenCheckout(state, env = process.env) {
+  return state?.stripe === 'test' && stripeMode(env) === 'test';
 }
 
 function judgeSession(session, price, expected) {
@@ -124,6 +127,13 @@ function judgeSession(session, price, expected) {
     failures.push('setup-has-line-items');
   }
   return failures;
+}
+
+function hostedPriceVisible(pageText, amountCents) {
+  const text = String(pageText || '');
+  const dollars = amountCents / 100;
+  const fixed = dollars.toFixed(2);
+  return text.includes(fixed) || text.includes(String(dollars)) || text.includes(`A$${dollars}`);
 }
 
 function pageHasCustomText(pageText, message) {
@@ -242,7 +252,7 @@ async function stopPostgres(state) {
     await execFileAsync(path.join(state.pgBin, 'pg_ctl'), ['-D', state.pgData, 'stop', '-m', 'fast'], { timeout: 20000 });
   } catch (err) {
     const message = String(err.stderr || err.message || '');
-    if (!/not running|No such file|no server running/i.test(message)) {
+    if (!/not running|No such file|no server running|does not exist/i.test(message)) {
       process.stderr.write(`postgres stop: ${redact(message)}\n`);
     }
   }
@@ -373,6 +383,7 @@ async function launch() {
   child.unref();
   fs.closeSync(logFd);
   state.pid = child.pid;
+  activeState = state;
   await writeJson(path.join(dir, 'run.json'), state);
   await setLatest(id);
   try {
@@ -599,17 +610,48 @@ async function readHostedText(page) {
   return chunks.join('\n').replace(/\s+/g, ' ').trim();
 }
 
-async function finishCheckout({ page, dir, response, expected, shotName }) {
-  const payload = await response.json().catch(() => ({}));
-  if (!response.ok || !payload.url || !payload.id) {
-    throw new Error(`Checkout did not open. status=${response.status()} error=${redact(payload.error || payload.message || '')}`);
+async function capturePost(page, urlPart, action) {
+  let status = 0;
+  let payload = {};
+  const pattern = `**${urlPart}`;
+  await page.route(pattern, async (route) => {
+    if (route.request().method() !== 'POST') {
+      await route.continue();
+      return;
+    }
+    const upstream = await route.fetch();
+    const text = await upstream.text();
+    status = upstream.status();
+    try { payload = JSON.parse(text); } catch { payload = {}; }
+    await route.fulfill({
+      status: upstream.status(),
+      headers: upstream.headers(),
+      body: text,
+    });
+  });
+  try {
+    await action();
+    await page.waitForTimeout(500);
+  } finally {
+    await page.unroute(pattern).catch(() => {});
+  }
+  return { status, payload };
+}
+
+async function finishCheckout({ page, dir, captured, expected, shotName }) {
+  const payload = captured?.payload || {};
+  const status = captured?.status || 0;
+  if (status < 200 || status >= 300 || !payload.url || !payload.id) {
+    throw new Error(`Checkout did not open. status=${status} error=${redact(payload.error || payload.message || '')}`);
   }
   if (!String(payload.id).startsWith('cs_test_')) throw new Error(`Checkout session is not a test session id: ${String(payload.id).slice(0, 8)}`);
   const stripe = await stripeClient();
   let session;
   let price;
   try {
-    session = await stripe.checkout.sessions.retrieve(payload.id);
+    try { session = await stripe.checkout.sessions.retrieve(payload.id); } catch (err) {
+      throw new Error(`Checkout session retrieve failed: ${redact(err.message)}`);
+    }
     if (session.livemode !== false) throw new Error('Refusing a Checkout session Stripe marked livemode=true');
     price = await stripe.prices.retrieve(expected.id);
     const failures = judgeSession(session, price, expected);
@@ -620,13 +662,14 @@ async function finishCheckout({ page, dir, response, expected, shotName }) {
       hosted = await readHostedText(page);
       if (expected.customText) {
         if (pageHasCustomText(hosted, expected.customText).found) break;
-      } else if (hosted.includes('A$39') || hosted.includes('A$79') || hosted.includes('39.00') || hosted.includes('79.00') || hosted.length > 80) {
+      } else if (hostedPriceVisible(hosted, expected.amount)) {
         break;
       }
       await delay(500);
     }
     const seen = pageHasCustomText(hosted, expected.customText);
     if (expected.customText && !seen.found) failures.push('hosted-page-missing-custom-text');
+    if (!expected.customText && !hostedPriceVisible(hosted, expected.amount)) failures.push('hosted-page-missing-price');
     const png = path.join(dir, `${shotName}.png`);
     await page.screenshot({ path: png, fullPage: false });
     await fsp.writeFile(path.join(dir, `${shotName}.txt`), [
@@ -645,9 +688,10 @@ async function finishCheckout({ page, dir, response, expected, shotName }) {
     }
     return `${shotName} ok session=${session.id} mode=${session.mode} livemode=false amount=${price.unit_amount} currency=${price.currency} custom_text=${JSON.stringify(session.custom_text?.submit?.message || '')} hosted_has_custom_text=${seen.found} screenshot=${path.relative(repoRoot, png)}`;
   } finally {
-    if (session?.id) {
-      try { await stripe.checkout.sessions.expire(session.id); } catch (err) {
-        process.stderr.write(`expire ${session.id}: ${redact(err.message)}\n`);
+    const sessionId = session?.id || (String(payload.id || '').startsWith('cs_test_') ? payload.id : '');
+    if (sessionId) {
+      try { await stripe.checkout.sessions.expire(sessionId); } catch (err) {
+        process.stderr.write(`expire ${sessionId}: ${redact(err.message)}\n`);
       }
     }
     const customerId = typeof session?.customer === 'string' ? session.customer : session?.customer?.id;
@@ -659,8 +703,14 @@ async function finishCheckout({ page, dir, response, expected, shotName }) {
   }
 }
 
+function checkoutSkipReason(state) {
+  if (stripeMode() !== 'test') return 'STRIPE_SECRET_KEY absent';
+  if (state?.stripe !== 'test') return 'server was not started with an sk_test_ key';
+  return 'STRIPE_SECRET_KEY absent';
+}
+
 async function drivePremium(state) {
-  if (state.stripe !== 'test') {
+  if (!shouldOpenCheckout(state)) {
     const lines = [];
     const session = await browserFor(state);
     try {
@@ -683,7 +733,7 @@ async function drivePremium(state) {
         if (price !== expected.label) throw new Error(`${plan} review price read "${price}"`);
         if (today !== 'A$0') throw new Error(`${plan} review today read "${today}"`);
         await shot(session.page, state.dir, `review-${plan}`);
-        lines.push(`${plan} review ok price="${price}" today="${today}" checkout=skipped (STRIPE_SECRET_KEY absent)`);
+        lines.push(`${plan} review ok price="${price}" today="${today}" checkout=skipped (${checkoutSkipReason(state)})`);
       }
     } finally {
       await session.browser.close();
@@ -707,13 +757,13 @@ async function drivePremium(state) {
         return panel && panel.classList.contains('active') && (price?.textContent || '').replace(/\s+/g, ' ').trim() === label;
       }, expected.label);
       await shot(session.page, state.dir, `review-${plan}`);
-      const pending = session.page.waitForResponse((response) => response.url().includes('/api/quick-checkout') && response.request().method() === 'POST');
-      await session.page.locator('#review-confirm').click();
-      const response = await pending;
+      const captured = await capturePost(session.page, '/api/quick-checkout', async () => {
+        await session.page.locator('#review-confirm').click();
+      });
       lines.push(await finishCheckout({
         page: session.page,
         dir: state.dir,
-        response,
+        captured,
         expected,
         shotName: `checkout-${plan}`,
       }));
@@ -725,51 +775,43 @@ async function drivePremium(state) {
 }
 
 async function driveCoach(state) {
-  if (state.stripe !== 'test') {
-    const session = await browserFor(state);
-    try {
-      await session.page.goto(`${state.baseUrl}/for-pts.html#coach`, { waitUntil: 'domcontentloaded' });
-      await session.page.getByRole('heading', { name: 'FitMunch Coach' }).waitFor();
-      const body = (await session.page.locator('#coach').innerText()).replace(/\s+/g, ' ');
-      if (!body.includes('A$39') || !body.includes('A$79')) throw new Error('Coach page did not show A$39 and A$79');
-      await shot(session.page, state.dir, 'coach-plans');
-      const lines = [];
-      for (const plan of ['coach-39', 'coach-79']) {
-        await session.page.locator(`a[href="/login.html?plan=${plan}#register"]`).click();
-        await session.page.locator('#register-btn').waitFor();
-        const label = (await session.page.locator('#register-btn').innerText()).trim();
-        if (label !== 'Start Coach trial') throw new Error(`${plan} button read "${label}"`);
-        await shot(session.page, state.dir, `coach-${plan}-form`);
-        lines.push(`${plan} form ok button="${label}" checkout=skipped (STRIPE_SECRET_KEY absent)`);
-        await session.page.goto(`${state.baseUrl}/for-pts.html#coach`, { waitUntil: 'domcontentloaded' });
-      }
-      return lines.join('\n');
-    } finally {
-      await session.browser.close();
-    }
-  }
+  const openCheckout = shouldOpenCheckout(state);
+  const session = await browserFor(state);
   const lines = [];
-  for (const plan of ['coach-39', 'coach-79']) {
-    const expected = TEST_PRICES[plan];
-    const session = await browserFor(state);
-    try {
-      await session.page.goto(`${state.baseUrl}/login.html?plan=${plan}#register`, { waitUntil: 'domcontentloaded' });
+  try {
+    await session.page.goto(`${state.baseUrl}/for-pts.html#coach`, { waitUntil: 'domcontentloaded' });
+    await session.page.getByRole('heading', { name: 'FitMunch Coach' }).waitFor();
+    const body = (await session.page.locator('#coach').innerText()).replace(/\s+/g, ' ');
+    if (!body.includes('A$39') || !body.includes('A$79')) throw new Error('Coach page did not show A$39 and A$79');
+    await shot(session.page, state.dir, 'coach-plans');
+    for (const plan of ['coach-39', 'coach-79']) {
+      await session.page.locator(`a[href="/login.html?plan=${plan}#register"]`).click();
+      await session.page.locator('#register-btn').waitFor();
+      const label = (await session.page.locator('#register-btn').innerText()).trim();
+      if (label !== 'Start Coach trial') throw new Error(`${plan} button read "${label}"`);
+      await shot(session.page, state.dir, `coach-${plan}-form`);
+      if (!openCheckout) {
+        lines.push(`${plan} form ok button="${label}" checkout=skipped (${checkoutSkipReason(state)})`);
+        await session.page.goto(`${state.baseUrl}/for-pts.html#coach`, { waitUntil: 'domcontentloaded' });
+        continue;
+      }
       await session.page.locator('#reg-name').fill('QA Coach');
       await session.page.locator('#reg-email').fill(`qa-${plan}-${state.id}@verify.fitmunch.invalid`);
       await session.page.locator('#reg-password').fill(qaPassword());
-      const pending = session.page.waitForResponse((response) => response.url().includes('/api/coach/checkout') && response.request().method() === 'POST');
-      await session.page.locator('#register-btn').click();
-      const response = await pending;
+      const captured = await capturePost(session.page, '/api/coach/checkout', async () => {
+        await session.page.locator('#register-btn').click();
+      });
       lines.push(await finishCheckout({
         page: session.page,
         dir: state.dir,
-        response,
-        expected,
+        captured,
+        expected: TEST_PRICES[plan],
         shotName: `checkout-${plan}`,
       }));
-    } finally {
-      await session.browser.close();
+      await session.page.goto(`${state.baseUrl}/for-pts.html#coach`, { waitUntil: 'domcontentloaded' });
     }
+  } finally {
+    await session.browser.close();
   }
   return lines.join('\n');
 }
@@ -783,7 +825,7 @@ const DRIVERS = {
   'coach-checkout': driveCoach,
 };
 
-async function drive(feature, explicit) {
+async function drive(feature, explicit, sink = null) {
   const { state } = await doctor(explicit);
   const names = feature ? [feature] : FEATURES;
   for (const name of names) {
@@ -791,7 +833,18 @@ async function drive(feature, explicit) {
   }
   const lines = [];
   for (const name of names) {
-    lines.push(await DRIVERS[name](state));
+    try {
+      const line = await DRIVERS[name](state);
+      lines.push(line);
+      if (sink) sink.push(line);
+      await note(state, line);
+    } catch (err) {
+      const fail = `FAIL ${name}: ${redact(err.message)}`;
+      lines.push(fail);
+      if (sink) sink.push(fail);
+      await note(state, fail);
+      throw err;
+    }
   }
   return lines.join('\n');
 }
@@ -826,30 +879,60 @@ async function cleanupRun(state) {
   }
 }
 
-async function reapDeadRuns() {
+async function listRuns() {
   let names = [];
-  try { names = await fsp.readdir(evidenceRoot); } catch { return; }
+  try { names = await fsp.readdir(evidenceRoot); } catch { return []; }
+  const runs = [];
   for (const name of names) {
+    if (name === 'latest') continue;
     const file = path.join(evidenceRoot, name, 'run.json');
     if (!fs.existsSync(file)) continue;
-    try {
-      const state = await readJson(file);
-      if (!pidAlive(state.pid)) await stopPostgres(state);
-    } catch {
-      continue;
-    }
+    try { runs.push(await readJson(file)); } catch { continue; }
+  }
+  return runs;
+}
+
+async function reapDeadRuns() {
+  for (const state of await listRuns()) {
+    if (isOurServer(state)) continue;
+    await stopPostgres(state);
+    if (state.pgData) await fsp.rm(path.dirname(state.pgData), { recursive: true, force: true }).catch(() => {});
   }
 }
 
-async function cleanup(explicit) {
-  const state = await loadRun(explicit);
-  const evidenceFile = path.join(state.dir, 'report.txt');
+let activeState = null;
+function installSignalCleanup() {
+  const stop = () => {
+    const state = activeState;
+    activeState = null;
+    const finish = state ? cleanupRun(state) : Promise.resolve();
+    finish.finally(() => process.exit(130));
+  };
+  process.once('SIGINT', stop);
+  process.once('SIGTERM', stop);
+}
+
+async function note(state, line) {
+  if (!state?.dir) return;
+  await fsp.mkdir(state.dir, { recursive: true });
+  await fsp.appendFile(path.join(state.dir, 'report.txt'), `${line}\n`);
+}
+
+async function cleanupOne(state) {
   await cleanupRun(state);
-  const still = fs.existsSync(state.dir);
+  const still = state?.dir && fs.existsSync(state.dir);
+  if (still) await note(state, `cleanup ok run=${state.id} evidence=kept`);
   process.stdout.write(`cleanup ok run=${state.id} evidence=${still ? 'kept' : 'MISSING'}\n`);
   if (!still) throw new Error('Cleanup removed the evidence directory.');
-  if (fs.existsSync(evidenceFile)) process.stdout.write(`report ${path.relative(repoRoot, evidenceFile)}\n`);
   return state;
+}
+
+async function cleanup(explicit) {
+  if (explicit) return cleanupOne(await loadRun(explicit));
+  const runs = await listRuns();
+  if (!runs.length) throw new Error('No verification run. Launch one first.');
+  for (const state of runs) await cleanupOne(state);
+  return runs.at(-1);
 }
 
 function selfCheck() {
@@ -866,6 +949,8 @@ function selfCheck() {
   const secret = 'sk_test_supersecretvalue';
   const hidden = redact(`boom ${secret} sk_live_othersecret`, { STRIPE_SECRET_KEY: secret });
   expect(!hidden.includes(secret) && !hidden.includes('othersecret'), 'redact');
+  const tails = redact('sk_test_fake_part1_part2 sk_live_abc-def KEY_sk_test_xyz987', {});
+  expect(!/part1|abc-def|xyz987/.test(tails), 'redact-tail');
   expect(hidden.includes('[redacted]'), 'redact-marker');
   const hosted = redact('nav https://checkout.stripe.com/c/pay/cs_test_secretvalue');
   expect(!hosted.includes('checkout.stripe.com') && !hosted.includes('secretvalue'), 'redact-url');
@@ -928,23 +1013,29 @@ async function main() {
     printHelp();
     return;
   }
+  installSignalCleanup();
   if (command === 'self-check') {
     process.stdout.write(`${selfCheck()}\n`);
     return;
   }
   const mode = stripeMode();
-  if (checkoutDecision(mode) === 'refuse') {
+  if ((command === 'launch' || command === 'drive' || command === 'run') && checkoutDecision(mode) === 'refuse') {
     process.stderr.write('stripe: refused. STRIPE_SECRET_KEY must be unset or start with sk_test_. No Stripe call was made.\n');
     process.exit(2);
   }
   if (command === 'launch') {
     const state = await launch();
-    process.stdout.write(`launch ok run=${state.id} base=${state.baseUrl} stripe=${state.stripe}\n`);
+    const line = `launch ok run=${state.id} base=${state.baseUrl} stripe=${state.stripe}`;
+    await note(state, line);
+    activeState = null;
+    process.stdout.write(`${line}\n`);
     return;
   }
   if (command === 'doctor') {
     const { state, health } = await doctor(arg);
-    process.stdout.write(`doctor ok run=${state.id} base=${state.baseUrl} pid=${state.pid} stripe=${state.stripe} service=${health.service}\n`);
+    const line = `doctor ok run=${state.id} base=${state.baseUrl} pid=${state.pid} stripe=${state.stripe} service=${health.service}`;
+    await note(state, line);
+    process.stdout.write(`${line}\n`);
     return;
   }
   if (command === 'drive') {
@@ -968,12 +1059,13 @@ async function main() {
     lines.push(`launch ok run=${state.id} base=${state.baseUrl} stripe=${state.stripe}`);
     await doctor(state.id);
     lines.push(`doctor ok run=${state.id} base=${state.baseUrl} pid=${state.pid} stripe=${state.stripe}`);
-    lines.push(await drive(undefined, state.id));
+    await drive(undefined, state.id, lines);
   } catch (err) {
-    lines.push(`FAIL ${redact(err.message)}`);
+    if (!lines.some((line) => String(line).startsWith('FAIL'))) lines.push(`FAIL ${redact(err.message)}`);
     process.stderr.write(`${redact(err.stack || err.message)}\n`);
     process.exitCode = err.code === 'STRIPE_REFUSED' ? 2 : 1;
   } finally {
+    activeState = null;
     if (state) {
       const dir = state.dir;
       await cleanupRun(state);

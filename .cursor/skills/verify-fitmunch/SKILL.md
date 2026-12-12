@@ -23,7 +23,7 @@ node .cursor/skills/verify-fitmunch/scripts/verify.mjs launch
 1. Refuses a `STRIPE_SECRET_KEY` that does not start with `sk_test_`. It makes no Stripe call.
 2. Starts PostgreSQL 16 from a new data directory under the system temp dir. Install the binaries with `sudo apt-get install postgresql` when `initdb` is missing. The system service is not used.
 3. Runs `lib/db-migrate.js` `ensureSchema` before the server is called ready.
-4. Starts `node server.js` on `127.0.0.1` and a free port, with `NODE_ENV=development`, `DATABASE_SSL=0`, and a local `JWT_SECRET`. Child env is set before `dotenv` loads, so a developer `.env` cannot replace the database URL or inject a Stripe key.
+4. Starts `node server.js` on a free port. `server.js` listens on `0.0.0.0`. Drive it at `http://127.0.0.1:<port>` only. The child gets `NODE_ENV=development`, `DATABASE_SSL=0`, and a local `JWT_SECRET`. Those values are set before `dotenv` loads, so a developer `.env` cannot replace the database URL or inject a Stripe key.
 5. Waits until `GET /api/health` returns `status` `ok` and `service` `fitmunch`.
 
 Ready means the schema migration has finished and health is ok. A health check on its own is not ready.
@@ -93,7 +93,7 @@ Do not complete payment. Do not send mail. `RESEND_API_KEY` is blank for the chi
 node .cursor/skills/verify-fitmunch/scripts/verify.mjs cleanup
 ```
 
-Cleanup sends `SIGTERM` to the pid only when that pid is still this run's `server.js` with this run's port and database URL. It then stops that run's Postgres and deletes the temp data directory. It does not kill by process name. Evidence stays.
+Cleanup sends `SIGTERM` only to a pid that is still that run's `server.js` with that run's port and database URL. It then stops that run's Postgres and deletes the temp data directory. It does not kill by process name. With no run id, cleanup does this for every run recorded under the evidence directory. `run` also stops its own server on SIGINT or SIGTERM. Evidence stays. A non-test `STRIPE_SECRET_KEY` does not block cleanup.
 
 `launch` also stops Postgres left behind by a dead earlier run. It does not stop a live run.
 
