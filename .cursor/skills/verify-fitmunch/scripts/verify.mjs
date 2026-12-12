@@ -1,0 +1,995 @@
+#!/usr/bin/env node
+import { spawn, execFile } from 'node:child_process';
+import { promisify } from 'node:util';
+import { createRequire } from 'node:module';
+import { fileURLToPath } from 'node:url';
+import fs from 'node:fs';
+import fsp from 'node:fs/promises';
+import net from 'node:net';
+import os from 'node:os';
+import path from 'node:path';
+import { setTimeout as delay } from 'node:timers/promises';
+
+const execFileAsync = promisify(execFile);
+const require = createRequire(import.meta.url);
+const scriptDir = path.dirname(fileURLToPath(import.meta.url));
+const repoRoot = path.resolve(scriptDir, '../../../..');
+const evidenceRoot = path.join(repoRoot, '.cursor/skills/verify-fitmunch/evidence');
+const chromeCandidates = [
+  process.env.CHROME,
+  '/usr/bin/google-chrome',
+  '/usr/bin/google-chrome-stable',
+  '/opt/google/chrome/chrome',
+].filter(Boolean);
+
+const TEST_PRICES = {
+  premium: {
+    id: 'price_1UcnAiGMuYRuJYDrOHq5rQdD',
+    amount: 1999,
+    currency: 'aud',
+    interval: 'month',
+    mode: 'setup',
+    label: 'A$19.99 a month',
+    customText: "14-day free trial, then A$19.99 a month. If this email or this card has already had a FitMunch trial, you'll be charged A$19.99 today.",
+  },
+  'premium-annual': {
+    id: 'price_1UcnAmGMuYRuJYDrxOJKvqk2',
+    amount: 14999,
+    currency: 'aud',
+    interval: 'year',
+    mode: 'setup',
+    label: 'A$149.99 a year',
+    customText: "14-day free trial, then A$149.99 a year. If this email or this card has already had a FitMunch trial, you'll be charged A$149.99 today.",
+  },
+  'coach-39': {
+    id: 'price_1UcnAqGMuYRuJYDrwBbdCaOC',
+    amount: 3900,
+    currency: 'aud',
+    interval: 'month',
+    mode: 'subscription',
+    label: 'A$39 a month',
+    customText: '',
+  },
+  'coach-79': {
+    id: 'price_1UcnAuGMuYRuJYDrH1T7lMvB',
+    amount: 7900,
+    currency: 'aud',
+    interval: 'month',
+    mode: 'subscription',
+    label: 'A$79 a month',
+    customText: '',
+  },
+};
+
+const PROMISE_ROWS = [
+  ['Price', 'A$0 forever', 'A$19.99 a month', 'A$39 a month', 'A$79 a month'],
+  ['Food, meal, workout and progress logging', 'Yes', 'Yes', 'Not included', 'Not included'],
+  ['Shopping lists and favourites', 'Yes', 'Yes', 'Not included', 'Not included'],
+  ['AI coach chat, meal plans, workout plans, receipt scans and the weekly review', 'Counted in the monthly allowance', 'Unlimited', 'Not included', 'Not included'],
+  ['Meal plan from your targets when AI is not used', 'Yes', 'Yes', 'Not included', 'Not included'],
+  ["7-day client meal plan from that client's targets", 'Not included', 'Not included', 'Yes', 'Yes'],
+  ['Dietary flags on the client plan', 'Not included', 'Not included', 'Yes', 'Yes'],
+  ['Draft supermarket list scaled to household size', 'Not included', 'Not included', 'Yes', 'Yes'],
+  ['Practice name, accent colour and logo on the share page and PDF', 'Not included', 'Not included', 'Yes', 'Yes'],
+  ['Share link or PDF', 'Not included', 'Not included', 'Yes', 'Yes'],
+  ["Adherence from that client's meal logs", 'Not included', 'Not included', 'Yes', 'Yes'],
+  ['Active clients', 'Not included', 'Not included', 'Up to 10', 'Unlimited'],
+  ['14-day free trial', 'No', "Yes. Cancel before the trial ends and you are not charged. Premium: if this email or this card has already had a FitMunch trial, you'll be charged A$19.99 today.", 'Yes. Cancel before the trial ends and you are not charged.', 'Yes. Cancel before the trial ends and you are not charged.'],
+];
+
+const FEATURES = ['home', 'account', 'pricing', 'promise-rows', 'premium-checkout', 'coach-checkout'];
+
+function stripeMode(env = process.env) {
+  const key = String(env.STRIPE_SECRET_KEY || '').trim();
+  if (!key) return 'absent';
+  if (key.startsWith('sk_test_')) return 'test';
+  return 'refuse';
+}
+
+function redact(text, env = process.env) {
+  let out = String(text ?? '');
+  const key = String(env.STRIPE_SECRET_KEY || '').trim();
+  if (key) out = out.split(key).join('[redacted]');
+  out = out.replace(/\b(?:sk|rk)_(?:test|live)_[A-Za-z0-9]+/g, '[redacted]');
+  out = out.replace(/(\b(?:sk|rk)_(?:test|live)_)[^\s'"]+/g, '$1[redacted]');
+  out = out.replace(/https:\/\/checkout\.stripe\.com\/\S+/g, '[checkout-url]');
+  return out;
+}
+
+function checkoutDecision(mode) {
+  if (mode === 'test') return 'run';
+  if (mode === 'absent') return 'skip';
+  return 'refuse';
+}
+
+function judgeSession(session, price, expected) {
+  const failures = [];
+  if (!session || typeof session !== 'object') return ['missing-session'];
+  if (session.livemode !== false) failures.push('livemode');
+  if (session.mode !== expected.mode) failures.push(`mode=${session.mode || ''}`);
+  const currency = String(session.currency || price?.currency || '').toLowerCase();
+  if (currency !== 'aud') failures.push(`currency=${currency || 'missing'}`);
+  const priceId = String(session.metadata?.priceId || price?.id || '');
+  if (priceId !== expected.id) failures.push('price-id');
+  if (!price || price.unit_amount !== expected.amount) failures.push(`amount=${price ? price.unit_amount : 'missing'}`);
+  if (String(price?.currency || '').toLowerCase() !== 'aud') failures.push('price-currency');
+  if (price && price.livemode !== false) failures.push('price-livemode');
+  const recurring = price?.recurring || {};
+  if (expected.mode === 'subscription' || expected.interval) {
+    if (recurring.interval !== expected.interval) failures.push(`interval=${recurring.interval || 'missing'}`);
+  }
+  const message = session.custom_text?.submit?.message || '';
+  if ((expected.customText || '') !== message) failures.push('custom-text');
+  if (session.mode === 'setup' && Array.isArray(session.line_items?.data) && session.line_items.data.length) {
+    failures.push('setup-has-line-items');
+  }
+  return failures;
+}
+
+function pageHasCustomText(pageText, message) {
+  const text = String(pageText || '').replace(/\s+/g, ' ');
+  if (!message) return { ok: true, empty: true, found: false };
+  return { ok: text.includes(message), empty: false, found: text.includes(message) };
+}
+
+function randomId() {
+  return `${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 8)}`;
+}
+
+function qaPassword() {
+  return `Verify${Math.random().toString(36).slice(2, 10)}9A`;
+}
+
+async function freePort() {
+  return new Promise((resolve, reject) => {
+    const server = net.createServer();
+    server.once('error', reject);
+    server.listen(0, '127.0.0.1', () => {
+      const { port } = server.address();
+      server.close(() => resolve(port));
+    });
+  });
+}
+
+function findPostgresBin() {
+  const roots = ['/usr/lib/postgresql', '/usr/lib/postgresql/16/bin'];
+  const bins = [];
+  if (fs.existsSync('/usr/lib/postgresql')) {
+    for (const name of fs.readdirSync('/usr/lib/postgresql')) {
+      const bin = path.join('/usr/lib/postgresql', name, 'bin');
+      if (fs.existsSync(path.join(bin, 'initdb'))) bins.push(bin);
+    }
+  }
+  return bins.sort().at(-1) || '';
+}
+
+function findChrome() {
+  return chromeCandidates.find((candidate) => candidate && fs.existsSync(candidate)) || '';
+}
+
+async function writeJson(file, value) {
+  const tmp = `${file}.${process.pid}.tmp`;
+  await fsp.writeFile(tmp, JSON.stringify(value, null, 2));
+  await fsp.rename(tmp, file);
+}
+
+async function readJson(file) {
+  return JSON.parse(await fsp.readFile(file, 'utf8'));
+}
+
+function latestPointer() {
+  return path.join(evidenceRoot, 'latest');
+}
+
+async function setLatest(runId) {
+  await fsp.mkdir(evidenceRoot, { recursive: true });
+  const pointer = latestPointer();
+  const tmp = `${pointer}.${process.pid}.tmp`;
+  await fsp.writeFile(tmp, runId);
+  await fsp.rename(tmp, pointer);
+}
+
+async function resolveRunId(explicit) {
+  if (explicit) return explicit;
+  const fromEnv = process.env.FM_VERIFY_RUN;
+  if (fromEnv) return fromEnv;
+  try {
+    return (await fsp.readFile(latestPointer(), 'utf8')).trim();
+  } catch {
+    return '';
+  }
+}
+
+async function loadRun(explicit) {
+  const runId = await resolveRunId(explicit);
+  if (!runId) throw new Error('No verification run. Launch one first.');
+  const dir = path.join(evidenceRoot, runId);
+  const state = await readJson(path.join(dir, 'run.json'));
+  return state;
+}
+
+function pidAlive(pid) {
+  if (!pid) return false;
+  try {
+    process.kill(pid, 0);
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+function procText(pid, name) {
+  try {
+    return fs.readFileSync(`/proc/${pid}/${name}`, 'utf8');
+  } catch {
+    return '';
+  }
+}
+
+function isOurServer(state) {
+  if (!pidAlive(state.pid)) return false;
+  const cmdline = procText(state.pid, 'cmdline');
+  const env = new Set(procText(state.pid, 'environ').split('\0'));
+  return cmdline.includes('server.js')
+    && env.has(`PORT=${state.port}`)
+    && env.has(`DATABASE_URL=${state.databaseUrl}`);
+}
+
+async function stopPostgres(state) {
+  if (!state?.pgBin || !state?.pgData) return;
+  if (!fs.existsSync(state.pgData)) return;
+  try {
+    await execFileAsync(path.join(state.pgBin, 'pg_ctl'), ['-D', state.pgData, 'stop', '-m', 'fast'], { timeout: 20000 });
+  } catch (err) {
+    const message = String(err.stderr || err.message || '');
+    if (!/not running|No such file|no server running/i.test(message)) {
+      process.stderr.write(`postgres stop: ${redact(message)}\n`);
+    }
+  }
+}
+
+async function startPostgres(run) {
+  const pgBin = findPostgresBin();
+  if (!pgBin) {
+    throw new Error('PostgreSQL binaries are missing. Install them with: sudo apt-get install postgresql');
+  }
+  const pgPort = await freePort();
+  const pgData = path.join(os.tmpdir(), `fitmunch-verify-${run.id}`, 'pg');
+  await fsp.mkdir(path.dirname(pgData), { recursive: true });
+  await execFileAsync(path.join(pgBin, 'initdb'), [
+    '-D', pgData,
+    '--username=fmverify',
+    '--auth=trust',
+    '--encoding=UTF8',
+    '--locale=C',
+    '--no-sync',
+  ]);
+  await fsp.writeFile(path.join(pgData, 'pg_hba.conf'), [
+    'local all all trust',
+    'host all all 127.0.0.1/32 trust',
+    'host all all ::1/128 trust',
+    '',
+  ].join('\n'));
+  await execFileAsync(path.join(pgBin, 'pg_ctl'), [
+    '-D', pgData,
+    '-l', path.join(path.dirname(pgData), 'pg.log'),
+    '-w',
+    'start',
+    '-o',
+    `-c listen_addresses=127.0.0.1 -c port=${pgPort} -c unix_socket_directories=${path.dirname(pgData)}`,
+  ]);
+  const databaseUrl = `postgres://fmverify@127.0.0.1:${pgPort}/postgres`;
+  return { pgBin, pgData, pgPort, databaseUrl };
+}
+
+function childEnv(state) {
+  const env = { ...process.env };
+  env.NODE_ENV = 'development';
+  env.PORT = String(state.port);
+  env.DATABASE_URL = state.databaseUrl;
+  env.DATABASE_SSL = '0';
+  env.JWT_SECRET = 'fitmunch-verify-jwt';
+  env.VERCEL = '';
+  env.VERCEL_ENV = '';
+  env.RAILWAY_ENVIRONMENT = '';
+  env.RESEND_API_KEY = '';
+  env.STRIPE_PRICE_PREMIUM_ANNUAL = TEST_PRICES['premium-annual'].id;
+  env.STRIPE_COACH_39_PRICE_ID = TEST_PRICES['coach-39'].id;
+  env.STRIPE_COACH_79_PRICE_ID = TEST_PRICES['coach-79'].id;
+  if (state.stripe === 'test') {
+    env.STRIPE_SECRET_KEY = String(process.env.STRIPE_SECRET_KEY || '').trim();
+    env.STRIPE_TEST_PRICE_OVERRIDE = '1';
+    env.STRIPE_PRICE_PREMIUM_MONTHLY_OVERRIDE = TEST_PRICES.premium.id;
+  } else {
+    env.STRIPE_SECRET_KEY = '';
+    env.STRIPE_TEST_PRICE_OVERRIDE = '';
+    env.STRIPE_PRICE_PREMIUM_MONTHLY_OVERRIDE = '';
+  }
+  return env;
+}
+
+async function waitForHealth(baseUrl) {
+  const deadline = Date.now() + 30000;
+  let last = '';
+  while (Date.now() < deadline) {
+    try {
+      const response = await fetch(`${baseUrl}/api/health`, { signal: AbortSignal.timeout(2000) });
+      const body = await response.json();
+      if (response.ok && body.status === 'ok' && body.service === 'fitmunch') return body;
+      last = JSON.stringify(body);
+    } catch (err) {
+      last = err.message;
+    }
+    await delay(200);
+  }
+  throw new Error(`Server did not become ready. Last health reply: ${redact(last)}`);
+}
+
+async function ensureSchema(databaseUrl) {
+  process.env.DATABASE_URL = databaseUrl;
+  process.env.DATABASE_SSL = '0';
+  const dbMigrate = require(path.join(repoRoot, 'lib/db-migrate.js'));
+  const ok = await dbMigrate.ensureSchema();
+  if (typeof dbMigrate.endPoolForTests === 'function') await dbMigrate.endPoolForTests();
+  if (!ok) throw new Error('Schema migration did not finish. The instance is not usable yet.');
+}
+
+async function launch() {
+  const mode = stripeMode();
+  const decision = checkoutDecision(mode);
+  if (decision === 'refuse') {
+    throw Object.assign(new Error('stripe: refused. STRIPE_SECRET_KEY must be unset or start with sk_test_. No Stripe call was made.'), { code: 'STRIPE_REFUSED' });
+  }
+  await reapDeadRuns();
+  const id = randomId();
+  const dir = path.join(evidenceRoot, id);
+  await fsp.mkdir(dir, { recursive: true });
+  const port = await freePort();
+  const pg = await startPostgres({ id });
+  const state = {
+    id,
+    dir,
+    port,
+    baseUrl: `http://127.0.0.1:${port}`,
+    pid: 0,
+    stripe: mode,
+    ...pg,
+    startedAt: new Date().toISOString(),
+  };
+  try {
+    await ensureSchema(state.databaseUrl);
+  } catch (err) {
+    await cleanupRun(state);
+    throw err;
+  }
+  const logPath = path.join(dir, 'server.log');
+  const logFd = fs.openSync(logPath, 'a');
+  const child = spawn(process.execPath, ['server.js'], {
+    cwd: repoRoot,
+    env: childEnv(state),
+    detached: true,
+    stdio: ['ignore', logFd, logFd],
+  });
+  child.unref();
+  fs.closeSync(logFd);
+  state.pid = child.pid;
+  await writeJson(path.join(dir, 'run.json'), state);
+  await setLatest(id);
+  try {
+    await waitForHealth(state.baseUrl);
+  } catch (err) {
+    await cleanupRun(state);
+    throw err;
+  }
+  return state;
+}
+
+async function doctor(explicit) {
+  const state = await loadRun(explicit);
+  const problems = [];
+  if (!isOurServer(state)) problems.push('server process is not the one this run started');
+  let health = null;
+  let pricing = null;
+  try {
+      const response = await fetch(`${state.baseUrl}/api/health`, { signal: AbortSignal.timeout(2000) });
+    health = await response.json();
+    if (!response.ok || health.status !== 'ok' || health.service !== 'fitmunch') problems.push('health is not ok');
+  } catch (err) {
+    problems.push(`health request failed: ${err.message}`);
+  }
+  try {
+    const response = await fetch(`${state.baseUrl}/api/pricing/config`, { signal: AbortSignal.timeout(2000) });
+    pricing = await response.json();
+    if (!response.ok || pricing.premiumAmount !== 'A$19.99' || pricing.premiumAnnual !== true) {
+      problems.push('pricing config is not the verification catalog');
+    }
+    if (pricing.coach39Amount !== 'A$39' || pricing.coach79Amount !== 'A$79') problems.push('coach prices are not A$39 and A$79');
+  } catch (err) {
+    problems.push(`pricing config failed: ${err.message}`);
+  }
+  if (problems.length) {
+    throw new Error(`doctor failed: ${problems.join('; ')}`);
+  }
+  return { state, health, pricing };
+}
+
+async function browserFor(state) {
+  const chrome = findChrome();
+  if (!chrome) throw new Error('Chrome is missing. Set CHROME to a Chrome or Chromium binary.');
+  let chromium;
+  try {
+    ({ chromium } = require(path.join(repoRoot, 'node_modules/playwright-core')));
+  } catch {
+    throw new Error('playwright-core is missing. From the repo root run: npm install');
+  }
+  const browser = await chromium.launch({
+    executablePath: chrome,
+    headless: true,
+    args: ['--no-sandbox', '--disable-dev-shm-usage'],
+  });
+  const context = await browser.newContext({ viewport: { width: 1440, height: 900 } });
+  const page = await context.newPage();
+  page.setDefaultTimeout(20000);
+  return { browser, context, page, baseUrl: state.baseUrl };
+}
+
+async function waitForAppOrAuthError(page, errorSelector) {
+  const outcome = await Promise.race([
+    page.waitForURL(/\/app\.html/).then(() => 'app'),
+    page.locator(`${errorSelector}.show`).waitFor().then(() => 'error'),
+  ]);
+  if (outcome === 'error') {
+    const message = (await page.locator(errorSelector).innerText()).replace(/\s+/g, ' ').trim();
+    throw new Error(message || 'Account request failed.');
+  }
+}
+
+async function shot(page, dir, name) {
+  const png = path.join(dir, `${name}.png`);
+  await page.screenshot({ path: png, fullPage: false });
+  let aria = '';
+  try {
+    aria = await page.locator('body').ariaSnapshot();
+  } catch (err) {
+    aria = `aria snapshot failed: ${err.message}`;
+  }
+  await fsp.writeFile(path.join(dir, `${name}.aria.txt`), aria);
+  return png;
+}
+
+async function driveHome(state) {
+  const session = await browserFor(state);
+  try {
+    await session.page.goto(`${state.baseUrl}/`, { waitUntil: 'domcontentloaded' });
+    await session.page.getByRole('heading', { level: 1, name: 'Your body wrote the trolley.' }).waitFor();
+    const png = await shot(session.page, state.dir, 'home');
+    return `home ok heading="Your body wrote the trolley." screenshot=${path.relative(repoRoot, png)}`;
+  } finally {
+    await session.browser.close();
+  }
+}
+
+async function driveAccount(state) {
+  const session = await browserFor(state);
+  const email = `qa-${state.id}@verify.fitmunch.invalid`;
+  const password = qaPassword();
+  const name = 'QA Verify';
+  try {
+    await session.page.goto(`${state.baseUrl}/login.html#register`, { waitUntil: 'domcontentloaded' });
+    await session.page.locator('#reg-name').fill(name);
+    await session.page.locator('#reg-email').fill(email);
+    await session.page.locator('#reg-password').fill(password);
+    await session.page.locator('#register-btn').click();
+    await waitForAppOrAuthError(session.page, '#register-error');
+    await session.page.locator('button.btn-logout:visible').filter({ hasText: /^Sign out$/ }).waitFor();
+    const me = await session.page.evaluate(async () => {
+      const token = localStorage.getItem('fm_token');
+      const response = await fetch('/api/auth/me', { headers: { Authorization: `Bearer ${token}` } });
+      return response.json();
+    });
+    if (!me.success || me.user?.email !== email) {
+      throw new Error(`Signed-up account did not read back. email=${me.user?.email || 'missing'}`);
+    }
+    await shot(session.page, state.dir, 'account-signed-up');
+    await session.page.locator('button.btn-logout:visible').filter({ hasText: /^Sign out$/ }).click();
+    await session.page.waitForURL(/\/login\.html/);
+    await session.page.locator('#login-email').fill(email);
+    await session.page.locator('#login-password').fill(password);
+    await session.page.locator('#login-btn').click();
+    await waitForAppOrAuthError(session.page, '#login-error');
+    const again = await session.page.evaluate(async () => {
+      const token = localStorage.getItem('fm_token');
+      const response = await fetch('/api/auth/me', { headers: { Authorization: `Bearer ${token}` } });
+      return response.json();
+    });
+    if (!again.success || again.user?.email !== email) throw new Error('Sign-in did not restore the QA account.');
+    const png = await shot(session.page, state.dir, 'account-signed-in');
+    state.qa = { email, name };
+    await writeJson(path.join(state.dir, 'run.json'), state);
+    return `account ok email=${email} screenshot=${path.relative(repoRoot, png)}`;
+  } finally {
+    await session.browser.close();
+  }
+}
+
+async function readPromiseRows(page) {
+  return page.locator('table.plan-compare tbody tr').evaluateAll((rows) => rows.map((row) => {
+    const cells = [...row.querySelectorAll('th, td')].map((cell) => (cell.innerText || '').replace(/\s+/g, ' ').trim());
+    return cells;
+  }));
+}
+
+async function drivePricing(state) {
+  const session = await browserFor(state);
+  try {
+    await session.page.goto(`${state.baseUrl}/pricing`, { waitUntil: 'domcontentloaded' });
+    await session.page.getByRole('heading', { name: /The full week/ }).waitFor();
+    await session.page.locator('#billing-toggle').waitFor({ state: 'visible' });
+    const monthly = (await session.page.locator('#premium-price').innerText()).replace(/\s+/g, ' ').trim();
+    if (!monthly.includes('A$19.99')) throw new Error(`Monthly price read "${monthly}"`);
+    const monthlyShot = await shot(session.page, state.dir, 'pricing-monthly');
+    await session.page.getByRole('button', { name: /^Yearly/ }).click();
+    await session.page.waitForFunction(() => (document.querySelector('#premium-price')?.innerText || '').includes('A$149.99'));
+    const yearly = (await session.page.locator('#premium-price').innerText()).replace(/\s+/g, ' ').trim();
+    const yearlyNote = (await session.page.locator('#premium-trial-note').innerText()).replace(/\s+/g, ' ').trim();
+    const yearlyTrial = (await session.page.locator('#premium-trial-compare').innerText()).replace(/\s+/g, ' ').trim();
+    const yearlyHref = await session.page.locator('a[data-fm-plan="premium"]').first().getAttribute('href');
+    if (!yearly.includes('A$149.99')) throw new Error(`Yearly price read "${yearly}"`);
+    if (!yearlyNote.includes('A$149.99 a year')) throw new Error(`Yearly note read "${yearlyNote}"`);
+    if (!yearlyTrial.includes('A$149.99 today')) throw new Error(`Yearly promise cell read "${yearlyTrial}"`);
+    if (!yearlyHref || !yearlyHref.includes('billing=annual')) throw new Error('Yearly trial link did not set billing=annual');
+    const yearlyShot = await shot(session.page, state.dir, 'pricing-yearly');
+    await session.page.getByRole('button', { name: 'Monthly' }).click();
+    await session.page.waitForFunction(() => (document.querySelector('#premium-price')?.innerText || '').includes('A$19.99'));
+    return `pricing ok monthly="${monthly}" yearly="${yearly}" screenshots=${path.relative(repoRoot, monthlyShot)},${path.relative(repoRoot, yearlyShot)}`;
+  } finally {
+    await session.browser.close();
+  }
+}
+
+async function drivePromiseRows(state) {
+  const session = await browserFor(state);
+  try {
+    await session.page.goto(`${state.baseUrl}/pricing`, { waitUntil: 'domcontentloaded' });
+    await session.page.locator('#billing-toggle').waitFor({ state: 'visible' });
+    await session.page.getByRole('button', { name: 'Monthly' }).click();
+    await session.page.locator('table.plan-compare').waitFor();
+    const rows = await readPromiseRows(session.page);
+    const failures = [];
+    if (rows.length !== PROMISE_ROWS.length) failures.push(`row count ${rows.length} != ${PROMISE_ROWS.length}`);
+    PROMISE_ROWS.forEach((expected, index) => {
+      const actual = rows[index] || [];
+      expected.forEach((cell, cellIndex) => {
+        if ((actual[cellIndex] || '') !== cell) {
+          failures.push(`row ${index + 1} cell ${cellIndex + 1} read "${actual[cellIndex] || ''}"`);
+        }
+      });
+    });
+    if (failures.length) throw new Error(failures.slice(0, 6).join('; '));
+    await session.page.locator('table.plan-compare').screenshot({ path: path.join(state.dir, 'promise-rows.png') });
+    let aria = '';
+    try {
+      aria = await session.page.locator('table.plan-compare').ariaSnapshot();
+    } catch (err) {
+      aria = err.message;
+    }
+    await fsp.writeFile(path.join(state.dir, 'promise-rows.aria.txt'), aria);
+    return `promise-rows ok count=${rows.length} screenshot=${path.relative(repoRoot, path.join(state.dir, 'promise-rows.png'))}`;
+  } finally {
+    await session.browser.close();
+  }
+}
+
+async function stripeClient() {
+  const key = String(process.env.STRIPE_SECRET_KEY || '').trim();
+  if (!key.startsWith('sk_test_')) throw new Error('stripe: refused before creating a client');
+  const Stripe = require(path.join(repoRoot, 'node_modules/stripe'));
+  return new Stripe(key, { apiVersion: '2026-03-25.dahlia' });
+}
+
+async function readHostedText(page) {
+  const chunks = [];
+  for (const frame of page.frames()) {
+    try {
+      chunks.push(await frame.locator('body').innerText({ timeout: 5000 }));
+    } catch {
+      continue;
+    }
+  }
+  return chunks.join('\n').replace(/\s+/g, ' ').trim();
+}
+
+async function finishCheckout({ page, dir, response, expected, shotName }) {
+  const payload = await response.json().catch(() => ({}));
+  if (!response.ok || !payload.url || !payload.id) {
+    throw new Error(`Checkout did not open. status=${response.status()} error=${redact(payload.error || payload.message || '')}`);
+  }
+  if (!String(payload.id).startsWith('cs_test_')) throw new Error(`Checkout session is not a test session id: ${String(payload.id).slice(0, 8)}`);
+  const stripe = await stripeClient();
+  let session;
+  let price;
+  try {
+    session = await stripe.checkout.sessions.retrieve(payload.id);
+    if (session.livemode !== false) throw new Error('Refusing a Checkout session Stripe marked livemode=true');
+    price = await stripe.prices.retrieve(expected.id);
+    const failures = judgeSession(session, price, expected);
+    await page.goto(payload.url, { waitUntil: 'domcontentloaded', timeout: 45000 });
+    let hosted = '';
+    const deadline = Date.now() + 25000;
+    while (Date.now() < deadline) {
+      hosted = await readHostedText(page);
+      if (expected.customText) {
+        if (pageHasCustomText(hosted, expected.customText).found) break;
+      } else if (hosted.includes('A$39') || hosted.includes('A$79') || hosted.includes('39.00') || hosted.includes('79.00') || hosted.length > 80) {
+        break;
+      }
+      await delay(500);
+    }
+    const seen = pageHasCustomText(hosted, expected.customText);
+    if (expected.customText && !seen.found) failures.push('hosted-page-missing-custom-text');
+    const png = path.join(dir, `${shotName}.png`);
+    await page.screenshot({ path: png, fullPage: false });
+    await fsp.writeFile(path.join(dir, `${shotName}.txt`), [
+      `session=${session.id}`,
+      `mode=${session.mode}`,
+      `livemode=${session.livemode}`,
+      `amount=${price.unit_amount}`,
+      `currency=${price.currency}`,
+      `interval=${price.recurring?.interval || ''}`,
+      `custom_text=${session.custom_text?.submit?.message || ''}`,
+      `hosted_has_custom_text=${seen.found}`,
+      seen.empty ? 'hosted_custom_text=absent' : '',
+    ].filter(Boolean).join('\n'));
+    if (failures.length) {
+      throw new Error(`${shotName} failed: ${failures.join(', ')}`);
+    }
+    return `${shotName} ok session=${session.id} mode=${session.mode} livemode=false amount=${price.unit_amount} currency=${price.currency} custom_text=${JSON.stringify(session.custom_text?.submit?.message || '')} hosted_has_custom_text=${seen.found} screenshot=${path.relative(repoRoot, png)}`;
+  } finally {
+    if (session?.id) {
+      try { await stripe.checkout.sessions.expire(session.id); } catch (err) {
+        process.stderr.write(`expire ${session.id}: ${redact(err.message)}\n`);
+      }
+    }
+    const customerId = typeof session?.customer === 'string' ? session.customer : session?.customer?.id;
+    if (customerId) {
+      try { await stripe.customers.del(customerId); } catch (err) {
+        process.stderr.write(`delete customer: ${redact(err.message)}\n`);
+      }
+    }
+  }
+}
+
+async function drivePremium(state) {
+  if (state.stripe !== 'test') {
+    const lines = [];
+    const session = await browserFor(state);
+    try {
+      for (const plan of ['premium', 'premium-annual']) {
+        const expected = TEST_PRICES[plan];
+        await session.page.goto(`${state.baseUrl}/pricing`, { waitUntil: 'domcontentloaded' });
+        await session.page.locator('#billing-toggle').waitFor({ state: 'visible' });
+        if (plan === 'premium-annual') await session.page.getByRole('button', { name: /^Yearly/ }).click();
+        await session.page.getByRole('link', { name: 'Start the 14-day trial' }).click();
+        await session.page.locator('#reg-email').waitFor();
+        await session.page.locator('#reg-email').fill(`qa-${plan}-${state.id}@verify.fitmunch.invalid`);
+        await session.page.locator('#register-btn').click();
+        await session.page.waitForFunction((label) => {
+          const panel = document.querySelector('#panel-review');
+          const price = document.querySelector('#review-price');
+          return panel && panel.classList.contains('active') && (price?.textContent || '').replace(/\s+/g, ' ').trim() === label;
+        }, expected.label);
+        const price = (await session.page.locator('#review-price').innerText()).replace(/\s+/g, ' ').trim();
+        const today = (await session.page.locator('#review-today').innerText()).replace(/\s+/g, ' ').trim();
+        if (price !== expected.label) throw new Error(`${plan} review price read "${price}"`);
+        if (today !== 'A$0') throw new Error(`${plan} review today read "${today}"`);
+        await shot(session.page, state.dir, `review-${plan}`);
+        lines.push(`${plan} review ok price="${price}" today="${today}" checkout=skipped (STRIPE_SECRET_KEY absent)`);
+      }
+    } finally {
+      await session.browser.close();
+    }
+    return lines.join('\n');
+  }
+  const lines = [];
+  for (const plan of ['premium', 'premium-annual']) {
+    const expected = TEST_PRICES[plan];
+    const session = await browserFor(state);
+    try {
+      await session.page.goto(`${state.baseUrl}/pricing`, { waitUntil: 'domcontentloaded' });
+      await session.page.locator('#billing-toggle').waitFor({ state: 'visible' });
+      if (plan === 'premium-annual') await session.page.getByRole('button', { name: /^Yearly/ }).click();
+      await session.page.getByRole('link', { name: 'Start the 14-day trial' }).click();
+      await session.page.locator('#reg-email').fill(`qa-${plan}-${state.id}@verify.fitmunch.invalid`);
+      await session.page.locator('#register-btn').click();
+      await session.page.waitForFunction((label) => {
+        const panel = document.querySelector('#panel-review');
+        const price = document.querySelector('#review-price');
+        return panel && panel.classList.contains('active') && (price?.textContent || '').replace(/\s+/g, ' ').trim() === label;
+      }, expected.label);
+      await shot(session.page, state.dir, `review-${plan}`);
+      const pending = session.page.waitForResponse((response) => response.url().includes('/api/quick-checkout') && response.request().method() === 'POST');
+      await session.page.locator('#review-confirm').click();
+      const response = await pending;
+      lines.push(await finishCheckout({
+        page: session.page,
+        dir: state.dir,
+        response,
+        expected,
+        shotName: `checkout-${plan}`,
+      }));
+    } finally {
+      await session.browser.close();
+    }
+  }
+  return lines.join('\n');
+}
+
+async function driveCoach(state) {
+  if (state.stripe !== 'test') {
+    const session = await browserFor(state);
+    try {
+      await session.page.goto(`${state.baseUrl}/for-pts.html#coach`, { waitUntil: 'domcontentloaded' });
+      await session.page.getByRole('heading', { name: 'FitMunch Coach' }).waitFor();
+      const body = (await session.page.locator('#coach').innerText()).replace(/\s+/g, ' ');
+      if (!body.includes('A$39') || !body.includes('A$79')) throw new Error('Coach page did not show A$39 and A$79');
+      await shot(session.page, state.dir, 'coach-plans');
+      const lines = [];
+      for (const plan of ['coach-39', 'coach-79']) {
+        await session.page.locator(`a[href="/login.html?plan=${plan}#register"]`).click();
+        await session.page.locator('#register-btn').waitFor();
+        const label = (await session.page.locator('#register-btn').innerText()).trim();
+        if (label !== 'Start Coach trial') throw new Error(`${plan} button read "${label}"`);
+        await shot(session.page, state.dir, `coach-${plan}-form`);
+        lines.push(`${plan} form ok button="${label}" checkout=skipped (STRIPE_SECRET_KEY absent)`);
+        await session.page.goto(`${state.baseUrl}/for-pts.html#coach`, { waitUntil: 'domcontentloaded' });
+      }
+      return lines.join('\n');
+    } finally {
+      await session.browser.close();
+    }
+  }
+  const lines = [];
+  for (const plan of ['coach-39', 'coach-79']) {
+    const expected = TEST_PRICES[plan];
+    const session = await browserFor(state);
+    try {
+      await session.page.goto(`${state.baseUrl}/login.html?plan=${plan}#register`, { waitUntil: 'domcontentloaded' });
+      await session.page.locator('#reg-name').fill('QA Coach');
+      await session.page.locator('#reg-email').fill(`qa-${plan}-${state.id}@verify.fitmunch.invalid`);
+      await session.page.locator('#reg-password').fill(qaPassword());
+      const pending = session.page.waitForResponse((response) => response.url().includes('/api/coach/checkout') && response.request().method() === 'POST');
+      await session.page.locator('#register-btn').click();
+      const response = await pending;
+      lines.push(await finishCheckout({
+        page: session.page,
+        dir: state.dir,
+        response,
+        expected,
+        shotName: `checkout-${plan}`,
+      }));
+    } finally {
+      await session.browser.close();
+    }
+  }
+  return lines.join('\n');
+}
+
+const DRIVERS = {
+  home: driveHome,
+  account: driveAccount,
+  pricing: drivePricing,
+  'promise-rows': drivePromiseRows,
+  'premium-checkout': drivePremium,
+  'coach-checkout': driveCoach,
+};
+
+async function drive(feature, explicit) {
+  const { state } = await doctor(explicit);
+  const names = feature ? [feature] : FEATURES;
+  for (const name of names) {
+    if (!DRIVERS[name]) throw new Error(`Unknown feature "${name}". Use one of: ${FEATURES.join(', ')}`);
+  }
+  const lines = [];
+  for (const name of names) {
+    lines.push(await DRIVERS[name](state));
+  }
+  return lines.join('\n');
+}
+
+async function cleanupRun(state) {
+  if (state?.pid && isOurServer(state)) {
+    try {
+      process.kill(state.pid, 'SIGTERM');
+    } catch {
+    }
+    const deadline = Date.now() + 5000;
+    while (pidAlive(state.pid) && Date.now() < deadline) await delay(100);
+    if (pidAlive(state.pid) && isOurServer(state)) {
+      try {
+        process.kill(state.pid, 'SIGKILL');
+      } catch {
+      }
+    }
+  }
+  await stopPostgres(state);
+  if (state?.dir) {
+    const logFile = path.join(state.dir, 'server.log');
+    try {
+      const raw = await fsp.readFile(logFile, 'utf8');
+      const clean = redact(raw);
+      if (clean !== raw) await fsp.writeFile(logFile, clean);
+    } catch {
+    }
+  }
+  if (state?.pgData) {
+    await fsp.rm(path.dirname(state.pgData), { recursive: true, force: true }).catch(() => {});
+  }
+}
+
+async function reapDeadRuns() {
+  let names = [];
+  try { names = await fsp.readdir(evidenceRoot); } catch { return; }
+  for (const name of names) {
+    const file = path.join(evidenceRoot, name, 'run.json');
+    if (!fs.existsSync(file)) continue;
+    try {
+      const state = await readJson(file);
+      if (!pidAlive(state.pid)) await stopPostgres(state);
+    } catch {
+      continue;
+    }
+  }
+}
+
+async function cleanup(explicit) {
+  const state = await loadRun(explicit);
+  const evidenceFile = path.join(state.dir, 'report.txt');
+  await cleanupRun(state);
+  const still = fs.existsSync(state.dir);
+  process.stdout.write(`cleanup ok run=${state.id} evidence=${still ? 'kept' : 'MISSING'}\n`);
+  if (!still) throw new Error('Cleanup removed the evidence directory.');
+  if (fs.existsSync(evidenceFile)) process.stdout.write(`report ${path.relative(repoRoot, evidenceFile)}\n`);
+  return state;
+}
+
+function selfCheck() {
+  const failures = [];
+  const expect = (cond, label) => { if (!cond) failures.push(label); };
+  expect(stripeMode({ STRIPE_SECRET_KEY: '' }) === 'absent', 'absent');
+  expect(stripeMode({}) === 'absent', 'missing');
+  expect(stripeMode({ STRIPE_SECRET_KEY: 'sk_test_abc' }) === 'test', 'test');
+  expect(stripeMode({ STRIPE_SECRET_KEY: 'sk_live_abc' }) === 'refuse', 'live');
+  expect(stripeMode({ STRIPE_SECRET_KEY: 'rk_live_abc' }) === 'refuse', 'restricted');
+  expect(checkoutDecision('absent') === 'skip', 'skip');
+  expect(checkoutDecision('test') === 'run', 'run');
+  expect(checkoutDecision('refuse') === 'refuse', 'refuse');
+  const secret = 'sk_test_supersecretvalue';
+  const hidden = redact(`boom ${secret} sk_live_othersecret`, { STRIPE_SECRET_KEY: secret });
+  expect(!hidden.includes(secret) && !hidden.includes('othersecret'), 'redact');
+  expect(hidden.includes('[redacted]'), 'redact-marker');
+  const hosted = redact('nav https://checkout.stripe.com/c/pay/cs_test_secretvalue');
+  expect(!hosted.includes('checkout.stripe.com') && !hosted.includes('secretvalue'), 'redact-url');
+  const good = judgeSession({
+    id: 'cs_test_123',
+    livemode: false,
+    mode: 'setup',
+    currency: 'aud',
+    metadata: { priceId: TEST_PRICES.premium.id },
+    custom_text: { submit: { message: TEST_PRICES.premium.customText } },
+  }, {
+    id: TEST_PRICES.premium.id,
+    unit_amount: 1999,
+    currency: 'aud',
+    livemode: false,
+    recurring: { interval: 'month' },
+  }, TEST_PRICES.premium);
+  expect(good.length === 0, `judge-good:${good.join(',')}`);
+  const live = judgeSession({ livemode: true, mode: 'setup', currency: 'aud', metadata: { priceId: TEST_PRICES.premium.id }, custom_text: { submit: { message: TEST_PRICES.premium.customText } } }, { unit_amount: 1999, currency: 'aud', livemode: false, recurring: { interval: 'month' } }, TEST_PRICES.premium);
+  expect(live.includes('livemode'), 'judge-live');
+  const coach = judgeSession({
+    livemode: false,
+    mode: 'subscription',
+    currency: 'aud',
+    metadata: { priceId: TEST_PRICES['coach-39'].id },
+    custom_text: null,
+  }, {
+    unit_amount: 3900,
+    currency: 'aud',
+    livemode: false,
+    recurring: { interval: 'month' },
+  }, TEST_PRICES['coach-39']);
+  expect(coach.length === 0, `judge-coach:${coach.join(',')}`);
+  expect(pageHasCustomText(`Pay now. ${TEST_PRICES.premium.customText}`, TEST_PRICES.premium.customText).found, 'page-text');
+  expect(pageHasCustomText('A$39.00 per month', '').empty, 'page-empty');
+  expect(PROMISE_ROWS.length === 13, 'promise-count');
+  expect(PROMISE_ROWS[0][2] === 'A$19.99 a month', 'promise-monthly');
+  expect(PROMISE_ROWS[0][3] === 'A$39 a month' && PROMISE_ROWS[0][4] === 'A$79 a month', 'promise-coach');
+  if (failures.length) throw new Error(`self-check failed: ${failures.join('; ')}`);
+  return 'self-check ok';
+}
+
+function printHelp() {
+  process.stdout.write([
+    'node .cursor/skills/verify-fitmunch/scripts/verify.mjs <command>',
+    '  run              launch, doctor, drive every feature, cleanup',
+    '  launch           start an isolated Postgres and the FitMunch server',
+    '  doctor           check the latest run',
+    '  drive [feature]  drive one feature, or all of them',
+    '  cleanup          stop the server and Postgres this run started',
+    '  self-check       check Stripe guards without a server',
+    `features: ${FEATURES.join(', ')}`,
+    '',
+  ].join('\n'));
+}
+
+async function main() {
+  const [command = 'run', arg] = process.argv.slice(2);
+  if (command === '--help' || command === 'help') {
+    printHelp();
+    return;
+  }
+  if (command === 'self-check') {
+    process.stdout.write(`${selfCheck()}\n`);
+    return;
+  }
+  const mode = stripeMode();
+  if (checkoutDecision(mode) === 'refuse') {
+    process.stderr.write('stripe: refused. STRIPE_SECRET_KEY must be unset or start with sk_test_. No Stripe call was made.\n');
+    process.exit(2);
+  }
+  if (command === 'launch') {
+    const state = await launch();
+    process.stdout.write(`launch ok run=${state.id} base=${state.baseUrl} stripe=${state.stripe}\n`);
+    return;
+  }
+  if (command === 'doctor') {
+    const { state, health } = await doctor(arg);
+    process.stdout.write(`doctor ok run=${state.id} base=${state.baseUrl} pid=${state.pid} stripe=${state.stripe} service=${health.service}\n`);
+    return;
+  }
+  if (command === 'drive') {
+    const text = await drive(arg, process.env.FM_VERIFY_RUN);
+    process.stdout.write(`${text}\n`);
+    return;
+  }
+  if (command === 'cleanup') {
+    await cleanup(arg);
+    return;
+  }
+  if (command !== 'run') {
+    printHelp();
+    process.exit(2);
+  }
+  let state = null;
+  const lines = [];
+  try {
+    lines.push(selfCheck());
+    state = await launch();
+    lines.push(`launch ok run=${state.id} base=${state.baseUrl} stripe=${state.stripe}`);
+    await doctor(state.id);
+    lines.push(`doctor ok run=${state.id} base=${state.baseUrl} pid=${state.pid} stripe=${state.stripe}`);
+    lines.push(await drive(undefined, state.id));
+  } catch (err) {
+    lines.push(`FAIL ${redact(err.message)}`);
+    process.stderr.write(`${redact(err.stack || err.message)}\n`);
+    process.exitCode = err.code === 'STRIPE_REFUSED' ? 2 : 1;
+  } finally {
+    if (state) {
+      const dir = state.dir;
+      await cleanupRun(state);
+      const report = path.join(dir, 'report.txt');
+      lines.push('cleanup ok');
+      await fsp.writeFile(report, `${lines.join('\n')}\n`).catch(() => {});
+      const kept = fs.existsSync(dir) && fs.existsSync(report);
+      lines[lines.length - 1] = `cleanup ok evidence=${kept ? path.relative(repoRoot, dir) : 'MISSING'}`;
+      if (kept) await fsp.writeFile(report, `${lines.join('\n')}\n`).catch(() => {});
+      if (!kept) process.exitCode = 1;
+    }
+    if (lines.length) process.stdout.write(`${lines.join('\n')}\n`);
+  }
+}
+
+main().catch((err) => {
+  process.stderr.write(`${redact(err.stack || err.message)}\n`);
+  process.exit(1);
+});
