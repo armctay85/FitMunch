@@ -23,12 +23,19 @@ describe('checkout success_url base', () => {
     const setup = buildCardSetupCheckoutParams({ customerId: 'cus', priceId: 'price_x', plan: 'premium-annual' });
     expect(sub.success_url).toBe('https://preview.example.com/app.html?subscribed=1');
     expect(setup.success_url).toBe('https://preview.example.com/success.html?session_id={CHECKOUT_SESSION_ID}');
-    const explicit = buildSubscriptionCheckoutParams({
+    const hardcoded = buildSubscriptionCheckoutParams({
       customerId: 'cus',
       priceId: 'price_x',
       plan: 'premium',
       origin: 'https://www.fitmunch.com.au',
     });
-    expect(explicit.success_url).toBe('https://www.fitmunch.com.au/app.html?subscribed=1');
+    expect(hardcoded.success_url).toBe('https://preview.example.com/app.html?subscribed=1');
+    const apex = buildSubscriptionCheckoutParams({
+      customerId: 'cus',
+      priceId: 'price_x',
+      plan: 'premium',
+      origin: 'https://fitmunch.com.au',
+    });
+    expect(apex.success_url).toBe('https://fitmunch.com.au/app.html?subscribed=1');
   });
 });
