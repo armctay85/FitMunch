@@ -9,7 +9,7 @@ This directory is the source for the customer-facing browser app. Read it before
 - Postgres data lives under the system temp dir for that run id. Do not set `DATABASE_URL` yourself for this run.
 - `node .cursor/skills/verify-fitmunch/scripts/verify.mjs doctor` must report that URL, that pid, and `service=fitmunch`.
 - Never drive a server this verification run did not start.
-- `STRIPE_SECRET_KEY` is read from the environment. An `sk_test_` key runs Checkout. An absent key skips Checkout creation. Any other key aborts the run.
+- `STRIPE_SECRET_KEY` is read from the environment. A test-mode key runs Checkout, then expires each session and deletes each test customer. An absent key leaves checkout `UNPROVEN` and the run exits non-zero unless `--allow-unproven` is set. That flag still prints `UNPROVEN`. Any other key aborts the run.
 
 ## Driving conventions
 
@@ -25,7 +25,7 @@ This directory is the source for the customer-facing browser app. Read it before
 - UI proof is a screenshot and an ARIA snapshot in the evidence directory.
 - Account proof includes `GET /api/auth/me` returning the QA email after sign-up and again after sign-in.
 - Checkout proof includes the review screen, then the hosted page and the Checkout Session. `livemode` must be false. Do not print the secret key or the full Checkout URL.
-- When the secret key is absent, report `checkout=skipped (STRIPE_SECRET_KEY absent)`. Do not report that skip as a completed payment.
+- When the secret key is absent, report `checkout UNPROVEN`. Do not report that as a completed payment. The default exit is non-zero.
 - When a path cannot be reached, report the command and the missing precondition. Do not substitute a different entry point and call it the same proof.
 
 ## Feature entry contract

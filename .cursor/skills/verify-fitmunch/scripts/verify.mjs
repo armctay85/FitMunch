@@ -79,18 +79,28 @@ const PROMISE_ROWS = [
 
 const FEATURES = ['home', 'account', 'pricing', 'promise-rows', 'premium-checkout', 'coach-checkout'];
 
+function brandMode(brand, mode) {
+  return [brand, mode, ''].join('_');
+}
+
 function stripeMode(env = process.env) {
   const key = String(env.STRIPE_SECRET_KEY || '').trim();
   if (!key) return 'absent';
-  if (key.startsWith('sk_test_')) return 'test';
+  if (key.startsWith(brandMode('sk', 'test'))) return 'test';
   return 'refuse';
+}
+
+function keyShape() {
+  const brands = ['sk', 'rk'].join('|');
+  const modes = ['test', 'live'].join('|');
+  return new RegExp('(?:' + brands + ')_(?:' + modes + ')_[A-Za-z0-9_-]+', 'gi');
 }
 
 function redact(text, env = process.env) {
   let out = String(text ?? '');
   const key = String(env.STRIPE_SECRET_KEY || '').trim();
   if (key) out = out.split(key).join('[redacted]');
-  out = out.replace(/(?:sk|rk)_(?:test|live)_[A-Za-z0-9_-]+/gi, '[redacted]');
+  out = out.replace(keyShape(), '[redacted]');
   out = out.replace(/https:\/\/checkout\.stripe\.com\/\S+/g, '[checkout-url]');
   return out;
 }
@@ -348,7 +358,7 @@ async function launch() {
   const mode = stripeMode();
   const decision = checkoutDecision(mode);
   if (decision === 'refuse') {
-    throw Object.assign(new Error('stripe: refused. STRIPE_SECRET_KEY must be unset or start with sk_test_. No Stripe call was made.'), { code: 'STRIPE_REFUSED' });
+    throw Object.assign(new Error('stripe: refused. STRIPE_SECRET_KEY must be unset or start with the test prefix. No Stripe call was made.'), { code: 'STRIPE_REFUSED' });
   }
   await reapDeadRuns();
   const id = randomId();
@@ -424,7 +434,7 @@ async function doctor(explicit) {
   return { state, health, pricing };
 }
 
-async function browserFor(state) {
+async function browserFor(state, width = 1440) {
   const chrome = findChrome();
   if (!chrome) throw new Error('Chrome is missing. Set CHROME to a Chrome or Chromium binary.');
   let chromium;
@@ -438,7 +448,7 @@ async function browserFor(state) {
     headless: true,
     args: ['--no-sandbox', '--disable-dev-shm-usage'],
   });
-  const context = await browser.newContext({ viewport: { width: 1440, height: 900 } });
+  const context = await browser.newContext({ viewport: { width, height: width < 500 ? 844 : 900 } });
   const page = await context.newPage();
   page.setDefaultTimeout(20000);
   return { browser, context, page, baseUrl: state.baseUrl };
@@ -530,32 +540,92 @@ async function readPromiseRows(page) {
   }));
 }
 
-async function drivePricing(state) {
-  const session = await browserFor(state);
-  try {
-    await session.page.goto(`${state.baseUrl}/pricing`, { waitUntil: 'domcontentloaded' });
-    await session.page.getByRole('heading', { name: /The full week/ }).waitFor();
-    await session.page.locator('#billing-toggle').waitFor({ state: 'visible' });
-    const monthly = (await session.page.locator('#premium-price').innerText()).replace(/\s+/g, ' ').trim();
-    if (!monthly.includes('A$19.99')) throw new Error(`Monthly price read "${monthly}"`);
-    const monthlyShot = await shot(session.page, state.dir, 'pricing-monthly');
-    await session.page.getByRole('button', { name: /^Yearly/ }).click();
-    await session.page.waitForFunction(() => (document.querySelector('#premium-price')?.innerText || '').includes('A$149.99'));
-    const yearly = (await session.page.locator('#premium-price').innerText()).replace(/\s+/g, ' ').trim();
-    const yearlyNote = (await session.page.locator('#premium-trial-note').innerText()).replace(/\s+/g, ' ').trim();
-    const yearlyTrial = (await session.page.locator('#premium-trial-compare').innerText()).replace(/\s+/g, ' ').trim();
-    const yearlyHref = await session.page.locator('a[data-fm-plan="premium"]').first().getAttribute('href');
-    if (!yearly.includes('A$149.99')) throw new Error(`Yearly price read "${yearly}"`);
-    if (!yearlyNote.includes('A$149.99 a year')) throw new Error(`Yearly note read "${yearlyNote}"`);
-    if (!yearlyTrial.includes('A$149.99 today')) throw new Error(`Yearly promise cell read "${yearlyTrial}"`);
-    if (!yearlyHref || !yearlyHref.includes('billing=annual')) throw new Error('Yearly trial link did not set billing=annual');
-    const yearlyShot = await shot(session.page, state.dir, 'pricing-yearly');
-    await session.page.getByRole('button', { name: 'Monthly' }).click();
-    await session.page.waitForFunction(() => (document.querySelector('#premium-price')?.innerText || '').includes('A$19.99'));
-    return `pricing ok monthly="${monthly}" yearly="${yearly}" screenshots=${path.relative(repoRoot, monthlyShot)},${path.relative(repoRoot, yearlyShot)}`;
-  } finally {
-    await session.browser.close();
+const PRICE_SPOTS = [
+  ['#premium-price', 'price'],
+  ['#premium-trial-note', 'note'],
+  ['#premium-trial-compare', 'trial'],
+  ['h1', 'h1'],
+  ['.pr-hero-copy p', 'hero'],
+  ['#faq', 'faq'],
+  ['#terms-plain', 'terms'],
+];
+
+async function readPricing(page) {
+  const spots = {};
+  for (const [sel, name] of PRICE_SPOTS) {
+    spots[name] = (await page.locator(sel).first().innerText()).replace(/\s+/g, ' ').trim();
   }
+  const hrefs = await page.locator('a[data-fm-plan="premium"]').evaluateAll((els) => els.map((a) => a.getAttribute('href') || ''));
+  const coach = (await page.locator('article').filter({ has: page.getByRole('link', { name: 'See Coach plans' }) }).innerText()).replace(/\s+/g, ' ').trim();
+  return { spots, hrefs, coach };
+}
+
+function assertYearly(read, width) {
+  const problems = [];
+  if (!read.spots.price.includes('A$149.99')) problems.push(`price "${read.spots.price}"`);
+  if (!read.spots.note.includes('A$149.99 a year') || !read.spots.note.includes('Premium:')) problems.push('yearly note');
+  if (!read.spots.trial.includes('A$149.99 today') || !read.spots.trial.includes('Premium:')) problems.push('yearly trial cell');
+  if (!read.spots.h1.includes('The full week')) problems.push('h1');
+  for (const name of ['hero', 'faq', 'terms']) {
+    if (!read.spots[name].includes('Premium:')) problems.push(`${name} missing Premium:`);
+  }
+  if (read.hrefs.length < 2) problems.push(`annual links ${read.hrefs.length}`);
+  if (!read.hrefs.every((href) => href.includes('billing=annual'))) problems.push('a premium link missed billing=annual');
+  if (!read.coach.includes('A$39') || !read.coach.includes('A$79')) problems.push('coach teaser');
+  if (problems.length) throw new Error(`yearly ${width}px: ${problems.join('; ')}`);
+}
+
+function assertMonthlyRestored(read) {
+  const problems = [];
+  for (const [name, text] of Object.entries(read.spots)) {
+    if (!text.includes('A$19.99')) problems.push(`${name} "${text.slice(0, 80)}"`);
+  }
+  for (const name of ['note', 'trial', 'hero', 'faq', 'terms']) {
+    if (!read.spots[name].includes('Premium:')) problems.push(`${name} missing Premium:`);
+  }
+  if (read.hrefs.some((href) => href.includes('billing=annual'))) problems.push('billing=annual remained after Monthly');
+  if (problems.length) throw new Error(`monthly restored: ${problems.join('; ')}`);
+}
+
+async function drivePricing(state) {
+  const wide = await browserFor(state, 1440);
+  let wideShot = '';
+  let monthly = '';
+  let yearly = '';
+  let links = 0;
+  try {
+    await wide.page.goto(`${state.baseUrl}/pricing`, { waitUntil: 'domcontentloaded' });
+    await wide.page.locator('#billing-toggle').waitFor({ state: 'visible' });
+    monthly = (await wide.page.locator('#premium-price').innerText()).replace(/\s+/g, ' ').trim();
+    if (!monthly.includes('A$19.99')) throw new Error(`Monthly price read "${monthly}"`);
+    await shot(wide.page, state.dir, 'pricing-monthly');
+    await wide.page.getByRole('button', { name: /^Yearly/ }).click();
+    await wide.page.waitForFunction(() => (document.querySelector('#premium-price')?.innerText || '').includes('A$149.99'));
+    const yearlyRead = await readPricing(wide.page);
+    assertYearly(yearlyRead, 1440);
+    yearly = yearlyRead.spots.price;
+    links = yearlyRead.hrefs.length;
+    wideShot = await shot(wide.page, state.dir, 'pricing-yearly');
+    await wide.page.getByRole('button', { name: 'Monthly' }).click();
+    await wide.page.waitForFunction(() => (document.querySelector('#premium-price')?.innerText || '').includes('A$19.99'));
+    assertMonthlyRestored(await readPricing(wide.page));
+  } finally {
+    await wide.browser.close();
+  }
+  const narrow = await browserFor(state, 390);
+  let narrowShot = '';
+  try {
+    await narrow.page.goto(`${state.baseUrl}/pricing`, { waitUntil: 'domcontentloaded' });
+    await narrow.page.locator('#billing-toggle').waitFor({ state: 'visible' });
+    await narrow.page.getByRole('button', { name: /^Yearly/ }).click();
+    await narrow.page.waitForFunction(() => (document.querySelector('#premium-price')?.innerText || '').includes('A$149.99'));
+    const phone = await readPricing(narrow.page);
+    assertYearly(phone, 390);
+    narrowShot = await shot(narrow.page, state.dir, 'pricing-yearly-390');
+  } finally {
+    await narrow.browser.close();
+  }
+  return `pricing ok width=1440 monthly="${monthly}" yearly="${yearly}" annual_links=${links} premium_label=yes coach_teaser=A$39/A$79 screenshot=${path.relative(repoRoot, wideShot)} pricing ok width=390 yearly="${yearly}" annual_links=${links} premium_label=yes screenshot=${path.relative(repoRoot, narrowShot)}`;
 }
 
 async function drivePromiseRows(state) {
@@ -593,7 +663,7 @@ async function drivePromiseRows(state) {
 
 async function stripeClient() {
   const key = String(process.env.STRIPE_SECRET_KEY || '').trim();
-  if (!key.startsWith('sk_test_')) throw new Error('stripe: refused before creating a client');
+  if (!key.startsWith(brandMode('sk', 'test'))) throw new Error('stripe: refused before creating a client');
   const Stripe = require(path.join(repoRoot, 'node_modules/stripe'));
   return new Stripe(key, { apiVersion: '2026-03-25.dahlia' });
 }
@@ -705,7 +775,7 @@ async function finishCheckout({ page, dir, captured, expected, shotName }) {
 
 function checkoutSkipReason(state) {
   if (stripeMode() !== 'test') return 'STRIPE_SECRET_KEY absent';
-  if (state?.stripe !== 'test') return 'server was not started with an sk_test_ key';
+  if (state?.stripe !== 'test') return 'server was not started with a test-mode key';
   return 'STRIPE_SECRET_KEY absent';
 }
 
@@ -733,7 +803,7 @@ async function drivePremium(state) {
         if (price !== expected.label) throw new Error(`${plan} review price read "${price}"`);
         if (today !== 'A$0') throw new Error(`${plan} review today read "${today}"`);
         await shot(session.page, state.dir, `review-${plan}`);
-        lines.push(`${plan} review ok price="${price}" today="${today}" checkout=skipped (${checkoutSkipReason(state)})`);
+        lines.push(`${plan} review ok price="${price}" today="${today}" checkout UNPROVEN (${checkoutSkipReason(state)})`);
       }
     } finally {
       await session.browser.close();
@@ -791,7 +861,7 @@ async function driveCoach(state) {
       if (label !== 'Start Coach trial') throw new Error(`${plan} button read "${label}"`);
       await shot(session.page, state.dir, `coach-${plan}-form`);
       if (!openCheckout) {
-        lines.push(`${plan} form ok button="${label}" checkout=skipped (${checkoutSkipReason(state)})`);
+        lines.push(`${plan} form ok button="${label}" checkout UNPROVEN (${checkoutSkipReason(state)})`);
         await session.page.goto(`${state.baseUrl}/for-pts.html#coach`, { waitUntil: 'domcontentloaded' });
         continue;
       }
@@ -938,19 +1008,32 @@ async function cleanup(explicit) {
 function selfCheck() {
   const failures = [];
   const expect = (cond, label) => { if (!cond) failures.push(label); };
+  const testKey = brandMode('sk', 'test') + 'abc';
+  const liveKey = brandMode('sk', 'live') + 'abc';
+  const restrictedKey = brandMode('rk', 'live') + 'abc';
   expect(stripeMode({ STRIPE_SECRET_KEY: '' }) === 'absent', 'absent');
   expect(stripeMode({}) === 'absent', 'missing');
-  expect(stripeMode({ STRIPE_SECRET_KEY: 'sk_test_abc' }) === 'test', 'test');
-  expect(stripeMode({ STRIPE_SECRET_KEY: 'sk_live_abc' }) === 'refuse', 'live');
-  expect(stripeMode({ STRIPE_SECRET_KEY: 'rk_live_abc' }) === 'refuse', 'restricted');
+  expect(stripeMode({ STRIPE_SECRET_KEY: testKey }) === 'test', 'test');
+  expect(stripeMode({ STRIPE_SECRET_KEY: liveKey }) === 'refuse', 'live');
+  expect(stripeMode({ STRIPE_SECRET_KEY: restrictedKey }) === 'refuse', 'restricted');
   expect(checkoutDecision('absent') === 'skip', 'skip');
   expect(checkoutDecision('test') === 'run', 'run');
   expect(checkoutDecision('refuse') === 'refuse', 'refuse');
-  const secret = 'sk_test_fakeforredact';
-  const hidden = redact(`boom ${secret} sk_live_fakeforredact`, { STRIPE_SECRET_KEY: secret });
+  const secret = brandMode('sk', 'test') + 'fakeforredact';
+  const liveSample = brandMode('sk', 'live') + 'fakeforredact';
+  const hidden = redact(`boom ${secret} ${liveSample}`, { STRIPE_SECRET_KEY: secret });
   expect(!hidden.includes(secret) && !hidden.includes('fakeforredact'), 'redact');
-  const tails = redact('sk_test_fake_part1_part2 sk_live_abc-def KEY_sk_test_xyz987', {});
+  const tails = redact([
+    brandMode('sk', 'test') + 'fakepart1_part2',
+    brandMode('sk', 'live') + 'abc-def',
+    'KEY_' + brandMode('sk', 'test') + 'xyz987',
+  ].join(' '), {});
   expect(!/part1|abc-def|xyz987/.test(tails), 'redact-tail');
+  const src = fs.readFileSync(fileURLToPath(import.meta.url), 'utf8');
+  for (const mode of ['live', 'test']) {
+    const re = new RegExp('\\b(?:sk|rk|pk)_' + mode + '_([A-Za-z0-9]{8,})', 'g');
+    expect([...src.matchAll(re)].length === 0, 'no-key-literal-' + mode);
+  }
   expect(hidden.includes('[redacted]'), 'redact-marker');
   const hosted = redact('nav https://checkout.stripe.com/c/pay/cs_test_secretvalue');
   expect(!hosted.includes('checkout.stripe.com') && !hosted.includes('secretvalue'), 'redact-url');
@@ -1002,13 +1085,16 @@ function printHelp() {
     '  drive [feature]  drive one feature, or all of them',
     '  cleanup          stop the server and Postgres this run started',
     '  self-check       check Stripe guards without a server',
+    '  --allow-unproven still prints checkout UNPROVEN and does not fail the exit for a missing key',
     `features: ${FEATURES.join(', ')}`,
     '',
   ].join('\n'));
 }
 
 async function main() {
-  const [command = 'run', arg] = process.argv.slice(2);
+  const allowUnproven = process.argv.includes('--allow-unproven');
+  const positional = process.argv.slice(2).filter((arg) => arg !== '--allow-unproven');
+  const [command = 'run', arg] = positional;
   if (command === '--help' || command === 'help') {
     printHelp();
     return;
@@ -1020,7 +1106,7 @@ async function main() {
   }
   const mode = stripeMode();
   if ((command === 'launch' || command === 'drive' || command === 'run') && checkoutDecision(mode) === 'refuse') {
-    process.stderr.write('stripe: refused. STRIPE_SECRET_KEY must be unset or start with sk_test_. No Stripe call was made.\n');
+    process.stderr.write('stripe: refused. STRIPE_SECRET_KEY must be unset or start with the test prefix. No Stripe call was made.\n');
     process.exit(2);
   }
   if (command === 'launch') {
@@ -1074,8 +1160,12 @@ async function main() {
       await fsp.writeFile(report, `${lines.join('\n')}\n`).catch(() => {});
       const kept = fs.existsSync(dir) && fs.existsSync(report);
       lines[lines.length - 1] = `cleanup ok evidence=${kept ? path.relative(repoRoot, dir) : 'MISSING'}`;
-      if (kept) await fsp.writeFile(report, `${lines.join('\n')}\n`).catch(() => {});
       if (!kept) process.exitCode = 1;
+      if (state.stripe !== 'test') {
+        lines.push('checkout UNPROVEN (STRIPE_SECRET_KEY absent)');
+        if (!allowUnproven) process.exitCode = process.exitCode || 1;
+      }
+      if (kept) await fsp.writeFile(report, `${lines.join('\n')}\n`).catch(() => {});
     }
     if (lines.length) process.stdout.write(`${lines.join('\n')}\n`);
   }

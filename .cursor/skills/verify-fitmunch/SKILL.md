@@ -57,7 +57,7 @@ node .cursor/skills/verify-fitmunch/scripts/verify.mjs drive account
 
 Feature names: `home`, `account`, `pricing`, `promise-rows`, `premium-checkout`, `coach-checkout`.
 
-`drive` with no name runs every feature, in that order. Doctor runs first. The browser is headless Chrome at 1440 by 900. Prefer the selectors in the feature files (`#reg-email`, `#review-confirm`, `table.plan-compare`, `a[href="/login.html?plan=coach-39#register"]`).
+`drive` with no name runs every feature, in that order. Doctor runs first. The browser is headless Chrome at 1440 by 900, and pricing yearly is also driven at 390. Prefer the selectors in the feature files (`#reg-email`, `#review-confirm`, `table.plan-compare`, `a[href="/login.html?plan=coach-39#register"]`).
 
 The whole loop, including cleanup, is:
 
@@ -67,9 +67,9 @@ node .cursor/skills/verify-fitmunch/scripts/verify.mjs
 
 `STRIPE_SECRET_KEY` comes from the environment. Never print it, log it, or write it into evidence. The script redacts `sk_test_`, `sk_live_`, `rk_test_`, and `rk_live_` values.
 
-When the key is absent, Premium still opens the review step and Coach still opens the trainer form. The commands that create a Checkout Session are skipped. The report line is `checkout=skipped (STRIPE_SECRET_KEY absent)`. That skip is success.
+When the key is absent, Premium still opens the review step and Coach still opens the trainer form. Checkout is not created. The report says `checkout UNPROVEN` and the process exits non-zero. `--allow-unproven` still prints `UNPROVEN` and lets the exit stay zero. A silent pass is not allowed.
 
-When the key starts with `sk_test_`, Premium monthly and yearly walk email, review, and confirm into Stripe Checkout. Coach walks the trainer form into `/api/coach/checkout`. The script then reads the hosted page and the Checkout Session. It does not type a card. It expires the session and deletes the test customer afterwards.
+When the key starts with the test prefix, Premium monthly and yearly walk email, review, and confirm into Stripe Checkout. Coach walks the trainer form into `/api/coach/checkout`. The script then reads the hosted page and the Checkout Session. It does not type a card. Those calls are Stripe test-mode writes: each session is expired and each test customer is deleted afterwards.
 
 A live key, or any other non-empty key, exits `2` with `stripe: refused` before Postgres starts and before any Stripe call.
 

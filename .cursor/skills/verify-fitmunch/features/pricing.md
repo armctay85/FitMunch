@@ -23,9 +23,10 @@ Preconditions:
 - The `Premium billing` group is visible. If it stays hidden, yearly is not configured and this feature fails.
 
 - **Monthly.** Open `/pricing`. Run `node .cursor/skills/verify-fitmunch/scripts/verify.mjs drive pricing`. `#premium-price` includes `A$19.99`.
-- **Yearly.** Choose `Yearly`. `#premium-price` includes `A$149.99`. `#premium-trial-note` includes `A$149.99 a year`. The Premium trial link contains `billing=annual`.
-- **Back to monthly.** Choose `Monthly`. `#premium-price` includes `A$19.99` again.
-- **Proof.** Evidence contains `pricing-monthly.png`, `pricing-yearly.png`, and their `.aria.txt` files.
+- **Yearly at 1440.** Choose `Yearly`. `#premium-price` includes `A$149.99`. The trial note and the trial cell include `Premium:` and `A$149.99`. Every `a[data-fm-plan="premium"]` link, hero and card, contains `billing=annual`. The Coach card shows `A$39` and `A$79`. The h1, hero paragraph, FAQ, and terms are read and each of the last three includes `Premium:`.
+- **Back to monthly.** Choose `Monthly`. The price, trial note, trial cell, h1, hero paragraph, FAQ, and terms each include `A$19.99` again, and no premium link still has `billing=annual`.
+- **Yearly at 390.** Repeat the yearly checks at a 390px viewport.
+- **Proof.** Evidence contains `pricing-monthly.png`, `pricing-yearly.png`, `pricing-yearly-390.png`, and their `.aria.txt` files.
 
 ## Gotchas
 

@@ -24,8 +24,8 @@ Preconditions:
 
 - **Plans.** Run `node .cursor/skills/verify-fitmunch/scripts/verify.mjs drive coach-checkout`. `/for-pts.html#coach` shows `A$39` and `A$79`.
 - **Form.** The `A$39` link is `a[href="/login.html?plan=coach-39#register"]`. The `A$79` link is `a[href="/login.html?plan=coach-79#register"]`. `#register-btn` reads `Start Coach trial`. Name and password stay on the form.
-- **Stripe absent.** Do not submit the form. The report says `checkout=skipped (STRIPE_SECRET_KEY absent)`. Evidence contains `coach-plans.png`, `coach-coach-39-form.png`, and `coach-coach-79-form.png`.
-- **Stripe test.** Submit the form. `/api/coach/checkout` returns a session id starting with `cs_test_`. `mode` is `subscription`, `livemode` is false, currency is `aud`, and the amount is `3900` or `7900` with interval `month`. `custom_text.submit.message` is empty. The hosted page is screenshotted. The Premium setup sentence must not be required on this page.
+- **Stripe absent.** Do not submit the form. The report says `checkout UNPROVEN`. Evidence contains `coach-plans.png`, `coach-coach-39-form.png`, and `coach-coach-79-form.png`.
+- **Stripe test.** Submit the form. This writes a test-mode Checkout session and a test customer. `/api/coach/checkout` returns a session id starting with `cs_test_`. `mode` is `subscription`, `livemode` is false, currency is `aud`, and the amount is `3900` or `7900` with interval `month`. `custom_text.submit.message` is empty. The hosted page is screenshotted. The run then expires the session and deletes the test customer. The Premium setup sentence must not be required on this page.
 - **Proof.** Evidence contains `checkout-coach-39.txt` and `checkout-coach-79.txt` when the key is present. The run expires each session and deletes the test customer.
 
 ## Gotchas
