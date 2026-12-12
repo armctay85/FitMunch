@@ -349,6 +349,9 @@ async function openBillingPortal(e) {
           title: 'No free trial',
           items: ['No free trial on this card', due, caveat, 'Nothing is charged until you finish Checkout'],
         });
+        // This path returns before any welcome email. Do not claim one was sent.
+        const welcomeNote = document.getElementById('welcomeNote');
+        if (welcomeNote) welcomeNote.style.display = 'none';
       } else if (pendingSetup) {
         if (!data.guestCheckout) {
           document.getElementById('successTitle').textContent = finalPending ? 'We are still checking this card' : 'Still confirming your card';
