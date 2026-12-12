@@ -213,7 +213,7 @@ html,body{max-width:100%;overflow-x:hidden}
   <div class="pr-hero-grid">
     <div class="pr-hero-copy">
       <div class="kicker">Your body wrote the trolley</div>
-      <h1>The full week. <span data-fm-price="premiumMonthly">A$19.99 a month</span>.</h1>
+      <h1>The full week. <span id="premium-hero-price" data-fm-price="premiumMonthly">A$19.99 a month</span>.</h1>
       <p>Commit to the week. FitMunch plans meals, training, and the shop from the body you log. 14-day free trial. Cancel anytime. Premium: if this email or this card has already had a FitMunch trial, you'll be charged A$19.99 today.</p>
       <div style="display:flex;flex-wrap:wrap;gap:10px;margin-top:22px">
         <a class="fm-btn fm-btn-leaf" href="/login.html?plan=premium&utm_source=pricing&utm_medium=hero&utm_campaign=premium_trial#register" data-fm-auth="register" data-fm-plan="premium">Start the 14-day trial</a>
@@ -303,7 +303,7 @@ html,body{max-width:100%;overflow-x:hidden}
           <tr>
             <th scope="row">Price</th>
             <td data-label="Free">A$0 forever</td>
-            <td data-label="Premium"><span data-fm-price="premiumMonthly">A$19.99 a month</span></td>
+            <td data-label="Premium"><span id="premium-compare-price" data-fm-price="premiumMonthly">A$19.99 a month</span></td>
             <td data-label="Coach, 10 clients"><span data-fm-price="coach39Monthly">A$39 a month</span></td>
             <td data-label="Coach, unlimited"><span data-fm-price="coach79Monthly">A$79 a month</span></td>
           </tr>
@@ -343,7 +343,7 @@ html,body{max-width:100%;overflow-x:hidden}
             <td data-label="Coach, unlimited">Yes</td>
           </tr>
           <tr>
-            <th scope="row">Dietary flags on the client plan</th>
+            <th scope="row">Set dietary flags (like nut-free) on each client plan</th>
             <td data-label="Free">Not included</td>
             <td data-label="Premium">Not included</td>
             <td data-label="Coach, 10 clients">Yes</td>
@@ -406,7 +406,7 @@ html,body{max-width:100%;overflow-x:hidden}
     <section class="plain-block" id="faq" aria-labelledby="faq-title">
       <h2 id="faq-title">Questions</h2>
       <h3>How does the 14-day trial work?</h3>
-      <p>Paid plans start with a 14-day trial. Secure card payment collects a card before the trial begins. Cancel before the trial ends and you are not charged. Premium: if this email or this card has already had a FitMunch trial, you'll be charged A$19.99 today. That is how the trial works. It is not a 14-day refund after a paid charge.</p>
+      <p>Paid plans start with a 14-day trial. Secure card payment collects a card before the trial begins. Cancel before the trial ends and you are not charged. <span id="faq-reused-charge">Premium: if this email or this card has already had a FitMunch trial, you'll be charged A$19.99 today.</span> That is how the trial works. It is not a 14-day refund after a paid charge.</p>
       <h3>Can I cancel anytime?</h3>
       <p>Cancel anytime in Billing. After the first charge, subscriptions auto-renew unless you cancel. Access continues to the end of the paid period.</p>
       <h3>How does billing work?</h3>
@@ -414,12 +414,12 @@ html,body{max-width:100%;overflow-x:hidden}
       <h3>How do refunds work?</h3>
       <p>Refunds after a charge are at our discretion. There is no automatic money-back window after the first charge. Email <a href="mailto:support@fitmunch.com.au">support@fitmunch.com.au</a> with your account email and the reason. We reply within 1 business day. If a refund is approved, it is processed with secure card payment and typically appears within 5 to 10 business days, depending on your bank. See the <a href="/refund">refund policy</a>.</p>
       <h3>What do the two Coach plans include?</h3>
-      <p><span data-fm-price="coach39Monthly">A$39 a month</span> covers up to 10 active clients. <span data-fm-price="coach79Monthly">A$79 a month</span> covers unlimited active clients. Both include a 14-day trial with secure card payment, a 7-day meal plan from each client's targets, dietary flags, a draft supermarket list, and a share link or PDF. Cancel before the trial ends and you are not charged.</p>
+      <p><span data-fm-price="coach39Monthly">A$39 a month</span> covers up to 10 active clients. <span data-fm-price="coach79Monthly">A$79 a month</span> covers unlimited active clients. Both include a 14-day trial with secure card payment, a 7-day meal plan from each client's targets, dietary flags you set on that plan (like nut-free), a draft supermarket list, and a share link or PDF. Cancel before the trial ends and you are not charged.</p>
     </section>
 
     <section class="plain-block" id="terms-plain" aria-labelledby="terms-plain-title">
       <h2 id="terms-plain-title">Terms, in plain English</h2>
-      <p>Paid plans start with a 14-day trial. Secure card payment collects a card before the trial begins. Cancel before the trial ends and you are not charged. Premium: if this email or this card has already had a FitMunch trial, you'll be charged A$19.99 today. After the first charge, subscriptions auto-renew unless you cancel. Cancel anytime in billing. Access continues to the end of the paid period. Refunds after a charge are at our discretion. Email <a href="mailto:support@fitmunch.com.au">support@fitmunch.com.au</a> or see the <a href="/refund">refund policy</a>. No GST is charged.</p>
+      <p>Paid plans start with a 14-day trial. Secure card payment collects a card before the trial begins. Cancel before the trial ends and you are not charged. <span id="terms-reused-charge">Premium: if this email or this card has already had a FitMunch trial, you'll be charged A$19.99 today.</span> After the first charge, subscriptions auto-renew unless you cancel. Cancel anytime in billing. Access continues to the end of the paid period. Refunds after a charge are at our discretion. Email <a href="mailto:support@fitmunch.com.au">support@fitmunch.com.au</a> or see the <a href="/refund">refund policy</a>. No GST is charged.</p>
       <p><a href="/terms">Read the terms</a>.</p>
     </section>
 
@@ -495,13 +495,23 @@ try {
     const trialCellYearly = "Yes. Cancel before the trial ends and you are not charged. Premium: if this email or this card has already had a FitMunch trial, you'll be charged A$149.99 today.";
     const trialCell = document.getElementById('premium-trial-compare');
     if (trialCell) trialCell.textContent = annual ? trialCellYearly : trialCellMonthly;
+    const charge = ((annual ? trialCellYearly : trialCellMonthly).match(/A\$\d+(?:\.\d+)?/) || [])[0] || '';
     const trialNote = document.getElementById('premium-trial-note');
     if (trialNote) {
-      const charge = ((annual ? trialCellYearly : trialCellMonthly).match(/A\$\d+(?:\.\d+)?/) || [])[0] || '';
       trialNote.textContent = annual
         ? "14-day free trial, then A$149.99 a year. Cancel anytime. Premium: if this email or this card has already had a FitMunch trial, you'll be charged " + charge + " today."
         : "14-day free trial, then A$19.99 a month. Cancel anytime. Premium: if this email or this card has already had a FitMunch trial, you'll be charged " + charge + " today.";
     }
+    const reusedCharge = "Premium: if this email or this card has already had a FitMunch trial, you'll be charged " + charge + " today.";
+    ['faq-reused-charge', 'terms-reused-charge'].forEach((id) => {
+      const el = document.getElementById(id);
+      if (el) el.textContent = reusedCharge;
+    });
+    const premiumLabel = charge + (annual ? ' a year' : ' a month');
+    ['premium-hero-price', 'premium-compare-price'].forEach((id) => {
+      const el = document.getElementById(id);
+      if (el) el.textContent = premiumLabel;
+    });
   }
   fetch('/api/pricing/config', { headers: { Accept: 'application/json' } })
     .then((r) => (r.ok ? r.json() : null))

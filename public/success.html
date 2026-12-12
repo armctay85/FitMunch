@@ -75,6 +75,10 @@ body.fm-body{
 .info-block ul{list-style:none;padding:0;margin:0;display:grid;gap:6px}
 .info-block li::before{content:"· ";color:var(--leaf2);font-weight:700}
 .actions{display:grid;gap:10px;margin-top:22px}
+@media (max-width:480px){
+  .actions{gap:16px;margin-top:28px}
+  .actions .fm-btn{width:100%;box-sizing:border-box}
+}
 .loading{text-align:left;padding:8px 0;color:var(--mute)}
 .spinner{
   display:inline-block;width:18px;height:18px;
@@ -262,7 +266,9 @@ async function openBillingPortal(e) {
       const extra = document.getElementById(id);
       if (extra) extra.remove();
     });
-    block.querySelector('h3').textContent = lines.title;
+    const heading = block.querySelector('h3');
+    heading.hidden = false;
+    heading.textContent = lines.title;
     const list = block.querySelector('ul');
     list.textContent = '';
     lines.items.forEach((t) => {
@@ -347,8 +353,11 @@ async function openBillingPortal(e) {
         }
         paintNoTrialBlock(data, {
           title: 'No free trial',
-          items: ['No free trial on this card', due, caveat, 'Nothing is charged until you finish Checkout'],
+          items: [due, 'Nothing is charged until you finish Checkout'],
         });
+        // This path returns before any welcome email. Do not claim one was sent.
+        const welcomeNote = document.getElementById('welcomeNote');
+        if (welcomeNote) welcomeNote.style.display = 'none';
       } else if (pendingSetup) {
         if (!data.guestCheckout) {
           document.getElementById('successTitle').textContent = finalPending ? 'We are still checking this card' : 'Still confirming your card';
@@ -367,9 +376,7 @@ async function openBillingPortal(e) {
           document.getElementById('successTitle').textContent = 'Premium has started';
           document.getElementById('successSub').textContent = 'Your first charge is today. ' + caveat;
         }
-        const lines = paidNoTrialLines(cfg, data);
-        lines.items.push(caveat);
-        paintNoTrialBlock(data, lines);
+        paintNoTrialBlock(data, paidNoTrialLines(cfg, data));
       }
       if (data.guestCheckout) {
         document.getElementById('claimBlock').style.display = 'block';
@@ -402,6 +409,9 @@ async function openBillingPortal(e) {
           if (el) el.style.display = 'none';
         });
       }
+      const heading = document.getElementById('trialBlock').querySelector('h3');
+      const heroTitle = document.getElementById('successTitle').textContent.trim();
+      if (heading && heading.textContent.trim() === heroTitle) heading.hidden = true;
     }
     if (data) {
       const payUrlNow = stripePayUrl(data.noTrialCheckoutUrl);

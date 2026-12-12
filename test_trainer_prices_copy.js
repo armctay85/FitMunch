@@ -45,6 +45,15 @@ describe('trainer prices match pricing.html (A$39 / A$79)', () => {
     expect(handler).toContain("getElementById('premium-trial-compare')");
     expect(handler).toContain(yearly);
     expect(handler).toContain(monthly);
+    const monthlyCharge = "Premium: if this email or this card has already had a FitMunch trial, you'll be charged A$19.99 today.";
+    expect(pricing).toContain(`<span id="faq-reused-charge">${monthlyCharge}</span>`);
+    expect(pricing).toContain(`<span id="terms-reused-charge">${monthlyCharge}</span>`);
+    expect(handler).toContain("'faq-reused-charge', 'terms-reused-charge'");
+    expect(handler).toContain('el.textContent = reusedCharge');
+    expect(pricing).toContain('<span id="premium-hero-price" data-fm-price="premiumMonthly">A$19.99 a month</span>');
+    expect(pricing).toContain('<span id="premium-compare-price" data-fm-price="premiumMonthly">A$19.99 a month</span>');
+    expect(handler).toContain("'premium-hero-price', 'premium-compare-price'");
+    expect(handler).toContain("charge + (annual ? ' a year' : ' a month')");
   });
   test('in-app Billing shows A$39 and A$79 and sells the coach plans', () => {
     expect(app).toContain('>A$39<');
