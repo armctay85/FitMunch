@@ -571,6 +571,10 @@ async function ensureMigrations() {
   if (_migrationsPromise) return _migrationsPromise;
   _migrationsPromise = (async () => {
     try {
+      // Base tables first. On a fresh database the ALTERs below reference users
+      // and fail if this has not run. On an existing database this is a no-op.
+      const ready = await require('./lib/db-migrate').ensureSchema();
+      if (!ready) throw new Error('schema not ready');
       await _pool.query(`
         ALTER TABLE users ADD COLUMN IF NOT EXISTS role TEXT DEFAULT 'pt';
         ALTER TABLE users ADD COLUMN IF NOT EXISTS pt_id UUID;
