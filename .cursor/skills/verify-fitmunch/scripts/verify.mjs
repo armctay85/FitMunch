@@ -946,9 +946,9 @@ function selfCheck() {
   expect(checkoutDecision('absent') === 'skip', 'skip');
   expect(checkoutDecision('test') === 'run', 'run');
   expect(checkoutDecision('refuse') === 'refuse', 'refuse');
-  const secret = 'sk_test_supersecretvalue';
-  const hidden = redact(`boom ${secret} sk_live_othersecret`, { STRIPE_SECRET_KEY: secret });
-  expect(!hidden.includes(secret) && !hidden.includes('othersecret'), 'redact');
+  const secret = 'sk_test_fakeforredact';
+  const hidden = redact(`boom ${secret} sk_live_fakeforredact`, { STRIPE_SECRET_KEY: secret });
+  expect(!hidden.includes(secret) && !hidden.includes('fakeforredact'), 'redact');
   const tails = redact('sk_test_fake_part1_part2 sk_live_abc-def KEY_sk_test_xyz987', {});
   expect(!/part1|abc-def|xyz987/.test(tails), 'redact-tail');
   expect(hidden.includes('[redacted]'), 'redact-marker');
