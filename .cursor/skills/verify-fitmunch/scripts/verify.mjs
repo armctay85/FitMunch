@@ -376,6 +376,9 @@ async function launch() {
     ...pg,
     startedAt: new Date().toISOString(),
   };
+  activeState = state;
+  await writeJson(path.join(dir, 'run.json'), state);
+  await setLatest(id);
   try {
     await ensureSchema(state.databaseUrl);
   } catch (err) {
@@ -683,25 +686,33 @@ async function readHostedText(page) {
 async function capturePost(page, urlPart, action) {
   let status = 0;
   let payload = {};
+  let finish = () => {};
+  const done = new Promise((resolve) => { finish = resolve; });
   const pattern = `**${urlPart}`;
   await page.route(pattern, async (route) => {
     if (route.request().method() !== 'POST') {
       await route.continue();
       return;
     }
-    const upstream = await route.fetch();
-    const text = await upstream.text();
-    status = upstream.status();
-    try { payload = JSON.parse(text); } catch { payload = {}; }
-    await route.fulfill({
-      status: upstream.status(),
-      headers: upstream.headers(),
-      body: text,
-    });
+    try {
+      const upstream = await route.fetch();
+      const text = await upstream.text();
+      status = upstream.status();
+      try { payload = JSON.parse(text); } catch { payload = {}; }
+      await route.fulfill({
+        status: upstream.status(),
+        headers: upstream.headers(),
+        body: text,
+      });
+    } catch {
+      try { await route.abort(); } catch { /* request already closed */ }
+    } finally {
+      finish();
+    }
   });
   try {
     await action();
-    await page.waitForTimeout(500);
+    await Promise.race([done, delay(25000)]);
   } finally {
     await page.unroute(pattern).catch(() => {});
   }
@@ -718,6 +729,9 @@ async function finishCheckout({ page, dir, captured, expected, shotName }) {
   const stripe = await stripeClient();
   let session;
   let price;
+  let result = '';
+  let trialError = null;
+  const stripeErrors = [];
   try {
     try { session = await stripe.checkout.sessions.retrieve(payload.id); } catch (err) {
       throw new Error(`Checkout session retrieve failed: ${redact(err.message)}`);
@@ -756,21 +770,26 @@ async function finishCheckout({ page, dir, captured, expected, shotName }) {
     if (failures.length) {
       throw new Error(`${shotName} failed: ${failures.join(', ')}`);
     }
-    return `${shotName} ok session=${session.id} mode=${session.mode} livemode=false amount=${price.unit_amount} currency=${price.currency} custom_text=${JSON.stringify(session.custom_text?.submit?.message || '')} hosted_has_custom_text=${seen.found} screenshot=${path.relative(repoRoot, png)}`;
+    result = `${shotName} ok session=${session.id} mode=${session.mode} livemode=false amount=${price.unit_amount} currency=${price.currency} custom_text=${JSON.stringify(session.custom_text?.submit?.message || '')} hosted_has_custom_text=${seen.found} screenshot=${path.relative(repoRoot, png)}`;
+  } catch (err) {
+    trialError = err;
   } finally {
     const sessionId = session?.id || (String(payload.id || '').startsWith('cs_test_') ? payload.id : '');
     if (sessionId) {
       try { await stripe.checkout.sessions.expire(sessionId); } catch (err) {
-        process.stderr.write(`expire ${sessionId}: ${redact(err.message)}\n`);
+        stripeErrors.push(`expire failed: ${redact(err.message)}`);
       }
     }
     const customerId = typeof session?.customer === 'string' ? session.customer : session?.customer?.id;
     if (customerId) {
       try { await stripe.customers.del(customerId); } catch (err) {
-        process.stderr.write(`delete customer: ${redact(err.message)}\n`);
+        stripeErrors.push(`delete customer failed: ${redact(err.message)}`);
       }
     }
   }
+  const problems = [trialError && redact(trialError.message), ...stripeErrors].filter(Boolean);
+  if (problems.length) throw new Error(problems.join('; '));
+  return result;
 }
 
 function checkoutSkipReason(state) {
@@ -1127,6 +1146,11 @@ async function main() {
   if (command === 'drive') {
     const text = await drive(arg, process.env.FM_VERIFY_RUN);
     process.stdout.write(`${text}\n`);
+    const touchesCheckout = !arg || arg === 'premium-checkout' || arg === 'coach-checkout';
+    if (touchesCheckout && stripeMode() !== 'test') {
+      process.stdout.write('checkout UNPROVEN (STRIPE_SECRET_KEY absent)\n');
+      if (!allowUnproven) process.exitCode = 1;
+    }
     return;
   }
   if (command === 'cleanup') {
