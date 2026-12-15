@@ -3213,10 +3213,20 @@ function maybePromptGoals(ticket) {
  setTimeout(() => openOnboarding(), 800);
 }
 function paintPortalLoadError() {
- portalMeState = 'error';
- S.portalData = null;
+ // A failed refresh keeps the last good data and tiles and shows only the small retry.
+ const refresh = !!S.portalData;
  const line = document.getElementById('portal-pt-name');
- if (line) line.textContent = "Couldn't load your data, try again";
+ if (refresh) {
+  portalMeState = 'ready';
+ } else {
+  portalMeState = 'error';
+  S.portalData = null;
+  ['pm-meals','pm-cals','pm-workouts','pm-streak'].forEach(id => {
+   const tile = document.getElementById(id);
+   if (tile) tile.textContent = '-';
+  });
+  if (line) line.textContent = "Couldn't load your data, try again";
+ }
  let retry = document.getElementById('portal-home-retry');
  if (!retry && line && document.createElement) {
   retry = document.createElement('button');
@@ -3228,21 +3238,24 @@ function paintPortalLoadError() {
   if (line.insertAdjacentElement) line.insertAdjacentElement('afterend', retry);
  }
  if (retry) setHomeRetry(true);
+ if (refresh) return;
  const el = document.getElementById('portal-plan-body');
  if (el) el.innerHTML = '<div class="empty-state" id="portal-plan-load-error"><div class="et">Couldn\'t load your data, try again</div><div style="margin-top:12px"><button type="button" class="btn btn-green" id="portal-plan-retry" onclick="loadPortalHome()">Try again</button></div></div>';
- const box = document.getElementById('home-week');
- if (box) showHomeWeekError(box, loadPortalHome);
 }
 async function loadPortalHome() {
  const ticket = ++portalHomeTicket;
- portalMeState = 'loading';
- ['pm-meals','pm-cals','pm-workouts','pm-streak'].forEach(id => {
-  const tile = document.getElementById(id);
-  if (tile) tile.textContent = '…';
- });
+ // With good data already on screen this is a refresh: keep the tiles and header as they are.
+ const refresh = !!S.portalData;
+ portalMeState = refresh ? 'ready' : 'loading';
  setHomeRetry(false);
- const loadingLine = document.getElementById('portal-pt-name');
- if (loadingLine) loadingLine.textContent = 'Loading your data…';
+ if (!refresh) {
+  ['pm-meals','pm-cals','pm-workouts','pm-streak'].forEach(id => {
+   const tile = document.getElementById(id);
+   if (tile) tile.textContent = '…';
+  });
+  const loadingLine = document.getElementById('portal-pt-name');
+  if (loadingLine) loadingLine.textContent = 'Loading your data…';
+ }
  const profP = API('/user/profile/' + S.user.id).then((prof) => {
   if (ticket !== portalHomeTicket) return;
   if (prof && prof.success && prof.profile) {

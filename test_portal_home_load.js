@@ -235,6 +235,7 @@ function loadHomeFns() {
   }
   ['portal-pt-name', 'pm-meals', 'pm-cals', 'pm-workouts', 'pm-streak', 'home-week', 'portal-plan-body', 'portal-plan-sub', 'home-goals-nudge', 'pm-cals-sub', 'pm-cals-cta', 'ai-coach-card', 'home-mealplan', 'home-workoutplan'].forEach(makeEl);
   els['portal-pt-name'].textContent = 'Loading your data…';
+  els['home-week'].style.display = 'none';
   ['pm-meals', 'pm-cals', 'pm-workouts', 'pm-streak'].forEach((id) => { els[id].textContent = '0'; });
   els['portal-plan-body'].innerHTML = '<div class="loader"></div>';
   const document = {
@@ -280,7 +281,8 @@ function loadHomeFns() {
     () => { fnsBox.goalsPainted = true; },
     (...args) => hooks.loadHomeWeek(...args),
     () => hooks.openOnboarding(),
-    (box) => { box.textContent = "Couldn't load your week, try again"; },
+    // Models the real showHomeWeekError (app.html): un-hides the box, writes the week error and a retry.
+    (box) => { box.style.display = ''; box.textContent = "Couldn't load your week, try again"; box.weekRetry = true; },
     async () => ({ kind: 'empty', body: { plans: [] } })
   );
   const fnsBox = { goalsPainted: false, homeWeek: false };
@@ -406,6 +408,73 @@ describe('Home and My Plan loading', () => {
     expect(ctx.els['portal-plan-body'].innerHTML).not.toMatch(/Couldn't load your data, try again/);
     expect(ctx.els['portal-plan-body'].innerHTML).not.toMatch(/loader/);
     expect(ctx.els['portal-plan-body'].textContent || ctx.els['portal-plan-body'].innerHTML).toMatch(/No meal plan yet|No workout plan yet/);
+  });
+
+  function visibleHome(ctx) {
+    const week = ctx.els['home-week'];
+    const weekShown = week.style.display !== 'none';
+    const line = ctx.els['portal-pt-name'].textContent;
+    const retry = ctx.els['portal-home-retry'];
+    const retries = (retry && !retry.hidden && retry.style.display !== 'none' ? 1 : 0) + (weekShown && week.weekRetry ? 1 : 0);
+    const errors = (/Couldn't load your/.test(line) ? 1 : 0) + (weekShown && /Couldn't load your/.test(week.textContent) ? 1 : 0);
+    return { weekShown, retries, errors };
+  }
+  const portalFailures = {
+    rejection: async () => { throw new Error('portal down'); },
+    'success false': async () => ({ success: false }),
+  };
+
+  Object.entries(portalFailures).forEach(([label, fail]) => {
+    it(`first-load /portal/me failure (${label}) shows one error, one retry and keeps the week hidden`, async () => {
+      const ctx = loadHomeFns();
+      ctx.setApi(async (p) => {
+        if (p === '/portal/me') return fail();
+        if (String(p).startsWith('/user/profile')) return { success: true, profile: null };
+        return {};
+      });
+      await ctx.fns.loadPortalHome();
+      expect(visibleHome(ctx)).toEqual({ weekShown: false, retries: 1, errors: 1 });
+      expect(ctx.S.portalData).toBeNull();
+      ['pm-meals', 'pm-cals', 'pm-workouts', 'pm-streak'].forEach((id) => {
+        expect(ctx.els[id].textContent).not.toBe('…');
+      });
+    });
+  });
+
+  Object.entries(portalFailures).forEach(([label, fail]) => {
+    it(`a refresh whose /portal/me fails (${label}) keeps the data and tiles with one small retry`, async () => {
+      const ctx = loadHomeFns();
+      let fails = false;
+      const good = { success: true, recentMeals: [], recentWorkouts: [], pt: null, mealPlan: { meal_plan_name: 'Kept week', total_calories: 2000 }, workoutPlan: null };
+      ctx.setApi(async (p) => {
+        if (p === '/portal/me') return fails ? fail() : good;
+        if (String(p).startsWith('/user/profile')) return { success: true, profile: null };
+        return {};
+      });
+      await ctx.fns.loadPortalHome();
+      ctx.els['pm-meals'].textContent = '1';
+      ctx.els['pm-cals'].textContent = '420';
+      const headerBefore = ctx.els['portal-pt-name'].textContent;
+      expect(ctx.S.portalData).toBe(good);
+      fails = true;
+      const pending = ctx.fns.loadPortalHome();
+      expect(ctx.els['pm-meals'].textContent).toBe('1');
+      expect(ctx.els['portal-pt-name'].textContent).toBe(headerBefore);
+      await pending;
+      expect(ctx.S.portalData).toBe(good);
+      expect(ctx.els['pm-meals'].textContent).toBe('1');
+      expect(ctx.els['pm-cals'].textContent).toBe('420');
+      expect(ctx.els['portal-pt-name'].textContent).toBe(headerBefore);
+      expect(visibleHome(ctx)).toEqual({ weekShown: false, retries: 1, errors: 0 });
+      ctx.fns.setView('portal-plan');
+      await ctx.fns.renderPortalPlan();
+      expect(ctx.els['portal-plan-body'].innerHTML).toMatch(/Kept week/);
+      expect(ctx.els['portal-plan-body'].innerHTML).not.toMatch(/Couldn't load your data/);
+      fails = false;
+      await ctx.fns.loadPortalHome();
+      expect(ctx.els['portal-home-retry'].hidden).toBe(true);
+      expect(visibleHome(ctx)).toEqual({ weekShown: false, retries: 0, errors: 0 });
+    });
   });
 
   it('does not open goal setup when the profile with targets arrives after the portal', async () => {
