@@ -278,6 +278,7 @@ body{font-family:'Literata','Literata Fallback',Georgia,serif;background:var(--p
 .metric-cta:hover{text-decoration:underline}
 .home-plan-empty{display:flex;flex-direction:column;gap:8px}
 .home-plan-empty[hidden]{display:none!important}
+#portal-home-retry[hidden]{display:none!important}
 .home-plan-empty p{font-size:.78rem;color:var(--mute2);line-height:1.45;margin:0}
 .home-start-here{font-size:.875rem;font-weight:800;text-transform:uppercase;letter-spacing:.04em;color:#14532d;font-family:'Bricolage Grotesque','Bricolage Grotesque Fallback',system-ui,sans-serif}
 .meal-section-title{justify-content:space-between}
@@ -1162,10 +1163,10 @@ html.fm-guest #app-gate{align-items:flex-start;min-height:100vh;padding:24px 16p
  <div id="home-unreadable" role="status" hidden></div>
  <section class="hw-card" id="home-week" style="display:none" aria-labelledby="home-week-name"></section>
  <div class="metrics-row">
- <div class="metric"><div class="metric-label">Meals Today</div><div class="metric-value mv-green" id="pm-meals">0</div><div class="metric-sub" id="pm-meals-sub">logged</div><button class="metric-cta" id="pm-log-meal" onclick="nav('portal-meals')">Log a meal →</button></div>
- <div class="metric"><div class="metric-label">Calories</div><div class="metric-value mv-blue" id="pm-cals">0</div><div class="metric-sub" id="pm-cals-sub">today</div><button class="metric-cta" id="pm-cals-cta" onclick="openOnboarding()">Set goals →</button></div>
- <div class="metric"><div class="metric-label">Workouts</div><div class="metric-value mv-green" id="pm-workouts" style="color:var(--green2)">0</div><div class="metric-sub">this week</div><button class="metric-cta" onclick="nav('portal-workouts')">Log workout →</button></div>
- <div class="metric"><div class="metric-label">Streak</div><div class="metric-value mv-amber" id="pm-streak">0</div><div class="metric-sub">days logging</div><button class="metric-cta" onclick="nav('receipt-scanner')">Scan receipt →</button></div>
+ <div class="metric"><div class="metric-label">Meals Today</div><div class="metric-value mv-green" id="pm-meals">…</div><div class="metric-sub" id="pm-meals-sub">logged</div><button class="metric-cta" id="pm-log-meal" onclick="nav('portal-meals')">Log a meal →</button></div>
+ <div class="metric"><div class="metric-label">Calories</div><div class="metric-value mv-blue" id="pm-cals">…</div><div class="metric-sub" id="pm-cals-sub">today</div><button class="metric-cta" id="pm-cals-cta" onclick="openOnboarding()">Set goals →</button></div>
+ <div class="metric"><div class="metric-label">Workouts</div><div class="metric-value mv-green" id="pm-workouts" style="color:var(--green2)">…</div><div class="metric-sub">this week</div><button class="metric-cta" onclick="nav('portal-workouts')">Log workout →</button></div>
+ <div class="metric"><div class="metric-label">Streak</div><div class="metric-value mv-amber" id="pm-streak">…</div><div class="metric-sub">days logging</div><button class="metric-cta" onclick="nav('receipt-scanner')">Scan receipt →</button></div>
  </div>
 
  <div class="quick-actions" id="home-quick-actions">
@@ -2270,7 +2271,7 @@ async function boot() {
  }
  if (returnKind === 'cancelled') showCheckoutReturn('cancelled');
  else if (returnKind === 'started') showCheckoutReturn('started', returnSync);
- await paintAccountTrial(me.user, { hideUpgrade: returnKind === 'cancelled' });
+ paintAccountTrial(me.user, { hideUpgrade: returnKind === 'cancelled' }).catch(() => {});
  if (!me.user.subscriptionTier || me.user.subscriptionTier === 'free') fillFreeAiLine();
  document.documentElement.classList.add('fm-authed');
  // Update nav
@@ -3194,75 +3195,136 @@ async function setupClientPortal() {
  await loadPortalHome();
 }
 
-async function loadPortalHome() {
- // Load user profile / goals
- try {
- const prof = await API('/user/profile/' + S.user.id);
- if (prof.success && prof.profile) { rememberProfileFilters(prof.profile); prefillDietTags(prof.profile.dietaryPreferences); }
- if (prof.success && prof.profile && prof.profile.targetCalories) {
- S.goals = { fitnessGoal: prof.profile.fitnessGoal, targetCalories: prof.profile.targetCalories, targetProtein: prof.profile.targetProtein, targetCarbs: prof.profile.targetCarbs, targetFat: prof.profile.targetFat };
- renderGoalTargets();
- }
- } catch(e) { /* ignore */ }
-
- let r;
- try { r = await API('/portal/me'); } catch (_) { r = null; }
- if (!r || r.success !== true || !Array.isArray(r.recentMeals)) {
-  const box = document.getElementById('home-week');
-  if (box) showHomeWeekError(box, loadPortalHome);
-  return;
- }
- if (r.success) {
- S.portalData = r;
- if (r.pt) {
- document.getElementById('portal-pt-name').textContent = 'Managed by ' + r.pt.name;
- } else {
- document.getElementById('portal-pt-name').textContent = 'Track meals, scan receipts, hit your macros.';
- // Show goals modal if no goals set and no plan
- if (!S.goals && !r.mealPlan && !sessionStorage.getItem('fm_goals_prompted')) {
+let portalMeState = 'loading';
+let portalHomeTicket = 0;
+let profileHomeTicket = 0;
+function setHomeRetry(show) {
+ const retry = document.getElementById('portal-home-retry');
+ if (!retry) return;
+ retry.hidden = !show;
+ retry.style.display = show ? '' : 'none';
+}
+function maybePromptGoals(ticket) {
+ if (ticket !== portalHomeTicket || profileHomeTicket !== ticket) return;
+ if (portalMeState !== 'ready' || !S.portalData || S.portalData.pt) return;
+ if (S.goals?.targetCalories || S.portalData.mealPlan) return;
+ if (sessionStorage.getItem('fm_goals_prompted')) return;
  sessionStorage.setItem('fm_goals_prompted', '1');
  setTimeout(() => openOnboarding(), 800);
+}
+function paintPortalLoadError() {
+ portalMeState = 'error';
+ S.portalData = null;
+ const line = document.getElementById('portal-pt-name');
+ if (line) line.textContent = "Couldn't load your data, try again";
+ let retry = document.getElementById('portal-home-retry');
+ if (!retry && line && document.createElement) {
+  retry = document.createElement('button');
+  retry.type = 'button';
+  retry.className = 'btn btn-ghost2';
+  retry.id = 'portal-home-retry';
+  retry.textContent = 'Try again';
+  retry.onclick = () => loadPortalHome();
+  if (line.insertAdjacentElement) line.insertAdjacentElement('afterend', retry);
  }
- }
- // Dashboard metrics
- const todayMeals = FMHomeWeek.loggedTodayMeals(r.recentMeals);
- document.getElementById('pm-meals').textContent = todayMeals.length;
- const loggedCals = FMHomeWeek.loggedTodayKcal(r.recentMeals);
- document.getElementById('pm-cals').textContent = FMHomeWeek.formatCount(loggedCals);
- const weekWorkouts = (r.recentWorkouts||[]).filter(w => (Date.now()-new Date(w.date)) < 7*86400000);
- document.getElementById('pm-workouts').textContent = weekWorkouts.length;
- document.getElementById('pm-streak').textContent = calcStreak(r.recentMeals||[]);
- const mealPlanEl = document.getElementById('home-mealplan');
- const mealBtn = document.getElementById('home-mealplan-btn');
- if (r.mealPlan) {
- mealPlanEl.innerHTML = `<div class="portal-plan-name">${escapeHtml(r.mealPlan.meal_plan_name||'Meal Plan')}</div><div class="portal-plan-meta">${escapeHtml(r.mealPlan.total_calories||0)} cal/day target</div>`;
- if (mealBtn) { mealBtn.textContent = 'View'; mealBtn.onclick = () => nav('portal-plan'); }
- }
- const woPlanEl = document.getElementById('home-workoutplan');
- const woBtn = document.getElementById('home-workoutplan-btn');
- if (r.workoutPlan) {
- woPlanEl.innerHTML = `<div class="portal-plan-name">${escapeHtml(r.workoutPlan.workout_plan_name||'Workout Plan')}</div>`;
- if (woBtn) { woBtn.textContent = 'View'; woBtn.onclick = () => nav('portal-plan'); }
- }
- // Goals nudge on home
- const nudge = document.getElementById('home-goals-nudge');
- if (nudge) nudge.style.display = S.goals?.targetCalories ? 'none' : 'flex';
- // Soften zero metrics
+ if (retry) setHomeRetry(true);
+ const el = document.getElementById('portal-plan-body');
+ if (el) el.innerHTML = '<div class="empty-state" id="portal-plan-load-error"><div class="et">Couldn\'t load your data, try again</div><div style="margin-top:12px"><button type="button" class="btn btn-green" id="portal-plan-retry" onclick="loadPortalHome()">Try again</button></div></div>';
+ const box = document.getElementById('home-week');
+ if (box) showHomeWeekError(box, loadPortalHome);
+}
+async function loadPortalHome() {
+ const ticket = ++portalHomeTicket;
+ portalMeState = 'loading';
  ['pm-meals','pm-cals','pm-workouts','pm-streak'].forEach(id => {
- const el = document.getElementById(id);
- if (!el) return;
- el.classList.toggle('zero-soft', String(el.textContent||'0') === '0');
+  const tile = document.getElementById(id);
+  if (tile) tile.textContent = '…';
  });
- if (S.goals?.targetCalories) {
- const sub = document.getElementById('pm-cals-sub');
- if (sub) sub.textContent = `of ${FMHomeWeek.formatCount(S.goals.targetCalories)} goal`;
- }
- const cta = document.getElementById('pm-cals-cta');
- if (cta) cta.style.display = S.goals?.targetCalories ? 'none' : '';
- await loadHomeWeek();
- // The tip waits for a tap, so a Home reload does not spend an AI action.
- const coachCard = document.getElementById('ai-coach-card');
- if (coachCard) coachCard.style.display = '';
+ setHomeRetry(false);
+ const loadingLine = document.getElementById('portal-pt-name');
+ if (loadingLine) loadingLine.textContent = 'Loading your data…';
+ const profP = API('/user/profile/' + S.user.id).then((prof) => {
+  if (ticket !== portalHomeTicket) return;
+  if (prof && prof.success && prof.profile) {
+   rememberProfileFilters(prof.profile);
+   prefillDietTags(prof.profile.dietaryPreferences);
+   if (prof.profile.targetCalories) {
+    S.goals = { fitnessGoal: prof.profile.fitnessGoal, targetCalories: prof.profile.targetCalories, targetProtein: prof.profile.targetProtein, targetCarbs: prof.profile.targetCarbs, targetFat: prof.profile.targetFat };
+    renderGoalTargets();
+    if (S.portalData) {
+     const sub = document.getElementById('pm-cals-sub');
+     if (sub) sub.textContent = `of ${FMHomeWeek.formatCount(S.goals.targetCalories)} goal`;
+     const goalCta = document.getElementById('pm-cals-cta');
+     if (goalCta) goalCta.style.display = 'none';
+     const goalNudge = document.getElementById('home-goals-nudge');
+     if (goalNudge) goalNudge.style.display = 'none';
+    }
+   }
+  }
+  profileHomeTicket = ticket;
+  maybePromptGoals(ticket);
+ }).catch(() => {
+  if (ticket !== portalHomeTicket) return;
+  profileHomeTicket = ticket;
+  maybePromptGoals(ticket);
+ });
+ const portalP = API('/portal/me').then((r) => paintPortalPayload(r, ticket)).catch(() => {
+  if (ticket !== portalHomeTicket) return;
+  paintPortalLoadError();
+ });
+ await Promise.all([profP, portalP]);
+ async function paintPortalPayload(r, ticket) {
+  if (ticket !== portalHomeTicket) return;
+  if (!r || r.success !== true || !Array.isArray(r.recentMeals)) {
+   paintPortalLoadError();
+   return;
+  }
+  portalMeState = 'ready';
+  setHomeRetry(false);
+  S.portalData = r;
+  if (r.pt) {
+   document.getElementById('portal-pt-name').textContent = 'Managed by ' + r.pt.name;
+  } else {
+   document.getElementById('portal-pt-name').textContent = 'Track meals, scan receipts, hit your macros.';
+  }
+  maybePromptGoals(ticket);
+  const todayMeals = FMHomeWeek.loggedTodayMeals(r.recentMeals);
+  document.getElementById('pm-meals').textContent = todayMeals.length;
+  const loggedCals = FMHomeWeek.loggedTodayKcal(r.recentMeals);
+  document.getElementById('pm-cals').textContent = FMHomeWeek.formatCount(loggedCals);
+  const weekWorkouts = (r.recentWorkouts||[]).filter(w => (Date.now()-new Date(w.date)) < 7*86400000);
+  document.getElementById('pm-workouts').textContent = weekWorkouts.length;
+  document.getElementById('pm-streak').textContent = calcStreak(r.recentMeals||[]);
+  const mealPlanEl = document.getElementById('home-mealplan');
+  const mealBtn = document.getElementById('home-mealplan-btn');
+  if (r.mealPlan) {
+   mealPlanEl.innerHTML = `<div class="portal-plan-name">${escapeHtml(r.mealPlan.meal_plan_name||'Meal Plan')}</div><div class="portal-plan-meta">${escapeHtml(r.mealPlan.total_calories||0)} cal/day target</div>`;
+   if (mealBtn) { mealBtn.textContent = 'View'; mealBtn.onclick = () => nav('portal-plan'); }
+  }
+  const woPlanEl = document.getElementById('home-workoutplan');
+  const woBtn = document.getElementById('home-workoutplan-btn');
+  if (r.workoutPlan) {
+   woPlanEl.innerHTML = `<div class="portal-plan-name">${escapeHtml(r.workoutPlan.workout_plan_name||'Workout Plan')}</div>`;
+   if (woBtn) { woBtn.textContent = 'View'; woBtn.onclick = () => nav('portal-plan'); }
+  }
+  const nudge = document.getElementById('home-goals-nudge');
+  if (nudge) nudge.style.display = S.goals?.targetCalories ? 'none' : 'flex';
+  ['pm-meals','pm-cals','pm-workouts','pm-streak'].forEach(id => {
+   const el = document.getElementById(id);
+   if (!el) return;
+   el.classList.toggle('zero-soft', String(el.textContent||'0') === '0');
+  });
+  if (S.goals?.targetCalories) {
+   const sub = document.getElementById('pm-cals-sub');
+   if (sub) sub.textContent = `of ${FMHomeWeek.formatCount(S.goals.targetCalories)} goal`;
+  }
+  const cta = document.getElementById('pm-cals-cta');
+  if (cta) cta.style.display = S.goals?.targetCalories ? 'none' : '';
+  const planPaint = currentView === 'portal-plan' ? renderPortalPlan() : null;
+  await loadHomeWeek();
+  if (planPaint) await planPaint;
+  const coachCard = document.getElementById('ai-coach-card');
+  if (coachCard) coachCard.style.display = '';
  }
 }
 
@@ -3329,8 +3391,32 @@ async function renderPortalPlan() {
  // Only say a trainer assigned it when there is one (launch audit D9).
  const sub = document.getElementById('portal-plan-sub');
  if (sub) sub.textContent = S.portalData && S.portalData.pt ? 'Assigned by your trainer.' : 'Your saved meal and workout plans.';
+ if (portalMeState === 'error') { paintPortalLoadError(); return; }
  if (!S.portalData) { el.innerHTML = '<div style="padding:20px;text-align:center"><div class="loader"></div></div>'; return; }
  const { mealPlan, workoutPlan } = S.portalData;
+ const seen = S.portalData;
+ function planCards(saved, loadKind) {
+  let html = '';
+  if (mealPlan) {
+   html += `<div class="portal-plan"><div class="portal-plan-title">🥗 Meal Plan</div>
+ <div class="portal-plan-name">${escapeHtml(mealPlan.meal_plan_name||'Meal Plan')}</div>
+ <div class="portal-plan-meta">${escapeHtml(mealPlan.total_calories||0)} calories/day target</div>
+ <div style="margin-top:12px"><button class="btn btn-green btn-sm" onclick="nav('portal-shopping')">🛒 View Shopping List</button></div>
+ </div>`;
+  }
+  if (loadKind !== 'loading') {
+   if (saved) html += savedPlanCardHtml(saved);
+   else if (loadKind === 'error') html += '<div class="empty-state" id="portal-plan-error"><div class="ei">🥗</div><div class="et">Couldn\'t load your week, try again</div><div style="margin-top:12px"><button class="btn btn-green ea" id="portal-plan-retry" onclick="renderPortalPlan()">Try again</button></div></div>';
+   else if (!mealPlan) html += '<div class="empty-state"><div class="ei">🥗</div><div class="et">No meal plan yet</div><div class="es">Generate an AI plan with everyday foods, or wait if your trainer is assigning one.</div><button class="btn btn-green ea" onclick="nav(\'meal-plans\')">Generate meal plan →</button></div>';
+  }
+  if (workoutPlan) {
+   html += `<div class="portal-plan"><div class="portal-plan-title">🏋️ Workout Plan</div>
+ <div class="portal-plan-name">${escapeHtml(workoutPlan.workout_plan_name||'Workout Plan')}</div>
+ </div>`;
+  } else if (loadKind !== 'loading') html += '<div class="empty-state" style="margin-top:14px"><div class="ei">🏋️</div><div class="et">No workout plan yet</div><div class="es">Log sessions as you go, or ask AI Coach for a simple split.</div><div style="display:flex;gap:8px;justify-content:center;flex-wrap:wrap"><button class="btn btn-green ea" onclick="nav(\'portal-workouts\')">Log a workout</button><button class="btn btn-ghost2 ea" onclick="nav(\'ai-coach\')">Ask coach</button></div></div>';
+  return html;
+ }
+ if (mealPlan || workoutPlan) el.innerHTML = planCards(null, 'loading');
  // Same GET the Meal Planner uses. A failed read is a retry, never the empty state.
  let saved = null;
  let loadKind = 'error';
@@ -3343,24 +3429,8 @@ async function renderPortalPlan() {
    if (!saved) loadKind = 'empty';
   }
  } catch (_) { loadKind = 'error'; saved = null; }
- if (currentView !== 'portal-plan') return;
- let html = '';
- if (mealPlan) {
- html += `<div class="portal-plan"><div class="portal-plan-title">🥗 Meal Plan</div>
- <div class="portal-plan-name">${escapeHtml(mealPlan.meal_plan_name||'Meal Plan')}</div>
- <div class="portal-plan-meta">${escapeHtml(mealPlan.total_calories||0)} calories/day target</div>
- <div style="margin-top:12px"><button class="btn btn-green btn-sm" onclick="nav('portal-shopping')">🛒 View Shopping List</button></div>
- </div>`;
- }
- if (saved) html += savedPlanCardHtml(saved);
- else if (loadKind === 'error') html += '<div class="empty-state" id="portal-plan-error"><div class="ei">🥗</div><div class="et">Couldn\'t load your week, try again</div><div style="margin-top:12px"><button class="btn btn-green ea" id="portal-plan-retry" onclick="renderPortalPlan()">Try again</button></div></div>';
- else if (!mealPlan) html += '<div class="empty-state"><div class="ei">🥗</div><div class="et">No meal plan yet</div><div class="es">Generate an AI plan with everyday foods, or wait if your trainer is assigning one.</div><button class="btn btn-green ea" onclick="nav(\'meal-plans\')">Generate meal plan →</button></div>';
- if (workoutPlan) {
- html += `<div class="portal-plan"><div class="portal-plan-title">🏋️ Workout Plan</div>
- <div class="portal-plan-name">${escapeHtml(workoutPlan.workout_plan_name||'Workout Plan')}</div>
- </div>`;
- } else html += '<div class="empty-state" style="margin-top:14px"><div class="ei">🏋️</div><div class="et">No workout plan yet</div><div class="es">Log sessions as you go, or ask AI Coach for a simple split.</div><div style="display:flex;gap:8px;justify-content:center;flex-wrap:wrap"><button class="btn btn-green ea" onclick="nav(\'portal-workouts\')">Log a workout</button><button class="btn btn-ghost2 ea" onclick="nav(\'ai-coach\')">Ask coach</button></div></div>';
- el.innerHTML = html;
+ if (currentView !== 'portal-plan' || S.portalData !== seen || portalMeState === 'error') return;
+ el.innerHTML = planCards(saved, loadKind);
 }
 
 function renderPortalShopping() {
