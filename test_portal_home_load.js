@@ -1,0 +1,463 @@
+'use strict';
+// Home and My Plan must not sit on a spinner. /portal/me runs its independent
+// reads together and keeps the same JSON. Home starts profile and portal
+// together. A failed portal read shows a retry on both screens.
+
+const fs = require('fs');
+const path = require('path');
+const express = require('express');
+const request = require('supertest');
+const jwt = require('jsonwebtoken');
+const { publicUser, publicProfile } = require('./lib/public-user');
+
+const USER = '11111111-1111-4111-8111-111111111111';
+process.env.JWT_SECRET = process.env.JWT_SECRET || 'fitmunch-dev-secret';
+
+const reads = [];
+let inflight = 0;
+let peak = 0;
+
+function track(label, value) {
+  inflight += 1;
+  peak = Math.max(peak, inflight);
+  reads.push({ label, inflight });
+  return new Promise((resolve) => {
+    setTimeout(() => {
+      inflight -= 1;
+      resolve(value);
+    }, 30);
+  });
+}
+
+const fixture = {
+  user: {
+    id: USER,
+    name: 'Casey Client',
+    email: 'casey@example.test',
+    emailVerified: true,
+    createdAt: '2026-01-02T00:00:00.000Z',
+    passwordHash: 'CANARY-PORTAL-HASH',
+    stripeCustomerId: 'cus_CANARYPORTAL',
+    settings: { resetToken: 'CANARY-PORTAL-RESET' },
+    subscriptionTier: 'pro',
+  },
+  profile: {
+    userId: USER,
+    targetCalories: 2100,
+    targetProtein: 140,
+    targetCarbs: 180,
+    targetFat: 60,
+    fitnessGoal: 'maintain',
+    secretNote: 'CANARY-PROFILE-SECRET',
+  },
+  assigned: [],
+  ownWorkout: [],
+  lists: [{ id: 3, name: 'Week shop', items: [] }],
+  meals: [{ id: 8, date: '2026-12-15T01:00:00.000Z', calories: 420, meal_type: 'lunch' }],
+  workouts: [{ id: 4, date: '2026-12-14T01:00:00.000Z' }],
+  progress: [{ id: 2, weight: 80 }],
+  favs: [{ id: 6, item_type: 'food', item_id: 'oats' }],
+  pt: [{ name: 'Pat Trainer', email: 'pat@example.test' }],
+};
+
+jest.mock('pg', () => {
+  const query = (...args) => mockQuery(...args);
+  class Pool {
+    query(...args) { return query(...args); }
+    end() { return Promise.resolve(); }
+  }
+  return { Pool };
+});
+
+jest.mock('./server/storage.js', () => ({
+  createUser: jest.fn(),
+  getUserByEmail: jest.fn(),
+  getUserById: jest.fn(),
+  updateUserSubscription: jest.fn(),
+  setAIDataConsent: jest.fn(),
+  effectiveTier: (user) => (user && user.subscriptionTier ? String(user.subscriptionTier) : 'free'),
+  consumerBillingFromUser: () => ({}),
+  createOrUpdateProfile: jest.fn(),
+  getProfile: jest.fn(),
+  logMeal: jest.fn(),
+  getMealLogsByDate: jest.fn(),
+  getMealLogsForPeriod: jest.fn(),
+  logWorkout: jest.fn(),
+  getWorkoutLogsByDate: jest.fn(),
+  getRecentWorkouts: jest.fn(),
+  logProgress: jest.fn(),
+  getProgressHistory: jest.fn(),
+  trackEvent: jest.fn(),
+  getFunnelStats: jest.fn(),
+  db: {},
+  schema: {},
+}));
+
+function mockQuery(sql) {
+  const text = String(sql);
+  if (text.includes('plan_assignments')) return track('assigned', { rows: fixture.assigned });
+  if (text.includes('FROM workout_plans')) return track('ownWorkout', { rows: fixture.ownWorkout });
+  if (text.includes('shopping_lists')) return track('lists', { rows: fixture.lists });
+  if (text.includes('favourites')) return track('favs', { rows: fixture.favs });
+  if (text.includes('pt_clients')) return track('pt', { rows: fixture.pt });
+  return track('other', { rows: [] });
+}
+
+const storage = require('./server/storage.js');
+const app = express();
+app.use(express.json());
+app.use('/api', require('./api_server'));
+
+function sign(userId) {
+  return 'Bearer ' + jwt.sign({ userId, name: 'Casey', email: 'casey@example.test', role: 'client' }, process.env.JWT_SECRET);
+}
+
+function armReads() {
+  reads.length = 0;
+  inflight = 0;
+  peak = 0;
+  storage.getUserById.mockImplementation(() => track('getUserById', fixture.user));
+  storage.getProfile.mockImplementation(() => track('getProfile', fixture.profile));
+  storage.getMealLogsForPeriod.mockImplementation(() => track('meals', fixture.meals));
+  storage.getRecentWorkouts.mockImplementation(() => track('workouts', fixture.workouts));
+  storage.getProgressHistory.mockImplementation(() => track('progress', fixture.progress));
+}
+
+function expectedBody() {
+  const mealPlan = fixture.assigned.find((row) => row.plan_type === 'meal') || null;
+  const assignedWorkout = fixture.assigned.find((row) => row.plan_type === 'workout') || null;
+  return {
+    success: true,
+    user: publicUser(fixture.user, { subscriptionTier: storage.effectiveTier(fixture.user) }),
+    profile: publicProfile(fixture.profile),
+    mealPlan,
+    workoutPlan: assignedWorkout || fixture.ownWorkout[0] || null,
+    shoppingLists: fixture.lists,
+    recentMeals: fixture.meals,
+    recentWorkouts: fixture.workouts,
+    progress: fixture.progress,
+    favourites: fixture.favs,
+    pt: fixture.pt[0] || null,
+  };
+}
+
+describe('GET /api/portal/me', () => {
+  beforeEach(() => {
+    fixture.assigned = [{
+      plan_type: 'meal',
+      plan_id: 11,
+      meal_plan_name: 'Trainer week',
+      total_calories: 2100,
+      meals: [],
+    }];
+    fixture.ownWorkout = [{
+      id: 9,
+      user_id: USER,
+      workout_plan_name: 'Own split',
+      workouts: [],
+    }];
+    armReads();
+  });
+
+  it('overlaps independent reads and returns the same portal shape', async () => {
+    const res = await request(app).get('/api/portal/me').set('Authorization', sign(USER));
+    expect(res.status).toBe(200);
+    expect(res.body).toEqual(expectedBody());
+    expect(JSON.stringify(res.body)).not.toMatch(/CANARY-PORTAL-HASH|cus_CANARYPORTAL|CANARY-PORTAL-RESET|CANARY-PROFILE-SECRET/);
+    expect(reads.filter((row) => row.inflight > 1).length).toBeGreaterThan(1);
+    expect(peak).toBeGreaterThan(1);
+    expect(res.body.workoutPlan.workout_plan_name).toBe('Own split');
+  });
+
+  it('keeps an assigned workout ahead of the client\'s own saved program', async () => {
+    fixture.assigned.push({
+      plan_type: 'workout',
+      plan_id: 12,
+      workout_plan_name: 'Assigned split',
+      workouts: [{ name: 'Squat' }],
+    });
+    const res = await request(app).get('/api/portal/me').set('Authorization', sign(USER));
+    expect(res.status).toBe(200);
+    expect(res.body.workoutPlan.workout_plan_name).toBe('Assigned split');
+    expect(res.body.mealPlan.meal_plan_name).toBe('Trainer week');
+    expect(res.body.pt).toEqual({ name: 'Pat Trainer', email: 'pat@example.test' });
+  });
+
+  it('rejects a non-uuid session before any portal read', async () => {
+    const res = await request(app).get('/api/portal/me').set('Authorization', sign('not-a-uuid'));
+    expect(res.status).toBe(401);
+    expect(reads).toEqual([]);
+    expect(peak).toBe(0);
+  });
+});
+
+function sliceFn(html, name) {
+  const token = `function ${name}(`;
+  const i = html.indexOf(token);
+  if (i < 0) return '';
+  const start = html.lastIndexOf('\n', i) + 1;
+  const end = html.indexOf('\n}\n', i);
+  if (end < 0) throw new Error('no end for ' + name);
+  return html.slice(start, end + 2);
+}
+
+function loadHomeFns() {
+  const html = fs.readFileSync(path.join(__dirname, 'public', 'app.html'), 'utf8');
+  const parts = ['calcStreak', 'escapeHtml', 'setHomeRetry', 'maybePromptGoals', 'paintPortalLoadError', 'loadPortalHome', 'renderPortalPlan']
+    .map((name) => sliceFn(html, name))
+    .filter(Boolean);
+  const body = [
+    'let portalMeState = "loading";',
+    'let portalHomeTicket = 0;',
+    'let profileHomeTicket = 0;',
+    'let currentView = "portal-home";',
+    parts.join('\n'),
+    'return { loadPortalHome, renderPortalPlan, setView: (v) => { currentView = v; } };',
+  ].join('\n');
+  const els = {};
+  function makeEl(id) {
+    const el = {
+      id,
+      textContent: '',
+      innerHTML: '',
+      style: {},
+      hidden: false,
+      className: '',
+      onclick: null,
+      classList: { toggle() {} },
+      insertAdjacentElement(pos, child) {
+        els[child.id] = child;
+        el.after = child;
+      },
+    };
+    els[id] = el;
+    return el;
+  }
+  ['portal-pt-name', 'pm-meals', 'pm-cals', 'pm-workouts', 'pm-streak', 'home-week', 'portal-plan-body', 'portal-plan-sub', 'home-goals-nudge', 'pm-cals-sub', 'pm-cals-cta', 'ai-coach-card', 'home-mealplan', 'home-workoutplan'].forEach(makeEl);
+  els['portal-pt-name'].textContent = 'Loading your data…';
+  ['pm-meals', 'pm-cals', 'pm-workouts', 'pm-streak'].forEach((id) => { els[id].textContent = '0'; });
+  els['portal-plan-body'].innerHTML = '<div class="loader"></div>';
+  const document = {
+    getElementById: (id) => els[id] || null,
+    createElement: () => makeEl(''),
+  };
+  const S = { user: { id: 'u1', name: 'Casey Client' }, goals: null, token: 't', portalData: null };
+  const started = [];
+  let api = async (p) => {
+    started.push(p);
+    return { success: true, profile: null, recentMeals: [], recentWorkouts: [] };
+  };
+  const FMHomeWeek = {
+    loggedTodayMeals: () => [],
+    loggedTodayKcal: () => 0,
+    formatCount: (n) => String(n),
+    pickListedPlan: () => null,
+    summary: () => null,
+  };
+  const store = { fm_goals_prompted: '1' };
+  const opened = [];
+  const hooks = {
+    loadHomeWeek: async () => { fnsBox.homeWeek = true; },
+    openOnboarding: () => { opened.push(1); },
+  };
+  const sessionStorage = {
+    getItem: (key) => (Object.prototype.hasOwnProperty.call(store, key) ? store[key] : null),
+    setItem: (key, value) => { store[key] = value; },
+  };
+  const fns = new Function(
+    'document', 'S', 'API', 'FMHomeWeek', 'sessionStorage',
+    'rememberProfileFilters', 'prefillDietTags', 'renderGoalTargets',
+    'loadHomeWeek', 'openOnboarding', 'showHomeWeekError', 'readMealPlans',
+    body
+  )(
+    document,
+    S,
+    (...args) => api(...args),
+    FMHomeWeek,
+    sessionStorage,
+    () => {},
+    () => {},
+    () => { fnsBox.goalsPainted = true; },
+    (...args) => hooks.loadHomeWeek(...args),
+    () => hooks.openOnboarding(),
+    (box) => { box.textContent = "Couldn't load your week, try again"; },
+    async () => ({ kind: 'empty', body: { plans: [] } })
+  );
+  const fnsBox = { goalsPainted: false, homeWeek: false };
+  return {
+    html,
+    els,
+    S,
+    started,
+    fns,
+    setApi: (next) => { api = next; },
+    store,
+    opened,
+    hooks,
+  };
+}
+
+describe('Home and My Plan loading', () => {
+  it('shows an ellipsis in the stat tiles until numbers arrive', () => {
+    const html = fs.readFileSync(path.join(__dirname, 'public', 'app.html'), 'utf8');
+    for (const id of ['pm-meals', 'pm-cals', 'pm-workouts', 'pm-streak']) {
+      expect(html).toMatch(new RegExp('id="' + id + '"[^>]*>…<'));
+    }
+  });
+
+  it('starts profile and portal before either finishes, and paints whichever lands', async () => {
+    const ctx = loadHomeFns();
+    let releaseProfile;
+    let releasePortal;
+    const profileGate = new Promise((resolve) => { releaseProfile = resolve; });
+    const portalGate = new Promise((resolve) => { releasePortal = resolve; });
+    let profileSettled = false;
+    ctx.setApi(async (p) => {
+      ctx.started.push(p);
+      if (String(p).startsWith('/user/profile')) {
+        const body = await profileGate;
+        profileSettled = true;
+        return body;
+      }
+      if (p === '/portal/me') return portalGate;
+      return {};
+    });
+    const pending = ctx.fns.loadPortalHome();
+    try {
+      await new Promise((r) => setImmediate(r));
+      expect(ctx.started.some((p) => String(p).startsWith('/user/profile'))).toBe(true);
+      expect(ctx.started).toContain('/portal/me');
+      expect(profileSettled).toBe(false);
+      expect(ctx.els['pm-meals'].textContent).toBe('…');
+      releaseProfile({
+        success: true,
+        profile: { targetCalories: 1800, fitnessGoal: 'maintain', targetProtein: 120, targetCarbs: 150, targetFat: 50 },
+      });
+      await new Promise((r) => setImmediate(r));
+      expect(ctx.S.goals.targetCalories).toBe(1800);
+      expect(ctx.els['portal-pt-name'].textContent).toBe('Loading your data…');
+      releasePortal({ success: true, recentMeals: [], recentWorkouts: [], pt: null });
+      await pending;
+      expect(ctx.els['portal-pt-name'].textContent).toBe('Track meals, scan receipts, hit your macros.');
+      expect(String(ctx.els['pm-meals'].textContent)).toBe('0');
+      expect(String(ctx.els['pm-cals'].textContent)).toBe('0');
+    } finally {
+      releaseProfile({});
+      releasePortal({ success: true, recentMeals: [], recentWorkouts: [], pt: null });
+    }
+  });
+
+  it('paints the portal line while the profile read is still in flight', async () => {
+    const ctx = loadHomeFns();
+    let releaseProfile;
+    let releasePortal;
+    const profileGate = new Promise((resolve) => { releaseProfile = resolve; });
+    const portalGate = new Promise((resolve) => { releasePortal = resolve; });
+    ctx.setApi(async (p) => {
+      ctx.started.push(p);
+      if (String(p).startsWith('/user/profile')) return profileGate;
+      if (p === '/portal/me') return portalGate;
+      return {};
+    });
+    const pending = ctx.fns.loadPortalHome();
+    try {
+      await new Promise((r) => setImmediate(r));
+      expect(ctx.started).toContain('/portal/me');
+      releasePortal({ success: true, recentMeals: [], recentWorkouts: [], pt: { name: 'Pat Trainer' } });
+      await new Promise((r) => setImmediate(r));
+      await new Promise((r) => setImmediate(r));
+      expect(ctx.els['portal-pt-name'].textContent).toBe('Managed by Pat Trainer');
+    } finally {
+      releaseProfile({ success: true, profile: null });
+      releasePortal({ success: true, recentMeals: [], recentWorkouts: [], pt: null });
+      await pending.catch(() => {});
+    }
+  });
+
+  it('a failed portal read shows a retry on Home and My Plan and drops the spinner', async () => {
+    const ctx = loadHomeFns();
+    let portalCalls = 0;
+    ctx.setApi(async (p) => {
+      if (p === '/portal/me') {
+        portalCalls += 1;
+        if (portalCalls === 1) throw new Error('portal down');
+        return { success: true, recentMeals: [], recentWorkouts: [], pt: null, mealPlan: null, workoutPlan: null };
+      }
+      if (String(p).startsWith('/user/profile')) return { success: true, profile: null };
+      return {};
+    });
+    await ctx.fns.loadPortalHome();
+    expect(ctx.els['portal-pt-name'].textContent).toBe("Couldn't load your data, try again");
+    expect(ctx.els['portal-pt-name'].textContent).not.toMatch(/Loading your data/);
+    const homeRetry = ctx.els['portal-home-retry'];
+    expect(homeRetry && homeRetry.hidden).toBe(false);
+    expect(homeRetry.textContent).toBe('Try again');
+    ctx.fns.setView('portal-plan');
+    await ctx.fns.renderPortalPlan();
+    expect(ctx.els['portal-plan-body'].innerHTML).toMatch(/Couldn't load your data, try again/);
+    expect(ctx.els['portal-plan-body'].innerHTML).toMatch(/id="portal-plan-retry"/);
+    expect(ctx.els['portal-plan-body'].innerHTML).toMatch(/loadPortalHome\(\)/);
+    expect(ctx.els['portal-plan-body'].innerHTML).not.toMatch(/loader/);
+
+    await ctx.fns.loadPortalHome();
+    expect(ctx.els['portal-pt-name'].textContent).toBe('Track meals, scan receipts, hit your macros.');
+    expect(ctx.els['portal-home-retry'].hidden).toBe(true);
+    expect(ctx.els['portal-home-retry'].style.display).toBe('none');
+    expect(ctx.els['portal-plan-body'].innerHTML).not.toMatch(/Couldn't load your data, try again/);
+    expect(ctx.els['portal-plan-body'].innerHTML).not.toMatch(/loader/);
+    expect(ctx.els['portal-plan-body'].textContent || ctx.els['portal-plan-body'].innerHTML).toMatch(/No meal plan yet|No workout plan yet/);
+  });
+
+  it('does not open goal setup when the profile with targets arrives after the portal', async () => {
+    const ctx = loadHomeFns();
+    delete ctx.store.fm_goals_prompted;
+    let releaseProfile;
+    const profileGate = new Promise((resolve) => { releaseProfile = resolve; });
+    ctx.setApi(async (p) => {
+      if (String(p).startsWith('/user/profile')) return profileGate;
+      if (p === '/portal/me') return { success: true, recentMeals: [], recentWorkouts: [], pt: null, mealPlan: null, workoutPlan: null };
+      return {};
+    });
+    const pending = ctx.fns.loadPortalHome();
+    await new Promise((r) => setImmediate(r));
+    await new Promise((r) => setImmediate(r));
+    expect(ctx.opened).toEqual([]);
+    releaseProfile({
+      success: true,
+      profile: { targetCalories: 1800, fitnessGoal: 'maintain', targetProtein: 120, targetCarbs: 150, targetFat: 50 },
+    });
+    await pending;
+    await new Promise((r) => setTimeout(r, 900));
+    expect(ctx.S.goals.targetCalories).toBe(1800);
+    expect(ctx.opened).toEqual([]);
+    expect(ctx.store.fm_goals_prompted).toBeUndefined();
+  });
+
+  it('paints My Plan from portal data before the home week request finishes', async () => {
+    const ctx = loadHomeFns();
+    let releaseWeek;
+    ctx.hooks.loadHomeWeek = () => new Promise((resolve) => { releaseWeek = resolve; });
+    ctx.fns.setView('portal-plan');
+    ctx.setApi(async (p) => {
+      if (p === '/portal/me') {
+        return {
+          success: true,
+          recentMeals: [],
+          recentWorkouts: [],
+          pt: null,
+          mealPlan: { meal_plan_name: 'Trainer week', total_calories: 2100 },
+          workoutPlan: null,
+        };
+      }
+      if (String(p).startsWith('/user/profile')) return { success: true, profile: null };
+      return {};
+    });
+    const pending = ctx.fns.loadPortalHome();
+    await new Promise((r) => setImmediate(r));
+    await new Promise((r) => setImmediate(r));
+    expect(ctx.els['portal-plan-body'].innerHTML).toMatch(/Trainer week/);
+    expect(ctx.els['portal-plan-body'].innerHTML).not.toMatch(/loader/);
+    releaseWeek();
+    await pending;
+  });
+});
