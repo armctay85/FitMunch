@@ -75,9 +75,11 @@ body.fm-body{
 .info-block ul{list-style:none;padding:0;margin:0;display:grid;gap:6px}
 .info-block li::before{content:"· ";color:var(--leaf2);font-weight:700}
 .actions{display:grid;gap:10px;margin-top:22px}
+#noTrialPayBtn{margin-top:12px}
 @media (max-width:480px){
   .actions{gap:16px;margin-top:28px}
-  .actions .fm-btn{width:100%;box-sizing:border-box}
+  .actions .fm-btn,#noTrialPayBtn{width:100%;box-sizing:border-box}
+  #noTrialPayBtn{margin-top:16px}
 }
 .loading{text-align:left;padding:8px 0;color:var(--mute)}
 .spinner{
@@ -267,8 +269,8 @@ async function openBillingPortal(e) {
       if (extra) extra.remove();
     });
     const heading = block.querySelector('h3');
-    heading.hidden = false;
-    heading.textContent = lines.title;
+    heading.hidden = !lines.title;
+    heading.textContent = lines.title || '';
     const list = block.querySelector('ul');
     list.textContent = '';
     lines.items.forEach((t) => {
@@ -281,9 +283,8 @@ async function openBillingPortal(e) {
       const link = document.createElement('a');
       link.href = payUrl;
       link.className = 'fm-btn fm-btn-leaf';
+      link.id = 'noTrialPayBtn';
       link.textContent = 'Continue to payment';
-      link.style.display = 'inline-block';
-      link.style.marginTop = '12px';
       block.appendChild(link);
     }
   }
@@ -352,7 +353,7 @@ async function openBillingPortal(e) {
           document.getElementById('successSub').textContent = 'Finish payment to start Premium. Your first charge is today. ' + caveat;
         }
         paintNoTrialBlock(data, {
-          title: 'No free trial',
+          title: '',
           items: [due, 'Nothing is charged until you finish Checkout'],
         });
         // This path returns before any welcome email. Do not claim one was sent.

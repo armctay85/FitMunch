@@ -214,7 +214,7 @@ html,body{max-width:100%;overflow-x:hidden}
     <div class="pr-hero-copy">
       <div class="kicker">Your body wrote the trolley</div>
       <h1>The full week. <span id="premium-hero-price" data-fm-price="premiumMonthly">A$19.99 a month</span>.</h1>
-      <p>Commit to the week. FitMunch plans meals, training, and the shop from the body you log. 14-day free trial. Cancel anytime. Premium: if this email or this card has already had a FitMunch trial, you'll be charged A$19.99 today.</p>
+      <p>Commit to the week. FitMunch plans meals, training, and the shop from the body you log. 14-day free trial. Cancel anytime. <span id="hero-reused-charge">Premium: if this email or this card has already had a FitMunch trial, you'll be charged A$19.99 today.</span></p>
       <div style="display:flex;flex-wrap:wrap;gap:10px;margin-top:22px">
         <a class="fm-btn fm-btn-leaf" href="/login.html?plan=premium&utm_source=pricing&utm_medium=hero&utm_campaign=premium_trial#register" data-fm-auth="register" data-fm-plan="premium">Start the 14-day trial</a>
         <a class="fm-btn fm-btn-ghost" href="/#loop">See how the week works</a>
@@ -343,7 +343,7 @@ html,body{max-width:100%;overflow-x:hidden}
             <td data-label="Coach, unlimited">Yes</td>
           </tr>
           <tr>
-            <th scope="row">Set dietary flags (like nut-free) on each client plan</th>
+            <th scope="row">Dietary flags you set on each client plan</th>
             <td data-label="Free">Not included</td>
             <td data-label="Premium">Not included</td>
             <td data-label="Coach, 10 clients">Yes</td>
@@ -503,7 +503,7 @@ try {
         : "14-day free trial, then A$19.99 a month. Cancel anytime. Premium: if this email or this card has already had a FitMunch trial, you'll be charged " + charge + " today.";
     }
     const reusedCharge = "Premium: if this email or this card has already had a FitMunch trial, you'll be charged " + charge + " today.";
-    ['faq-reused-charge', 'terms-reused-charge'].forEach((id) => {
+    ['hero-reused-charge', 'faq-reused-charge', 'terms-reused-charge'].forEach((id) => {
       const el = document.getElementById(id);
       if (el) el.textContent = reusedCharge;
     });

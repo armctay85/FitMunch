@@ -49,6 +49,8 @@ describe('trainer prices match pricing.html (A$39 / A$79)', () => {
     expect(pricing).toContain(`<span id="faq-reused-charge">${monthlyCharge}</span>`);
     expect(pricing).toContain(`<span id="terms-reused-charge">${monthlyCharge}</span>`);
     expect(handler).toContain("'faq-reused-charge', 'terms-reused-charge'");
+    expect(pricing).toContain(`<span id="hero-reused-charge">${monthlyCharge}</span>`);
+    expect(handler).toContain("['hero-reused-charge', 'faq-reused-charge', 'terms-reused-charge']");
     expect(handler).toContain('el.textContent = reusedCharge');
     expect(pricing).toContain('<span id="premium-hero-price" data-fm-price="premiumMonthly">A$19.99 a month</span>');
     expect(pricing).toContain('<span id="premium-compare-price" data-fm-price="premiumMonthly">A$19.99 a month</span>');
