@@ -317,7 +317,7 @@ describe('Coach plan HTTP', () => {
     expect(page.text).toContain('Sample plan');
     expect(page.text).toContain('src="/assets/coach-plan-client-a.webp"');
     expect(page.text).toMatch(/<img[^>]*width="\d+"[^>]*height="\d+"/);
-    expect(page.text).toContain('Client A');
+    expect(page.text).toContain('The Coach plan builder: client targets, a 7-day meal plan and a draft supermarket list.');
     expect(page.text).not.toMatch(/\b(testimonial|customers say|rated|stars)\b/i);
     expect(read('public/app.html')).toContain("location.href='/coach'");
     expect(read('public/app.html')).toContain('Coach plans');
