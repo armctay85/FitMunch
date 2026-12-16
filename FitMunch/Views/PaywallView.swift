@@ -32,7 +32,7 @@ struct PaywallView: View {
     var body: some View {
         NavigationStack {
             ScrollView {
-                VStack(spacing: 8) {
+                VStack(spacing: 6) {
                     headerSection
                     if isLoadingPlans {
                         paywallLoadingCards
@@ -160,12 +160,13 @@ struct PaywallView: View {
 
     @ViewBuilder
     private func trialTimelineSection(_ timeline: PaywallPricing.TrialTimeline) -> some View {
-        VStack(alignment: .leading, spacing: 10) {
+        VStack(alignment: .leading, spacing: 6) {
             timelineRow("1", timeline.today, identifier: "paywall-trial-today")
             timelineRow("2", timeline.reminder, identifier: "paywall-trial-reminder")
             timelineRow("3", timeline.billed, identifier: "paywall-trial-billing")
         }
-        .padding(12)
+        .padding(.horizontal, 12)
+        .padding(.vertical, 8)
         .frame(maxWidth: .infinity, alignment: .leading)
         .background(Color(.secondarySystemBackground))
         .clipShape(RoundedRectangle(cornerRadius: 12))
@@ -191,7 +192,9 @@ struct PaywallView: View {
     @ViewBuilder
     private var pricingSection: some View {
         if !plans.isEmpty {
-            VStack(spacing: 6) {
+            // Side by side saves one card of height. fixedSize keeps the pinned block
+            // at the tallest card, so the equal-height cards cannot grow to fill the inset.
+            HStack(alignment: .top, spacing: 8) {
                 ForEach(displayPlans) { plan in
                     PackageCard(
                         plan: plan,
@@ -202,6 +205,7 @@ struct PaywallView: View {
                     )
                 }
             }
+            .fixedSize(horizontal: false, vertical: true)
             .accessibilityElement(children: .contain)
             .accessibilityIdentifier("paywall-plans")
         }
@@ -487,32 +491,36 @@ private struct PackageCard: View {
     var body: some View {
         Button(action: action) {
             VStack(alignment: .leading, spacing: 4) {
-                HStack(alignment: .firstTextBaseline) {
-                    Text(plan.title)
-                        .font(.headline)
-                        .accessibilityIdentifier("paywall-plan-title-\(plan.id)")
-                    Spacer()
-                    if isAnnual {
-                        Text("Best value")
-                            .font(.footnote.weight(.semibold))
-                            .padding(.horizontal, 8)
-                            .padding(.vertical, 4)
-                            .background(Color(red: 214.0 / 255, green: 235.0 / 255, blue: 221.0 / 255))
-                            .foregroundStyle(Color(red: 15.0 / 255, green: 95.0 / 255, blue: 46.0 / 255))
-                            .clipShape(RoundedRectangle(cornerRadius: 8, style: .continuous))
+                // Half width on a phone. If title, badge and check do not fit on one
+                // line, the badge drops below the title instead of truncating it.
+                ViewThatFits(in: .horizontal) {
+                    HStack(alignment: .firstTextBaseline, spacing: 6) {
+                        titleText
+                        Spacer(minLength: 0)
+                        if isAnnual { bestValueBadge }
+                        checkmark
                     }
-                    if isSelected {
-                        Image(systemName: "checkmark.circle.fill")
-                            .foregroundColor(brandGreen)
+                    VStack(alignment: .leading, spacing: 4) {
+                        HStack(alignment: .firstTextBaseline) {
+                            titleText
+                            Spacer(minLength: 0)
+                            checkmark
+                        }
+                        if isAnnual { bestValueBadge }
                     }
                 }
+                // One line, scaled down, so a long price cannot grow the pinned block.
                 Text(priceLine)
                     .font(.title3.weight(.bold))
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.8)
                     .accessibilityIdentifier("paywall-price-\(plan.id)")
                 if let perWeek {
                     Text(perWeek)
                         .font(.subheadline.weight(.semibold))
                         .foregroundColor(Theme.secondaryText)
+                        .lineLimit(1)
+                        .minimumScaleFactor(0.8)
                         .accessibilityIdentifier("paywall-per-week-\(plan.id)")
                 }
                 if let savingsPercent {
@@ -523,7 +531,7 @@ private struct PackageCard: View {
                 }
             }
             .padding(8)
-            .frame(maxWidth: .infinity, alignment: .leading)
+            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
             .background(isSelected ? Theme.brandGreenSoft : Theme.fmSurface)
             .clipShape(RoundedRectangle(cornerRadius: 16, style: .continuous))
             .overlay(
@@ -535,6 +543,33 @@ private struct PackageCard: View {
         .frame(minHeight: 44)
         .accessibilityIdentifier("paywall-plan-\(plan.id)")
         .accessibilityLabel(voiceOverLabel)
+    }
+
+    private var titleText: some View {
+        Text(plan.title)
+            .font(.headline)
+            .lineLimit(1)
+            .minimumScaleFactor(0.75)
+            .accessibilityIdentifier("paywall-plan-title-\(plan.id)")
+    }
+
+    private var bestValueBadge: some View {
+        Text("Best value")
+            .font(.footnote.weight(.semibold))
+            .lineLimit(1)
+            .padding(.horizontal, 8)
+            .padding(.vertical, 2)
+            .background(Color(red: 214.0 / 255, green: 235.0 / 255, blue: 221.0 / 255))
+            .foregroundStyle(Color(red: 15.0 / 255, green: 95.0 / 255, blue: 46.0 / 255))
+            .clipShape(RoundedRectangle(cornerRadius: 8, style: .continuous))
+    }
+
+    @ViewBuilder
+    private var checkmark: some View {
+        if isSelected {
+            Image(systemName: "checkmark.circle.fill")
+                .foregroundColor(brandGreen)
+        }
     }
 
     private var voiceOverLabel: String {
@@ -602,13 +637,14 @@ private struct BenefitRow: View {
             Image(systemName: icon)
                 .font(.body)
                 .foregroundColor(tint)
-                .frame(width: 28, height: 28)
+                .frame(width: 24, height: 24)
             Text(title)
                 .font(.subheadline)
                 .fixedSize(horizontal: false, vertical: true)
             Spacer(minLength: 0)
         }
-        .frame(minHeight: 44)
+        // Not tappable, so no 44pt target needed.
+        .frame(minHeight: 32)
         .accessibilityElement(children: .combine)
         .accessibilityIdentifier(identifier)
     }
