@@ -32,7 +32,7 @@ struct PaywallView: View {
     var body: some View {
         NavigationStack {
             ScrollView {
-                VStack(spacing: 14) {
+                VStack(spacing: 8) {
                     headerSection
                     if isLoadingPlans {
                         paywallLoadingCards
@@ -44,14 +44,10 @@ struct PaywallView: View {
                     if let timeline = trialTimeline {
                         trialTimelineSection(timeline)
                     }
-                    if !plans.isEmpty {
-                        pricingSection
-                    }
-                    bottomBar
                 }
                 .padding(.horizontal)
-                .padding(.top, 4)
-                .padding(.bottom, 16)
+                .padding(.top, 2)
+                .padding(.bottom, 8)
             }
             .contentMargins(.top, 0, for: .scrollContent)
             .accessibilityIdentifier("paywall-root")
@@ -74,6 +70,21 @@ struct PaywallView: View {
             }
             .refreshable {
                 await loadPlansWithRetry()
+            }
+            // Plans and the purchase row stay pinned, above the home indicator.
+            // Inside the scroll, Restore ended at 971pt and Terms at 1023pt on a
+            // 956pt phone, so the monthly price was readable and the legal row was not.
+            .safeAreaInset(edge: .bottom, spacing: 8) {
+                VStack(spacing: 0) {
+                    if !plans.isEmpty {
+                        pricingSection
+                            .padding(.top, 4)
+                            .padding(.bottom, 2)
+                    }
+                    bottomBar
+                }
+                .padding(.horizontal)
+                .background(Theme.surface.ignoresSafeArea(edges: .bottom))
             }
             .alert("Couldn't complete that", isPresented: $showErrorAlert) {
                 Button("Retry") {
@@ -135,7 +146,7 @@ struct PaywallView: View {
     }
 
     private var benefitsSection: some View {
-        VStack(spacing: 8) {
+        VStack(spacing: 0) {
             ForEach(Array(PaywallBenefits.rows.enumerated()), id: \.element.title) { index, row in
                 BenefitRow(
                     icon: row.icon,
@@ -180,7 +191,7 @@ struct PaywallView: View {
     @ViewBuilder
     private var pricingSection: some View {
         if !plans.isEmpty {
-            VStack(spacing: 10) {
+            VStack(spacing: 6) {
                 ForEach(displayPlans) { plan in
                     PackageCard(
                         plan: plan,
@@ -249,7 +260,7 @@ struct PaywallView: View {
     }
 
     private var bottomBar: some View {
-        VStack(spacing: 8) {
+        VStack(spacing: 4) {
             sandboxProbeSection
             if let plan = selectedPlan, !plans.isEmpty {
                 Text(renewalLine(plan))
@@ -260,25 +271,28 @@ struct PaywallView: View {
                     .accessibilityIdentifier("paywall-renewal")
                 subscribeButton(plan)
             }
+            legalLinks
+        }
+        .padding(.top, 4)
+        .padding(.bottom, 4)
+        .frame(maxWidth: .infinity)
+    }
+
+    /// One 44pt row. Stacking Restore under Terms pushed both past the screen.
+    private var legalLinks: some View {
+        HStack(spacing: 4) {
             if !plansLoadFailed {
                 legalButton("Restore Purchases", identifier: "paywall-restore") {
                     Task { await restore() }
                 }
             }
-
-            HStack(spacing: 6) {
-                legalButton("Terms of Use", identifier: "paywall-terms") {
-                    open("https://fitmunch.com.au/terms")
-                }
-                Text("·")
-                legalButton("Privacy Policy", identifier: "paywall-privacy") {
-                    open("https://fitmunch.com.au/privacy")
-                }
+            legalButton("Terms of Use", identifier: "paywall-terms") {
+                open("https://fitmunch.com.au/terms")
+            }
+            legalButton("Privacy Policy", identifier: "paywall-privacy") {
+                open("https://fitmunch.com.au/privacy")
             }
         }
-        .padding(.top, 8)
-        .padding(.bottom, 4)
-        .frame(maxWidth: .infinity)
     }
 
     private func subscribeButton(_ plan: PaywallPlan) -> some View {
@@ -307,7 +321,7 @@ struct PaywallView: View {
                     .foregroundColor(.white)
                     .multilineTextAlignment(.center)
                     .frame(maxWidth: .infinity)
-                    .frame(height: 52)
+                    .frame(height: 44)
                     .padding(.horizontal, 12)
             }
         }
@@ -418,6 +432,7 @@ struct PaywallView: View {
             Text(title)
                 .font(.footnote.weight(.semibold))
                 .foregroundStyle(Theme.secondaryText)
+                .multilineTextAlignment(.center)
                 .frame(maxWidth: .infinity, minHeight: 44)
                 .contentShape(Rectangle())
                 .accessibilityIdentifier(identifier)
@@ -471,7 +486,7 @@ private struct PackageCard: View {
 
     var body: some View {
         Button(action: action) {
-            VStack(alignment: .leading, spacing: 6) {
+            VStack(alignment: .leading, spacing: 4) {
                 HStack(alignment: .firstTextBaseline) {
                     Text(plan.title)
                         .font(.headline)
@@ -507,7 +522,7 @@ private struct PackageCard: View {
                         .accessibilityIdentifier("paywall-save-\(plan.id)")
                 }
             }
-            .padding(12)
+            .padding(8)
             .frame(maxWidth: .infinity, alignment: .leading)
             .background(isSelected ? Theme.brandGreenSoft : Theme.fmSurface)
             .clipShape(RoundedRectangle(cornerRadius: 16, style: .continuous))
