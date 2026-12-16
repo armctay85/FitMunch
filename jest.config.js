@@ -26,6 +26,7 @@ module.exports = {
 
     '**/test_welcome_verify.js',
     '**/test_public_hygiene.js',
+    '**/test_public_placeholder_client.js',
     '**/test_ai_credit_check.js',
     '**/test_smoke_exempt_routes.js',
     '**/test_fm_storage.js',
