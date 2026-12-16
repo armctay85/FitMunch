@@ -826,16 +826,27 @@ maybe('Save and build my week -> Home shows the week, the targets and a one-tap 
       await ctx.close();
     });
 
-    it(`${width}px: a failed meal load shows the error and not a calorie bar`, async () => {
+    it(`${width}px: a failed Home load shows one error and one retry, not a calorie bar or a second week error`, async () => {
       seedLoggedWeek({ portalDown: width === 320 ? 'text' : true });
       const { ctx, p } = await openSeededHome(width);
-      await p.waitForSelector('#home-week-error');
-      const state = await p.evaluate(() => ({
-        err: document.getElementById('home-week-error').textContent,
-        bar: !!document.getElementById('home-week-progress'),
-        text: document.getElementById('home-week').textContent,
-      }));
-      expect(state.err).toBe("Couldn't load your week, try again");
+      await p.waitForFunction(() => /Couldn't load your data, try again/.test(document.getElementById('portal-pt-name').textContent));
+      const state = await p.evaluate(() => {
+        const week = document.getElementById('home-week');
+        const retry = document.getElementById('portal-home-retry');
+        const shown = (el) => !!el && el.offsetParent !== null;
+        return {
+          err: document.getElementById('portal-pt-name').textContent,
+          weekShown: shown(week),
+          weekError: !!document.getElementById('home-week-error'),
+          retryShown: shown(retry),
+          bar: !!document.getElementById('home-week-progress'),
+          text: week.textContent,
+        };
+      });
+      expect(state.err).toBe("Couldn't load your data, try again");
+      expect(state.retryShown).toBe(true);
+      expect(state.weekShown).toBe(false);
+      expect(state.weekError).toBe(false);
       expect(state.bar).toBe(false);
       expect(state.text).not.toContain('database offline trace');
       expect(state.text).not.toMatch(/kcal left|kcal over/);

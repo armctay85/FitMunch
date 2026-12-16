@@ -2866,34 +2866,29 @@ router.get('/portal/me', authMiddleware, async (req, res) => {
         pt: null,
       });
     }
-    const user = await getUserById(req.user.userId);
-    const profile = await getProfile(req.user.userId);
-    // Get assigned plans
-    const assigned = await _pool.query(
-      'SELECT pa.*, mp.name as meal_plan_name, mp.meals, mp.total_calories, wp.name as workout_plan_name, wp.workouts FROM plan_assignments pa LEFT JOIN meal_plans mp ON pa.plan_id=mp.id AND pa.plan_type=\'meal\' LEFT JOIN workout_plans wp ON pa.plan_id=wp.id AND pa.plan_type=\'workout\' WHERE pa.client_id=$1 AND pa.active=TRUE',
-      [req.user.userId]
-    );
-    const mealAssignment = assigned.rows.find(r => r.plan_type === 'meal');
-    let workoutPlan = assigned.rows.find(r => r.plan_type === 'workout') || null;
-    // No active trainer assignment: the client's own latest saved program.
-    // An assignment still wins. Another user's row is never read.
-    if (!workoutPlan) {
-      const own = await _pool.query(
+    const userId = req.user.userId;
+    const [user, profile, assigned, ownWorkout, lists, meals, workouts, progress, favs, ptRow] = await Promise.all([
+      getUserById(userId),
+      getProfile(userId),
+      _pool.query(
+        'SELECT pa.*, mp.name as meal_plan_name, mp.meals, mp.total_calories, wp.name as workout_plan_name, wp.workouts FROM plan_assignments pa LEFT JOIN meal_plans mp ON pa.plan_id=mp.id AND pa.plan_type=\'meal\' LEFT JOIN workout_plans wp ON pa.plan_id=wp.id AND pa.plan_type=\'workout\' WHERE pa.client_id=$1 AND pa.active=TRUE',
+        [userId]
+      ),
+      _pool.query(
         `SELECT id, user_id, COALESCE(LEFT(owner_title, 120), name) AS workout_plan_name, description, level, frequency, workouts, created_at
          FROM workout_plans WHERE user_id=$1 ORDER BY created_at DESC, id DESC LIMIT 1`,
-        [req.user.userId]
-      );
-      workoutPlan = own.rows[0] || null;
-    }
-    // Shopping lists
-    const lists = await _pool.query('SELECT * FROM shopping_lists WHERE user_id=$1 ORDER BY created_at DESC LIMIT 5', [req.user.userId]);
-    // Recent logs
-    const meals = await getMealLogsForPeriod(req.user.userId, new Date(Date.now()-7*86400000), localDayEnd());
-    const workouts = await getRecentWorkouts(req.user.userId, 10);
-    const progress = await getProgressHistory(req.user.userId, 10);
-    const favs = await _pool.query('SELECT * FROM favourites WHERE user_id=$1 ORDER BY created_at DESC', [req.user.userId]);
-    // PT info
-    const ptRow = await _pool.query('SELECT u.name, u.email FROM pt_clients pc JOIN users u ON u.id=pc.pt_id WHERE pc.client_id=$1', [req.user.userId]);
+        [userId]
+      ),
+      _pool.query('SELECT * FROM shopping_lists WHERE user_id=$1 ORDER BY created_at DESC LIMIT 5', [userId]),
+      getMealLogsForPeriod(userId, new Date(Date.now()-7*86400000), localDayEnd()),
+      getRecentWorkouts(userId, 10),
+      getProgressHistory(userId, 10),
+      _pool.query('SELECT * FROM favourites WHERE user_id=$1 ORDER BY created_at DESC', [userId]),
+      _pool.query('SELECT u.name, u.email FROM pt_clients pc JOIN users u ON u.id=pc.pt_id WHERE pc.client_id=$1', [userId]),
+    ]);
+    const mealAssignment = assigned.rows.find(r => r.plan_type === 'meal');
+    // An assignment still wins. The own-program read is the same user id, never another user's row.
+    const workoutPlan = assigned.rows.find(r => r.plan_type === 'workout') || ownWorkout.rows[0] || null;
     res.json({
       success: true,
       // Allowlisted: the raw row carries password_hash, stripe_customer_id and settings (launch audit D1).

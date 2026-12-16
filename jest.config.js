@@ -52,6 +52,7 @@ module.exports = {
     '**/test_first_week_wow.js',
     '**/test_first_week_wow_rendered.js',
     '**/test_home_week.js',
+    '**/test_portal_home_load.js',
     '**/test_home_week_pg.js',
     '**/test_home_week_rendered.js',
     '**/test_unreadable_notice_rendered.js',
