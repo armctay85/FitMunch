@@ -203,13 +203,14 @@ function sliceFn(html, name) {
 
 function loadHomeFns() {
   const html = fs.readFileSync(path.join(__dirname, 'public', 'app.html'), 'utf8');
-  const parts = ['calcStreak', 'escapeHtml', 'setHomeRetry', 'maybePromptGoals', 'paintPortalLoadError', 'loadPortalHome', 'renderPortalPlan']
+  const parts = ['calcStreak', 'escapeHtml', 'setHomeRetry', 'setHomeStaleNote', 'maybePromptGoals', 'paintPortalLoadError', 'loadPortalHome', 'renderPortalPlan']
     .map((name) => sliceFn(html, name))
     .filter(Boolean);
   const body = [
     'let portalMeState = "loading";',
     'let portalHomeTicket = 0;',
     'let profileHomeTicket = 0;',
+    'let portalFreshTicket = 0;',
     'let currentView = "portal-home";',
     parts.join('\n'),
     'return { loadPortalHome, renderPortalPlan, setView: (v) => { currentView = v; } };',
@@ -225,6 +226,8 @@ function loadHomeFns() {
       className: '',
       onclick: null,
       classList: { toggle() {} },
+      attrs: {},
+      setAttribute(k, v) { el.attrs[k] = v; },
       insertAdjacentElement(pos, child) {
         els[child.id] = child;
         el.after = child;
@@ -500,6 +503,101 @@ describe('Home and My Plan loading', () => {
     expect(ctx.S.goals.targetCalories).toBe(1800);
     expect(ctx.opened).toEqual([]);
     expect(ctx.store.fm_goals_prompted).toBeUndefined();
+  });
+
+  it('a failed refresh says it could not refresh, politely, and clears when a refresh succeeds', async () => {
+    const ctx = loadHomeFns();
+    let fails = false;
+    const good = { success: true, recentMeals: [], recentWorkouts: [], pt: null, mealPlan: null, workoutPlan: null };
+    ctx.setApi(async (p) => {
+      if (p === '/portal/me') { if (fails) throw new Error('down'); return good; }
+      return { success: true, profile: null };
+    });
+    await ctx.fns.loadPortalHome();
+    expect(ctx.els['portal-home-stale']).toBeUndefined();
+    fails = true;
+    await ctx.fns.loadPortalHome();
+    const note = ctx.els['portal-home-stale'];
+    expect(note.textContent).toBe("Couldn't refresh, showing your last numbers");
+    expect(note.hidden).toBe(false);
+    expect(note.textContent).not.toMatch(/[–—]/);
+    expect(note.attrs).toEqual({ role: 'status', 'aria-live': 'polite' });
+    fails = false;
+    await ctx.fns.loadPortalHome();
+    expect(note.hidden).toBe(true);
+    expect(note.textContent).toBe('');
+  });
+
+  it('a first-load failure shows no refresh note', async () => {
+    const ctx = loadHomeFns();
+    ctx.setApi(async (p) => { if (p === '/portal/me') throw new Error('down'); return { success: true, profile: null }; });
+    await ctx.fns.loadPortalHome();
+    expect(ctx.els['portal-home-stale']).toBeUndefined();
+  });
+
+  it('retrying from My Plan shows the loader while the retry is in flight', async () => {
+    const ctx = loadHomeFns();
+    let calls = 0;
+    let release;
+    const gate = new Promise((resolve) => { release = resolve; });
+    ctx.setApi(async (p) => {
+      if (p === '/portal/me') { calls += 1; if (calls === 1) throw new Error('down'); return gate; }
+      return { success: true, profile: null };
+    });
+    await ctx.fns.loadPortalHome();
+    ctx.fns.setView('portal-plan');
+    await ctx.fns.renderPortalPlan();
+    expect(ctx.els['portal-plan-body'].innerHTML).toMatch(/portal-plan-retry/);
+    const pending = ctx.fns.loadPortalHome();
+    expect(ctx.els['portal-plan-body'].innerHTML).toMatch(/loader/);
+    expect(ctx.els['portal-plan-body'].innerHTML).not.toMatch(/portal-plan-retry/);
+    release({ success: true, recentMeals: [], recentWorkouts: [], pt: null, mealPlan: null, workoutPlan: null });
+    await pending;
+    expect(ctx.els['portal-plan-body'].innerHTML).not.toMatch(/loader/);
+  });
+
+  it('does not judge goals from the previous load during a refresh', async () => {
+    const ctx = loadHomeFns();
+    delete ctx.store.fm_goals_prompted;
+    const old = { success: true, recentMeals: [], recentWorkouts: [], pt: null, mealPlan: null, workoutPlan: null };
+    let releasePortal;
+    let first = true;
+    ctx.setApi(async (p) => {
+      if (p === '/portal/me') {
+        if (first) { first = false; return old; }
+        return new Promise((resolve) => { releasePortal = resolve; });
+      }
+      return { success: true, profile: { targetCalories: 1800, fitnessGoal: 'maintain', targetProtein: 1, targetCarbs: 1, targetFat: 1 } };
+    });
+    ctx.store.fm_goals_prompted = '1';
+    await ctx.fns.loadPortalHome();
+    delete ctx.store.fm_goals_prompted;
+    ctx.S.goals = null;
+    // Refresh: profile has no targets this time, portal still in flight, old data on screen.
+    ctx.setApi(async (p) => {
+      if (p === '/portal/me') return new Promise((resolve) => { releasePortal = resolve; });
+      return { success: true, profile: null };
+    });
+    const pending = ctx.fns.loadPortalHome();
+    await new Promise((r) => setImmediate(r));
+    await new Promise((r) => setImmediate(r));
+    await new Promise((r) => setTimeout(r, 900));
+    expect(ctx.opened).toEqual([]);
+    expect(ctx.store.fm_goals_prompted).toBeUndefined();
+    releasePortal(old);
+    await pending;
+    await new Promise((r) => setTimeout(r, 900));
+    expect(ctx.opened).toEqual([1]);
+  });
+
+  it('API gives every request an abort timeout and AI calls a longer one', () => {
+    const html = fs.readFileSync(path.join(__dirname, 'public', 'app.html'), 'utf8');
+    expect(html).toMatch(/const API_TIMEOUT_MS = 30000;/);
+    expect(html).toMatch(/const API_AI_TIMEOUT_MS = 95000;/);
+    const start = html.indexOf('const API = async');
+    const fn = html.slice(start, html.indexOf('\n};\n', start));
+    expect(fn).toMatch(/AbortController/);
+    expect(fn).toMatch(/clearTimeout\(timer\)/);
   });
 
   it('paints My Plan from portal data before the home week request finishes', async () => {

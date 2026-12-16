@@ -2004,13 +2004,27 @@ async function downloadMyData() {
  finally { if (btn) btn.disabled = false; }
 }
 
+const API_TIMEOUT_MS = 30000;
+const API_AI_TIMEOUT_MS = 95000;
 const API = async (path, opts={}) => {
  if (path.startsWith('/ai/insight') && aiConsentState() !== true) return { success: false, code: 'ai_consent_required' };
  // builderOnly meal plans make no AI call, so they never ask for AI consent.
  const builderOnly = path === '/meal-plan/generate' && typeof opts.body === 'string' && /"builderOnly":true/.test(opts.body);
  if (!builderOnly && AI_PATHS.some(p => path.startsWith(p)) && !(await ensureAiConsent())) return { ...AI_OFF_RESULT };
  const headers = { 'Content-Type': 'application/json', Authorization: 'Bearer ' + S.token };
- return fetch('/api' + path, { ...opts, headers: { ...headers, ...(opts.headers||{}) } }).then(r => r.json());
+ // A hung request must fail into each caller's error and retry path, not spin. 30s is well past the slowest
+ // normal load seen (profile 11.4s). AI calls can legitimately run longer (server maxDuration is 90s).
+ // A caller that passes its own signal keeps control of it.
+ const slow = builderOnly ? false : (AI_PATHS.some(p => path.startsWith(p)) || path.startsWith('/ai/'));
+ const limitMs = slow ? API_AI_TIMEOUT_MS : API_TIMEOUT_MS;
+ const ctrl = !opts.signal && typeof AbortController === 'function' ? new AbortController() : null;
+ const timer = ctrl ? setTimeout(() => ctrl.abort(), limitMs) : null;
+ try {
+  const r = await fetch('/api' + path, { ...opts, ...(ctrl ? { signal: ctrl.signal } : {}), headers: { ...headers, ...(opts.headers||{}) } });
+  return await r.json();
+ } finally {
+  if (timer) clearTimeout(timer);
+ }
 };
 
 // ── BOOT ──────────────────────────────────────────────────────────────────────
@@ -3198,14 +3212,33 @@ async function setupClientPortal() {
 let portalMeState = 'loading';
 let portalHomeTicket = 0;
 let profileHomeTicket = 0;
+let portalFreshTicket = 0;
 function setHomeRetry(show) {
  const retry = document.getElementById('portal-home-retry');
  if (!retry) return;
  retry.hidden = !show;
  retry.style.display = show ? '' : 'none';
 }
+function setHomeStaleNote(show) {
+ // Short polite note beside the retry when a refresh failed and the tiles are the last good numbers.
+ let note = document.getElementById('portal-home-stale');
+ if (!note && show && document.createElement) {
+  const retry = document.getElementById('portal-home-retry');
+  note = document.createElement('div');
+  note.id = 'portal-home-stale';
+  note.className = 'view-sub';
+  if (note.setAttribute) { note.setAttribute('role', 'status'); note.setAttribute('aria-live', 'polite'); }
+  if (retry && retry.insertAdjacentElement) retry.insertAdjacentElement('beforebegin', note);
+ }
+ if (!note) return;
+ note.textContent = show ? "Couldn't refresh, showing your last numbers" : '';
+ note.hidden = !show;
+}
 function maybePromptGoals(ticket) {
  if (ticket !== portalHomeTicket || profileHomeTicket !== ticket) return;
+ // Judge only on a payload that arrived for this load. During a refresh portalMeState is already 'ready'
+ // and S.portalData still holds the previous load's data.
+ if (portalFreshTicket !== ticket) return;
  if (portalMeState !== 'ready' || !S.portalData || S.portalData.pt) return;
  if (S.goals?.targetCalories || S.portalData.mealPlan) return;
  if (sessionStorage.getItem('fm_goals_prompted')) return;
@@ -3238,6 +3271,7 @@ function paintPortalLoadError() {
   if (line.insertAdjacentElement) line.insertAdjacentElement('afterend', retry);
  }
  if (retry) setHomeRetry(true);
+ setHomeStaleNote(refresh);
  if (refresh) return;
  const el = document.getElementById('portal-plan-body');
  if (el) el.innerHTML = '<div class="empty-state" id="portal-plan-load-error"><div class="et">Couldn\'t load your data, try again</div><div style="margin-top:12px"><button type="button" class="btn btn-green" id="portal-plan-retry" onclick="loadPortalHome()">Try again</button></div></div>';
@@ -3248,6 +3282,7 @@ async function loadPortalHome() {
  const refresh = !!S.portalData;
  portalMeState = refresh ? 'ready' : 'loading';
  setHomeRetry(false);
+ setHomeStaleNote(false);
  if (!refresh) {
   ['pm-meals','pm-cals','pm-workouts','pm-streak'].forEach(id => {
    const tile = document.getElementById(id);
@@ -3255,6 +3290,9 @@ async function loadPortalHome() {
   });
   const loadingLine = document.getElementById('portal-pt-name');
   if (loadingLine) loadingLine.textContent = 'Loading your data…';
+  // Retry from My Plan: swap the error panel for the spinner while the load is in flight.
+  const planBody = document.getElementById('portal-plan-body');
+  if (planBody && currentView === 'portal-plan') planBody.innerHTML = '<div style="padding:20px;text-align:center"><div class="loader"></div></div>';
  }
  const profP = API('/user/profile/' + S.user.id).then((prof) => {
   if (ticket !== portalHomeTicket) return;
@@ -3293,7 +3331,9 @@ async function loadPortalHome() {
    return;
   }
   portalMeState = 'ready';
+  portalFreshTicket = ticket;
   setHomeRetry(false);
+  setHomeStaleNote(false);
   S.portalData = r;
   if (r.pt) {
    document.getElementById('portal-pt-name').textContent = 'Managed by ' + r.pt.name;
@@ -3430,6 +3470,7 @@ async function renderPortalPlan() {
   return html;
  }
  if (mealPlan || workoutPlan) el.innerHTML = planCards(null, 'loading');
+ else el.innerHTML = '<div style="padding:20px;text-align:center"><div class="loader"></div></div>';
  // Same GET the Meal Planner uses. A failed read is a retry, never the empty state.
  let saved = null;
  let loadKind = 'error';
