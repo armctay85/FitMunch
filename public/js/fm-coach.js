@@ -1,6 +1,6 @@
 (function () {
   const $ = (id) => document.getElementById(id);
-  const state = { token: localStorage.getItem('fm_token') || '', plan: null, logoDataUrl: null };
+  const state = { token: localStorage.getItem('fm_token') || '', plan: null, logoDataUrl: null, clients: [] };
 
   function showError(message) {
     const node = $('coach-error');
@@ -80,10 +80,39 @@
       + 'g fat. Plan target ' + (adherence.targetKcal || 0) + ' kcal.';
   }
 
+  function selectedClient() {
+    const id = $('coach-client') && $('coach-client').value;
+    return (state.clients || []).find((client) => client.id === id) || null;
+  }
+
+  function showApplied(node, phrase) {
+    if (!node) return;
+    const line = phrase ? 'Applied from client profile: ' + phrase : '';
+    node.hidden = !line;
+    node.textContent = line;
+  }
+
+  function applyClientProfile() {
+    const client = selectedClient();
+    showApplied($('coach-applied'), client && client.appliedFromProfile);
+    const locked = new Set((client && client.profileFlags) || []);
+    document.querySelectorAll('#coach-flags input').forEach((input) => {
+      if (locked.has(input.value)) {
+        input.checked = true;
+        input.disabled = true;
+      } else {
+        if (input.disabled) input.checked = false;
+        input.disabled = false;
+      }
+    });
+    if (client && client.allergyBlock && client.allergyBlock.message) showError(client.allergyBlock.message);
+  }
+
   function renderPlan(plan) {
     state.plan = plan;
     $('coach-result').hidden = false;
     $('coach-status').textContent = plan.status;
+    showApplied($('coach-applied-result'), plan.plan && plan.plan.appliedFromProfile);
     renderAdherence(plan.adherence);
     const days = $('coach-days');
     days.replaceChildren();
@@ -140,26 +169,29 @@
 
   async function loadClients() {
     const data = await api('/api/coach/clients');
+    state.clients = data.clients || [];
     const select = $('coach-client');
     select.replaceChildren();
-    data.clients.forEach((client) => {
+    state.clients.forEach((client) => {
       const option = document.createElement('option');
       option.value = client.id;
       option.textContent = client.label;
       select.appendChild(option);
     });
-    if (!data.clients.length) {
+    if (!state.clients.length) {
       const option = document.createElement('option');
       option.value = '';
       option.textContent = 'No clients yet';
       select.appendChild(option);
     }
+    applyClientProfile();
   }
 
   const BUILDER_HTML = [
     '<p class="gate" id="coach-gate" hidden></p>',
     '<form class="card stack" id="coach-form" hidden>',
     '<div><label for="coach-client">Client</label><select id="coach-client"></select></div>',
+    '<p class="note" id="coach-applied" hidden></p>',
     '<div class="grid">',
     '<div><label for="coach-kcal">kcal</label><input id="coach-kcal" type="number" min="800" max="6000" value="2000" inputmode="numeric"/></div>',
     '<div><label for="coach-protein">Protein (g)</label><input id="coach-protein" type="number" min="0" max="500" value="140" inputmode="numeric"/></div>',
@@ -181,6 +213,7 @@
     '</form>',
     '<section id="coach-result" hidden>',
     '<div class="card"><div class="status" id="coach-status">Draft</div>',
+    '<p class="note" id="coach-applied-result" hidden></p>',
     '<p class="adherence" id="coach-adherence"></p><div id="coach-days"></div></div>',
     '<div class="card"><h2 id="coach-store-heading">Draft list</h2><div id="coach-list"></div>',
     '<p class="note" id="coach-price-note"></p></div>',
@@ -282,6 +315,10 @@
   function bindBuilder() {
     if (builderBound) return;
     builderBound = true;
+    $('coach-client').addEventListener('change', () => {
+      showError('');
+      applyClientProfile();
+    });
     $('coach-from-logs').addEventListener('click', async () => {
     showError('');
     try {

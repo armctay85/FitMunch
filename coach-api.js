@@ -14,6 +14,7 @@ const {
   DIETITIAN_LINE,
   CLIENT_GATE_HOOK,
 } = require('./lib/coach-plan');
+const { mapSavedProfile, presentClient, unionFlags } = require('./lib/coach-saved-flags');
 const { buildCoachPdf } = require('./lib/coach-pdf');
 const { renderSharePage, renderMissing } = require('./lib/coach-share');
 
@@ -45,6 +46,9 @@ function sendError(res, err) {
     not_your_client: 403,
     client_count_gate: 403,
     not_found: 404,
+    allergy_unsupported: 422,
+    allergy_unreadable: 422,
+    diet_unreadable: 422,
   }[err.code] || 500;
   if (status >= 500) console.error('[coach]', err);
   let message = status === 500 ? 'Could not build that plan.' : err.message;
@@ -176,7 +180,7 @@ api.get('/gate', requirePt, async (req, res) => {
 api.get('/clients', requirePt, async (req, res) => {
   try {
     const clients = await store.listClients(req.user.userId);
-    res.json({ success: true, clients });
+    res.json({ success: true, clients: clients.map(presentClient) });
   } catch (err) {
     sendError(res, err);
   }
@@ -189,7 +193,7 @@ api.get('/clients/:clientId/targets', requirePt, async (req, res) => {
     if (!client) return res.status(403).json({ success: false, error: 'not_your_client' });
     const logs = await store.getLogs(client.id);
     const targets = targetsFromLogs(logs);
-    res.json({ success: true, client, targets });
+    res.json({ success: true, client: presentClient(client), targets });
   } catch (err) {
     sendError(res, err);
   }
@@ -255,15 +259,22 @@ api.post('/plans', requirePt, async (req, res) => {
     if (!gate.allowed) {
       return res.status(403).json({ success: false, error: 'client_count_gate', gate });
     }
+    const saved = await store.getClientSavedDiet(req.user.userId, client.id);
+    if (!saved) {
+      return res.status(403).json({ success: false, error: 'not_your_client', gate });
+    }
+    const mapped = mapSavedProfile(saved);
+    if (!mapped.ok) throw fail(mapped.code, mapped.message);
     const plan = buildCoachPlan({
       kcal: body.kcal,
       protein: body.protein,
       carbs: body.carbs,
       fat: body.fat,
-      flags: body.flags,
+      flags: unionFlags(mapped.flags, body.flags),
       householdSize: body.householdSize,
       storeId: body.storeId,
     });
+    if (mapped.appliedFromProfile) plan.appliedFromProfile = mapped.appliedFromProfile;
     const row = await store.createPlan({
       ptId: req.user.userId,
       clientId: client.id,
