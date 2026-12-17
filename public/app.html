@@ -2012,7 +2012,7 @@ const API = async (path, opts={}) => {
  const builderOnly = path === '/meal-plan/generate' && typeof opts.body === 'string' && /"builderOnly":true/.test(opts.body);
  if (!builderOnly && AI_PATHS.some(p => path.startsWith(p)) && !(await ensureAiConsent())) return { ...AI_OFF_RESULT };
  const headers = { 'Content-Type': 'application/json', Authorization: 'Bearer ' + S.token };
- // A hung request must fail into each caller's error and retry path, not spin. 30s is well past the slowest
+ // A hung request must fail into the error and retry path of the caller, not spin. 30s is well past the slowest
  // normal load seen (profile 11.4s). AI calls can legitimately run longer (server maxDuration is 90s).
  // A caller that passes its own signal keeps control of it.
  const slow = builderOnly ? false : (AI_PATHS.some(p => path.startsWith(p)) || path.startsWith('/ai/'));
