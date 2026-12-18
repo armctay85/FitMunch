@@ -97,7 +97,7 @@ router.get('/user/profile/:userId', authMiddleware, async (req, res) => {
     if (!(await canAccessUser(req.user.userId, req.params.userId))) {
       return res.status(403).json({ success: false, error: 'Forbidden' });
     }
-    const profile = await getProfile(req.params.userId);
+    const profile = await getProfile(req.params.userId, { ensureSchema: false });
     res.json({ success: true, profile: publicProfile(profile) });
   } catch (error) {
     console.error('Error fetching profile:', error);
@@ -1181,11 +1181,15 @@ router.get('/auth/me', async (req, res) => {
         },
       });
     }
-    const user = await getUserById(decoded.userId);
+    const [user, roleRow] = await Promise.all([
+      getUserById(decoded.userId, { ensureSchema: false }),
+      (typeof decoded.userId === 'string' && UUID_RE.test(decoded.userId))
+        ? _pool.query('SELECT role, pt_id FROM users WHERE id=$1', [decoded.userId])
+        : Promise.resolve({ rows: [] }),
+    ]);
     if (!user)
       return res.status(401).json({ success: false, error: 'User not found.' });
 
-    const roleRow = await _pool.query('SELECT role, pt_id FROM users WHERE id=$1', [user.id]);
     const role = roleRow.rows[0]?.role || 'client';
     const ptId = roleRow.rows[0]?.pt_id;
     const consent = choiceFromSettings(user.settings);
@@ -1695,7 +1699,7 @@ async function userFilters(userId) {
   // Warnings only: an unreadable profile gives no warning rather than a failed save or list (as #135's did).
   // guard: main's diet-guard filters (savedFilters), so typed-meal warnings are never weaker than main's (EQA #127 r10 M1).
   try {
-    const profile = await getProfile(userId);
+    const profile = await getProfile(userId, { ensureSchema: false });
     return { ...mealSafety.profileFilters(profile), guard: require('./lib/diet-guard').savedFilters(profile) };
   } catch (_) { return { dietary: [], allergies: [], guard: [] }; }
 }
@@ -1785,11 +1789,13 @@ function mealWarnings(meals, filters) {
 router.get('/meal-plans', authMiddleware, async (req, res) => {
   res.set('Cache-Control', 'no-store');
   try {
-    const r = await _pool.query('SELECT * FROM meal_plans WHERE user_id=$1 ORDER BY created_at DESC', [req.user.userId]);
+    const [r, filters] = await Promise.all([
+      _pool.query('SELECT * FROM meal_plans WHERE user_id=$1 ORDER BY created_at DESC', [req.user.userId]),
+      userFilters(req.user.userId),
+    ]);
     // Meals are returned as stored (typed meals are the user's own); the warnings come from the same per-meal
     // check, run against the filters the user has now, and are listed once per meal in allergenWarnings.
     const rows = capNames(r.rows);
-    const filters = await userFilters(req.user.userId);
     const checked = await safePlanRows(req.user.userId, rows, filters);
     res.json({ success: true, plans: rows.map((p, i) => ({ ...p, allergenWarnings: mealWarnings(checked[i] && checked[i].meals, filters) })) });
   } catch (err) { sendApiError(res, err); }
@@ -2916,8 +2922,8 @@ router.get('/portal/me', authMiddleware, async (req, res) => {
     }
     const userId = req.user.userId;
     const [user, profile, assigned, ownWorkout, lists, meals, workouts, progress, favs, ptRow] = await Promise.all([
-      getUserById(userId),
-      getProfile(userId),
+      getUserById(userId, { ensureSchema: false }),
+      getProfile(userId, { ensureSchema: false }),
       _pool.query(
         'SELECT pa.*, mp.name as meal_plan_name, mp.meals, mp.total_calories, wp.name as workout_plan_name, wp.workouts FROM plan_assignments pa LEFT JOIN meal_plans mp ON pa.plan_id=mp.id AND pa.plan_type=\'meal\' LEFT JOIN workout_plans wp ON pa.plan_id=wp.id AND pa.plan_type=\'workout\' WHERE pa.client_id=$1 AND pa.active=TRUE',
         [userId]

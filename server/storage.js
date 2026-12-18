@@ -65,8 +65,18 @@ async function getUserById(id, opts) {
   // Receipt scan passes ensureSchema:false. The migrate pool is not on that
   // hot path; login has already created the tables.
   if (!opts || opts.ensureSchema !== false) await ensureSchema();
-  const [user] = await db.select().from(schema.users).where(eq(schema.users.id, id));
-  return user;
+  const run = () => db.select().from(schema.users).where(eq(schema.users.id, id));
+  let rows;
+  try {
+    rows = await run();
+  } catch (err) {
+    // Hot reads skip the DDL; a missing table or column self-heals once.
+    if (opts && opts.ensureSchema === false && err && (err.code === '42P01' || err.code === '42703')) {
+      await ensureSchema();
+      rows = await run();
+    } else throw err;
+  }
+  return rows[0];
 }
 
 async function setAIDataConsent(userId, allowed) {
@@ -312,11 +322,20 @@ async function mergeProfileFilters(userId, merge) {
   });
 }
 
-async function getProfile(userId) {
-  await ensureSchema();
+async function getProfile(userId, opts) {
+  if (!opts || opts.ensureSchema !== false) await ensureSchema();
   // Lowest id first, the same row every write targets (old duplicate rows read deterministically).
-  const [profile] = await db.select().from(schema.userProfiles).where(eq(schema.userProfiles.userId, userId)).orderBy(schema.userProfiles.id).limit(1);
-  return profile;
+  const run = () => db.select().from(schema.userProfiles).where(eq(schema.userProfiles.userId, userId)).orderBy(schema.userProfiles.id).limit(1);
+  let rows;
+  try {
+    rows = await run();
+  } catch (err) {
+    if (opts && opts.ensureSchema === false && err && (err.code === '42P01' || err.code === '42703')) {
+      await ensureSchema();
+      rows = await run();
+    } else throw err;
+  }
+  return rows[0];
 }
 
 // Meal logging operations
