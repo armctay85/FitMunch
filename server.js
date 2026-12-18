@@ -1046,12 +1046,6 @@ app.post('/api/coach/checkout', async (req, res) => {
     const authHeader = req.headers.authorization || '';
     if (authHeader.startsWith('Bearer ')) {
       const decoded = requireAuthUser(req);
-      if (decoded.role !== 'pt') {
-        return res.status(403).json({
-          success: false,
-          error: 'Coach plans are only available for trainer accounts.',
-        });
-      }
       const { storage, user, checkoutSmokeFallback } = await loadCheckoutUser(decoded);
       const { eq } = require('drizzle-orm');
       const result = await storage.withStripeCustomerLock(`user:${user.id}`, async () => {

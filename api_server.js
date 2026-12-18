@@ -656,16 +656,11 @@ router.post('/auth/register', async (req, res) => {
 
     const passwordHash = await bcrypt.hash(password, SALT_ROUNDS);
 
-    // Consumer-first default (Drew 2026-07): organic SEO/IG traffic is everyday Aussies.
-    // Only mark PT when explicitly requested (plan=starter / role=pt) or invite flow.
+    // Every public registration starts as 'client'. Role, accountType and plan in the
+    // body are ignored. The only promotion to 'pt' is updateUserCoachBilling after a
+    // confirmed Stripe coach subscription (trial or active). Invites also stay 'client'.
     let role = 'client';
     let ptId = null;
-    const wantPt =
-      req.body.role === 'pt' ||
-      req.body.accountType === 'pt' ||
-      ['starter', 'pro'].includes(req.body.plan) ||
-      isCoachPlan(req.body.plan);
-    if (wantPt) role = 'pt';
     if (req.body.inviteToken) {
       try {
         const invite = await _pool.query(
@@ -876,6 +871,51 @@ router.post('/auth/resend-verification', authMiddleware, async (req, res) => {
   }
 });
 
+// Link an existing, password-verified account to the coach who sent an invite.
+// Same rules as registration: valid, unaccepted, unexpired invite, then the coach gate.
+// Never throws: login must still succeed, so every failure is a user-facing message.
+async function linkExistingUserToInvite(userId, role, inviteToken) {
+  const fail = (error) => ({ linked: false, error });
+  try {
+    if (typeof inviteToken !== 'string' || !inviteToken || inviteToken.length > 200) {
+      return fail('This invite link is not valid. Ask your coach for a new one.');
+    }
+    const invite = await _pool.query('SELECT * FROM client_invitations WHERE token=$1', [inviteToken]);
+    const row = invite.rows[0];
+    if (!row) return fail('This invite link is not valid. Ask your coach for a new one.');
+    if (String(row.pt_id) === String(userId)) return fail('You cannot accept your own invite.');
+    const existing = await _pool.query('SELECT pt_id FROM pt_clients WHERE client_id=$1', [userId]);
+    const linkedIds = existing.rows.map((r) => String(r.pt_id));
+    const sameCoach = linkedIds.includes(String(row.pt_id));
+    if (row.accepted && !sameCoach) {
+      return fail('This invite has already been used. Ask your coach for a new one.');
+    }
+    if (!row.accepted && new Date(row.expires_at) <= new Date()) {
+      return fail('This invite has expired. Ask your coach for a new one.');
+    }
+    if (role === 'pt') {
+      return fail('Trainer accounts cannot join a coach as a client.');
+    }
+    if (sameCoach) return { linked: true };
+    if (linkedIds.length) {
+      return fail('Your account is already linked to a different coach.');
+    }
+    const gate = await coachGateForPt(row.pt_id);
+    if (!gate.allowed) {
+      return fail('This coach cannot take on more clients right now. Ask your coach to get in touch.');
+    }
+    await _pool.query(
+      'INSERT INTO pt_clients (pt_id, client_id) VALUES ($1, $2) ON CONFLICT DO NOTHING',
+      [row.pt_id, userId]
+    );
+    await _pool.query('UPDATE client_invitations SET accepted=TRUE WHERE token=$1', [inviteToken]);
+    return { linked: true };
+  } catch (e) {
+    console.warn('[login] invite link failed (non-fatal):', e.message);
+    return fail('We could not link your coach invite. Please try the link again.');
+  }
+}
+
 // POST /api/auth/login
 router.post('/auth/login', async (req, res) => {
   try {
@@ -910,7 +950,10 @@ router.post('/auth/login', async (req, res) => {
     } catch (e) {
       console.warn('[login] last login time update failed');
     }
-    res.json({ success: true, token, user: { id: user.id, name: user.name, email: user.email, subscriptionTier: effectiveTier(user), role } });
+    const payload = { success: true, token, user: { id: user.id, name: user.name, email: user.email, subscriptionTier: effectiveTier(user), role } };
+    // Only reached after bcrypt verified the password.
+    if (body.inviteToken) payload.invite = await linkExistingUserToInvite(user.id, role, body.inviteToken);
+    res.json(payload);
   } catch (err) {
     console.error('Login error');
     res.status(500).json({ success: false, error: 'Login failed. Please try again.' });
@@ -1086,8 +1129,8 @@ router.get('/coach/billing-status', async (req, res) => {
       return res.status(401).json({ success: false, error: 'Authentication required.' });
     }
     if (!decoded || !decoded.userId) return res.status(401).json({ success: false, error: 'Authentication required.' });
-    if (decoded.role !== 'pt') return res.status(403).json({ success: false, error: 'Trainer accounts only.' });
-    // Role from the users row too, so a demoted trainer with an unexpired token is refused.
+    // Role comes from the users row only. A token issued before a Coach subscription was
+    // confirmed carries role 'client', and a demoted trainer's old token must still be refused.
     const userRow = await _pool.query('SELECT settings, role FROM users WHERE id=$1', [decoded.userId]);
     if (!userRow.rows[0] || userRow.rows[0].role !== 'pt') {
       return res.status(403).json({ success: false, error: 'Trainer accounts only.' });

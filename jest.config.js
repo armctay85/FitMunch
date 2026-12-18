@@ -112,6 +112,7 @@ module.exports = {
     '**/test_resend_inbound.js',
     '**/test_resend_inbound_pg.js',
     '**/test_coach_billing.js',
+    '**/test_coach_live_walk_fixes.js',
     '**/test_comp_expiry.js',
     '**/test_ios_store_art.js',
     '**/test_pre_asc_gate.js',

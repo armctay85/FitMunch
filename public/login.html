@@ -915,11 +915,24 @@ input{border-radius:12px;min-height:48px}
  authInFlight = true;
  setLoading('login-btn', true);
  try {
- const r = await fetch('/api/auth/login', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ email, password }) });
+ const inviteToken = new URLSearchParams(window.location.search).get('invite');
+ const r = await fetch('/api/auth/login', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ email, password, ...(inviteToken ? { inviteToken } : {}) }) });
  const data = await parseApiJson(r);
  if (!data.success) { showError('login-error', data.error || 'Login failed.'); return; }
  localStorage.setItem('fm_token', data.token);
  localStorage.setItem('fm_user', JSON.stringify(data.user));
+ if (inviteToken && data.invite && data.invite.linked === false) {
+  // Signed in, but the coach invite did not link. Say why and let the user continue.
+  showError('login-error', (data.invite.error || 'We could not link your coach invite.') + ' You are signed in.');
+  const cont = document.createElement('button');
+  cont.type = 'button';
+  cont.className = 'btn';
+  cont.textContent = 'Continue';
+  cont.onclick = async () => { cont.disabled = true; try { await redirectAfterAuth(data.token); } catch (error) { showError('login-error', error.message || 'Could not continue.'); cont.disabled = false; } };
+  document.getElementById('login-error').appendChild(document.createElement('br'));
+  document.getElementById('login-error').appendChild(cont);
+  return;
+ }
  showSuccess('login-success', pendingClaim ? 'Logged in. Confirm the purchase below.' : (plan ? 'Logged in! Opening secure card payment...' : 'Logged in! Redirecting...'));
  await redirectAfterAuth(data.token);
  } catch (error) { showError('login-error', error.message || 'Network error. Please try again.'); }

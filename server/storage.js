@@ -127,7 +127,22 @@ async function updateUserCoachBilling(userId, coach, existingSettings) {
       updatedAt: new Date(),
     })
     .where(eq(schema.users.id, userId));
+  // A confirmed Coach subscription (trial or active) makes the account a trainer.
+  if (settings.coach.tier === 'trial' || settings.coach.tier === 'active') {
+    await promoteUserToPt(userId);
+  }
   return settings.coach;
+}
+
+// Promote a client (or unset role) to 'pt'. Never demotes: pt, admin and any other role are left alone.
+// role is a raw SQL column (not in the drizzle schema), so this goes through the pool.
+async function promoteUserToPt(userId) {
+  const result = await pool.query(
+    `UPDATE users SET role = 'pt', updated_at = NOW()
+     WHERE id = $1 AND (role IS NULL OR role = 'client')`,
+    [userId]
+  );
+  return (result && result.rowCount) > 0;
 }
 
 const memoryConsumerBilling = new Map();
@@ -516,6 +531,7 @@ module.exports = {
   updateUserSubscription,
   setAIDataConsent,
   updateUserCoachBilling,
+  promoteUserToPt,
   rememberConsumerBilling,
   consumerBillingFromUser,
   effectiveTier,

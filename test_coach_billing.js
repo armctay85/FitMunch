@@ -527,15 +527,15 @@ describe('Coach checkout trial', () => {
     });
   });
 
-  test('a client account cannot open Coach checkout', async () => {
-    const token = jwt.sign({ userId: 'c-1', role: 'client' }, jwtSecret());
+  test('a client account can open Coach checkout (role becomes pt only after Stripe confirms)', async () => {
+    const token = jwt.sign({ userId: 'pt-1', email: 'pt@example.com', role: 'client' }, jwtSecret());
     const res = await request(app)
       .post('/api/coach/checkout')
       .set('Authorization', `Bearer ${token}`)
       .send({ plan: 'coach-39' })
-      .expect(403);
-    expect(res.body.error).toMatch(/trainer/i);
-    expect(mockStripe.rawRequest).not.toHaveBeenCalled();
+      .expect(200);
+    expect(res.body.url).toContain('checkout.stripe.com');
+    expect(mockStripe.rawRequest.mock.calls[0][2].line_items[0].price).toBe(COACH_39);
   });
 
   test('consumer checkout rejects a Coach plan', async () => {
@@ -666,9 +666,15 @@ describe('GET /api/coach/billing-status', () => {
     expect(res.status).toBe(401);
   });
   test('client role => 403', async () => {
-    const t = jwt.sign({ userId: 'c-1', role: 'client' }, jwtSecret());
-    const res = await request(app).get('/api/coach/billing-status').set('Authorization', `Bearer ${t}`);
-    expect(res.status).toBe(403);
+    const { Pool } = require('pg');
+    const spy = jest.spyOn(Pool.prototype, 'query').mockImplementation(async () => ({ rows: [{ settings: {}, role: 'client' }] }));
+    try {
+      const t = jwt.sign({ userId: 'c-1', role: 'client' }, jwtSecret());
+      const res = await request(app).get('/api/coach/billing-status').set('Authorization', `Bearer ${t}`);
+      expect(res.status).toBe(403);
+    } finally {
+      spy.mockRestore();
+    }
   });
   test.each([
     ['garbage token', 'Bearer not-a-jwt'],
