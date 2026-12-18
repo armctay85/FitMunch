@@ -26,6 +26,7 @@ module.exports = {
 
     '**/test_welcome_verify.js',
     '**/test_public_hygiene.js',
+    '**/test_public_placeholder_client.js',
     '**/test_ai_credit_check.js',
     '**/test_smoke_exempt_routes.js',
     '**/test_fm_storage.js',
@@ -120,6 +121,7 @@ module.exports = {
     '**/test_ios_privacy_manifest.js',
     '**/test_ai_data_consent.js',
     '**/test_ai_client.js',
+    '**/test_ai_weekly_timeout.js',
     '**/test_ai_error_log.js',
     '**/test_ai_anthropic_history.js',
     '**/test_ai_tokens.js',

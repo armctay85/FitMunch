@@ -2830,13 +2830,18 @@ Write a weekly review as JSON only, no markdown:
 }
 Cite the calorie and protein targets. Do not award a win for showing up, opening the app, or asking for a review.`;
 
-    const callReview = (extra, budgetMs) => aiClient.chatJson({
+    // Unfiltered path only: xAI may wait up to 55s; the 75s chain budget leaves
+    // at most one 20s fallback, keeping the total well under Vercel's 90s.
+    const WEEKLY_REVIEW_TIMEOUT_MS = 55000;
+    const WEEKLY_REVIEW_BUDGET_MS = 75000;
+    const callReview = (extra, budgetMs, timeoutMs) => aiClient.chatJson({
       system: extra ? `${system}\n\n${extra}` : system,
       messages: [{ role: 'user', content: prompt }],
       maxTokens: 1500,
       temperature: 0.7,
       route: '/ai/weekly-review',
       ...(budgetMs ? { budgetMs } : {}),
+      ...(timeoutMs ? { timeoutMs } : {}),
     });
 
     if (filteredReview) {
@@ -2865,7 +2870,7 @@ Cite the calorie and protein targets. Do not award a win for showing up, opening
       : Promise.resolve(false));
     let r;
     try {
-      r = await callReview();
+      r = await callReview(undefined, WEEKLY_REVIEW_BUDGET_MS, WEEKLY_REVIEW_TIMEOUT_MS);
     } catch (callErr) {
       await refundWeekly();
       throw callErr;
