@@ -15,7 +15,7 @@
 <link rel="preload" href="/fonts/literata-400.woff2" as="font" type="font/woff2" crossorigin/>
 <link rel="stylesheet" href="/css/fm-fonts.css?v=b02c36607739"/>
 <link rel="stylesheet" href="/css/fm-tokens.css?v=39dcf7777ed5"/>
-<script src="/js/chart.umd.min.js?v=84d0e233daba"></script>
+<script src="/js/chart.umd.min.js?v=84d0e233daba" defer></script>
 <script src="/js/fm-body-fat.js?v=14ebdf50dca2"></script>
 <script src="/js/fm-targets.js?v=1b151ef97c15"></script>
 <script src="/js/fm-item-name.js?v=e88e8ebb27f3"></script>
@@ -3297,6 +3297,8 @@ async function loadPortalHome() {
  }
  const readFiltersEpoch = () => (typeof filtersEpoch === 'number' ? filtersEpoch : 0);
  const filtersEpochAtStart = readFiltersEpoch();
+ // Start the meal-plans read now so it runs alongside /portal/me. loadHomeWeek takes it once.
+ try { S.mealPlansPrefetch = { ticket, at: Date.now(), p: Promise.resolve(readMealPlans()) }; } catch (_) { S.mealPlansPrefetch = null; }
  const profP = API('/user/profile/' + S.user.id).then((prof) => {
   if (ticket !== portalHomeTicket) return;
   if (prof && prof.success && prof.profile) {
@@ -3329,6 +3331,8 @@ async function loadPortalHome() {
   paintPortalLoadError();
  });
  await Promise.all([profP, portalP]);
+ // Drop an unused prefetch (error or superseded load) so a later load never reuses it.
+ if (S.mealPlansPrefetch && S.mealPlansPrefetch.ticket === ticket) S.mealPlansPrefetch = null;
  async function paintPortalPayload(r, ticket) {
   if (ticket !== portalHomeTicket) return;
   if (!r || r.success !== true || !Array.isArray(r.recentMeals)) {
@@ -4714,7 +4718,10 @@ async function loadHomeWeek() {
  const ticket = ++S_homeWeekReq;
  showHomeWeekSkeleton(box);
  paintHomeMealCard('loading');
- const parsed = await readMealPlans();
+ const pre = S.mealPlansPrefetch;
+ S.mealPlansPrefetch = null;
+ const usePre = pre && pre.ticket === portalHomeTicket && Date.now() - pre.at < 20000;
+ const parsed = await (usePre ? pre.p : readMealPlans());
  if (ticket !== S_homeWeekReq) return;
  const kind = parsed.kind === 'ok' ? 'ok' : (parsed.kind === 'empty' ? 'empty' : 'error');
  if (kind === 'error') { showHomeWeekError(box); S_homeWeek = null; paintHomeMealCard('error'); return false; }
