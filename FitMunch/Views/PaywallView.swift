@@ -192,9 +192,8 @@ struct PaywallView: View {
     @ViewBuilder
     private var pricingSection: some View {
         if !plans.isEmpty {
-            // Side by side saves one card of height. fixedSize keeps the pinned block
-            // at the tallest card, so the equal-height cards cannot grow to fill the inset.
-            HStack(alignment: .top, spacing: 8) {
+            // Annual above monthly. Each card is a short full width row to keep the pinned block low.
+            VStack(spacing: 4) {
                 ForEach(displayPlans) { plan in
                     PackageCard(
                         plan: plan,
@@ -205,7 +204,6 @@ struct PaywallView: View {
                     )
                 }
             }
-            .fixedSize(horizontal: false, vertical: true)
             .accessibilityElement(children: .contain)
             .accessibilityIdentifier("paywall-plans")
         }
@@ -490,48 +488,43 @@ private struct PackageCard: View {
 
     var body: some View {
         Button(action: action) {
-            VStack(alignment: .leading, spacing: 4) {
-                // Half width on a phone. If title, badge and check do not fit on one
-                // line, the badge drops below the title instead of truncating it.
-                ViewThatFits(in: .horizontal) {
-                    HStack(alignment: .firstTextBaseline, spacing: 6) {
-                        titleText
-                        Spacer(minLength: 0)
-                        if isAnnual { bestValueBadge }
-                        checkmark
-                    }
-                    VStack(alignment: .leading, spacing: 4) {
-                        HStack(alignment: .firstTextBaseline) {
-                            titleText
-                            Spacer(minLength: 0)
-                            checkmark
-                        }
-                        if isAnnual { bestValueBadge }
-                    }
-                }
-                // One line, scaled down, so a long price cannot grow the pinned block.
-                Text(priceLine)
-                    .font(.title3.weight(.bold))
-                    .lineLimit(1)
-                    .minimumScaleFactor(0.8)
-                    .accessibilityIdentifier("paywall-price-\(plan.id)")
-                if let perWeek {
-                    Text(perWeek)
-                        .font(.subheadline.weight(.semibold))
-                        .foregroundColor(Theme.secondaryText)
+            VStack(alignment: .leading, spacing: 0) {
+                HStack(alignment: .firstTextBaseline, spacing: 6) {
+                    titleText
+                    if isAnnual { bestValueBadge }
+                    checkmark
+                    Spacer(minLength: 4)
+                    // One line, scaled down, so a long price cannot grow the pinned block.
+                    Text(priceLine)
+                        .font(.headline.weight(.bold))
                         .lineLimit(1)
-                        .minimumScaleFactor(0.8)
-                        .accessibilityIdentifier("paywall-per-week-\(plan.id)")
+                        .minimumScaleFactor(0.7)
+                        .accessibilityIdentifier("paywall-price-\(plan.id)")
                 }
-                if let savingsPercent {
-                    Text("Save \(savingsPercent)%")
-                        .font(.subheadline.weight(.semibold))
-                        .foregroundColor(Theme.buttonGreen)
-                        .accessibilityIdentifier("paywall-save-\(plan.id)")
+                if perWeek != nil || savingsPercent != nil {
+                    HStack(spacing: 8) {
+                        if let perWeek {
+                            Text(perWeek)
+                                .font(.footnote.weight(.semibold))
+                                .foregroundColor(Theme.secondaryText)
+                                .lineLimit(1)
+                                .minimumScaleFactor(0.7)
+                                .accessibilityIdentifier("paywall-per-week-\(plan.id)")
+                        }
+                        if let savingsPercent {
+                            Text("Save \(savingsPercent)%")
+                                .font(.footnote.weight(.semibold))
+                                .foregroundColor(Theme.buttonGreen)
+                                .lineLimit(1)
+                                .accessibilityIdentifier("paywall-save-\(plan.id)")
+                        }
+                        Spacer(minLength: 0)
+                    }
                 }
             }
-            .padding(8)
-            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+            .padding(.horizontal, 12)
+            .padding(.vertical, 6)
+            .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
             .background(isSelected ? Theme.brandGreenSoft : Theme.fmSurface)
             .clipShape(RoundedRectangle(cornerRadius: 16, style: .continuous))
             .overlay(
@@ -555,10 +548,10 @@ private struct PackageCard: View {
 
     private var bestValueBadge: some View {
         Text("Best value")
-            .font(.footnote.weight(.semibold))
+            .font(.caption.weight(.semibold))
             .lineLimit(1)
             .padding(.horizontal, 8)
-            .padding(.vertical, 2)
+            .padding(.vertical, 1)
             .background(Color(red: 214.0 / 255, green: 235.0 / 255, blue: 221.0 / 255))
             .foregroundStyle(Color(red: 15.0 / 255, green: 95.0 / 255, blue: 46.0 / 255))
             .clipShape(RoundedRectangle(cornerRadius: 8, style: .continuous))
@@ -644,7 +637,7 @@ private struct BenefitRow: View {
             Spacer(minLength: 0)
         }
         // Not tappable, so no 44pt target needed.
-        .frame(minHeight: 32)
+        .frame(minHeight: 28)
         .accessibilityElement(children: .combine)
         .accessibilityIdentifier(identifier)
     }
