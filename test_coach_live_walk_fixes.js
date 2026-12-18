@@ -274,7 +274,9 @@ describe('Defect 3: diet filter save UI', () => {
 
   test('saves are serialised and a stale profile read is ignored via filtersEpoch', () => {
     expect(html).toMatch(/while \(dietSaveBusy\)/);
-    expect(html).toMatch(/if \(filtersEpoch === filtersEpochAtStart\)/);
+    expect(html).toMatch(/if \((filtersEpoch|readFiltersEpoch\(\)) === filtersEpochAtStart\)/);
+    // loadPortalHome reads the epoch safely so the portal home test sandbox (no filtersEpoch) does not throw.
+    expect(html).toMatch(/typeof filtersEpoch === 'number' \? filtersEpoch : 0/);
     for (const fn of ['toggleDietTag', 'addTypedAllergy']) {
       const body = html.slice(html.indexOf(`function ${fn}(`)).split(/\n\}\n/)[0];
       expect(body).toMatch(/filtersEpoch\+\+/);

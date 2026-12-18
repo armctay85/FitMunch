@@ -3295,11 +3295,12 @@ async function loadPortalHome() {
   const planBody = document.getElementById('portal-plan-body');
   if (planBody && currentView === 'portal-plan') planBody.innerHTML = '<div style="padding:20px;text-align:center"><div class="loader"></div></div>';
  }
- const filtersEpochAtStart = filtersEpoch;
+ const readFiltersEpoch = () => (typeof filtersEpoch === 'number' ? filtersEpoch : 0);
+ const filtersEpochAtStart = readFiltersEpoch();
  const profP = API('/user/profile/' + S.user.id).then((prof) => {
   if (ticket !== portalHomeTicket) return;
   if (prof && prof.success && prof.profile) {
-   if (filtersEpoch === filtersEpochAtStart) {
+   if (readFiltersEpoch() === filtersEpochAtStart) {
     rememberProfileFilters(prof.profile);
     prefillDietTags(prof.profile.dietaryPreferences);
    }
