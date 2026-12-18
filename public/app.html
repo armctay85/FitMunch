@@ -2238,6 +2238,16 @@ async function paintAccountTrial(user, opts) {
  const upgrade = document.getElementById('btn-upgrade');
  if (upgrade) upgrade.style.display = free ? '' : 'none';
 }
+// Reads the role claim from the JWT payload as a prefetch hint only. Never used for auth or routing.
+function tokenRoleHint(token) {
+ try {
+  const part = String(token).split('.')[1];
+  if (!part) return null;
+  const b64 = part.replace(/-/g, '+').replace(/_/g, '/');
+  const payload = JSON.parse(atob(b64 + '==='.slice((b64.length + 3) % 4)));
+  return (payload && payload.role) || 'client';
+ } catch (_) { return null; }
+}
 async function boot() {
  if (!S.token) {
   if (location.hash === '#billing') window.location.replace('/login.html?next=billing');
@@ -2259,8 +2269,14 @@ async function boot() {
   returnKind = 'cancelled';
   window.history.replaceState({}, '', '/app.html');
  }
+ // Start the Home reads now for client tokens so they overlap /auth/me. The token role is only a hint;
+ // /auth/me stays the sole authority for S.role and drops these prefetches if it disagrees.
+ if (params.get('subscribed') !== '1' && tokenRoleHint(S.token) !== 'pt') {
+  S.bootPortalPrefetch = { p: API('/portal/me').then((r) => ({ ok: true, data: r }), (err) => ({ ok: false, err })) };
+  S.bootMealPlansPrefetch = { p: Promise.resolve().then(() => readMealPlans()).catch(() => ({ kind: 'error' })) };
+ }
  const me = await API('/auth/me');
- if (!me.success) { logout(); return; }
+ if (!me.success) { S.bootPortalPrefetch = null; S.bootMealPlansPrefetch = null; logout(); return; }
  if (params.get('cancelIntent') === '1') {
   API('/retention/cancel-intent', { method: 'POST', body: '{}' }).catch(() => {
    console.error('[retention-nudges] cancel intent failed');
@@ -2269,6 +2285,7 @@ async function boot() {
  }
  S.user = me.user;
  S.role = me.user.role || 'client';
+ if (S.role !== 'client') { S.bootPortalPrefetch = null; S.bootMealPlansPrefetch = null; }
  if (returnSync && returnSync.status === 'trialing' && returnSync.trialEndsAt) {
   me.user.subscriptionStatus = 'trialing';
   me.user.trialEndsAt = returnSync.trialEndsAt;
@@ -2312,6 +2329,8 @@ async function boot() {
 }
 
 function logout() {
+ S.bootPortalPrefetch = null;
+ S.bootMealPlansPrefetch = null;
  localStorage.removeItem('fm_token');
  window.location.href = '/login.html';
 }
@@ -3298,7 +3317,13 @@ async function loadPortalHome() {
  const readFiltersEpoch = () => (typeof filtersEpoch === 'number' ? filtersEpoch : 0);
  const filtersEpochAtStart = readFiltersEpoch();
  // Start the meal-plans read now so it runs alongside /portal/me. loadHomeWeek takes it once.
- try { S.mealPlansPrefetch = { ticket, at: Date.now(), p: Promise.resolve(readMealPlans()) }; } catch (_) { S.mealPlansPrefetch = null; }
+ if (S.bootMealPlansPrefetch) {
+  const bootMp = S.bootMealPlansPrefetch;
+  S.bootMealPlansPrefetch = null;
+  S.mealPlansPrefetch = { ticket, at: Date.now(), p: bootMp.p };
+ } else {
+  try { S.mealPlansPrefetch = { ticket, at: Date.now(), p: Promise.resolve(readMealPlans()) }; } catch (_) { S.mealPlansPrefetch = null; }
+ }
  const profP = API('/user/profile/' + S.user.id).then((prof) => {
   if (ticket !== portalHomeTicket) return;
   if (prof && prof.success && prof.profile) {
@@ -3326,7 +3351,18 @@ async function loadPortalHome() {
   profileHomeTicket = ticket;
   maybePromptGoals(ticket);
  });
- const portalP = API('/portal/me').then((r) => paintPortalPayload(r, ticket)).catch(() => {
+ let portalFetch;
+ if (S.bootPortalPrefetch) {
+  const bootPortal = S.bootPortalPrefetch;
+  S.bootPortalPrefetch = null;
+  portalFetch = bootPortal.p.then((res) => {
+   if (!res || !res.ok) throw (res && res.err) || new Error('portal_prefetch_failed');
+   return paintPortalPayload(res.data, ticket);
+  });
+ } else {
+  portalFetch = API('/portal/me').then((r) => paintPortalPayload(r, ticket));
+ }
+ const portalP = portalFetch.catch(() => {
   if (ticket !== portalHomeTicket) return;
   paintPortalLoadError();
  });
@@ -3344,6 +3380,10 @@ async function loadPortalHome() {
   setHomeRetry(false);
   setHomeStaleNote(false);
   S.portalData = r;
+  if (r.profile && r.profile.targetCalories && !(S.goals && S.goals.targetCalories)) {
+   S.goals = { fitnessGoal: r.profile.fitnessGoal, targetCalories: r.profile.targetCalories, targetProtein: r.profile.targetProtein, targetCarbs: r.profile.targetCarbs, targetFat: r.profile.targetFat };
+   renderGoalTargets();
+  }
   if (r.pt) {
    document.getElementById('portal-pt-name').textContent = 'Managed by ' + r.pt.name;
   } else {
@@ -3383,6 +3423,7 @@ async function loadPortalHome() {
   const cta = document.getElementById('pm-cals-cta');
   if (cta) cta.style.display = S.goals?.targetCalories ? 'none' : '';
   const planPaint = currentView === 'portal-plan' ? renderPortalPlan() : null;
+  if (!(S.goals && S.goals.targetCalories) && r.profile === undefined) await profP;
   await loadHomeWeek();
   if (planPaint) await planPaint;
   const coachCard = document.getElementById('ai-coach-card');
@@ -3758,14 +3799,55 @@ async function loadProgressLog() {
  const deltaHdr = document.getElementById('progress-weight-delta');
  if (deltaHdr) { deltaHdr.textContent=(delta>0?'+':'')+delta+'kg'; deltaHdr.style.color=delta<=0?'#22c55e':'#ef4444'; }
 
- if (typeof Chart !== 'undefined') {
+ renderProgressCharts(allProg);
+ // Chart.js is deferred: if it has not run yet, draw once when its script finishes loading.
+ if (typeof Chart === 'undefined' && !window._fmChartLoadBound) {
+  const chartScript = document.querySelector('script[src*="/js/chart.umd.min.js"]');
+  if (chartScript) {
+   window._fmChartLoadBound = true;
+   chartScript.addEventListener('load', () => {
+    window._fmChartLoadBound = false;
+    if (typeof Chart !== 'undefined' && Array.isArray(window._lastProgressData)) renderProgressCharts(window._lastProgressData);
+   }, { once: true });
+   // The script may have finished between the first check and the bind: re-check now.
+   if (typeof Chart !== 'undefined' && Array.isArray(window._lastProgressData)) renderProgressCharts(window._lastProgressData);
+  }
+ }
+ } else {
+ // Charts need 2+ weight points; empty hero only when ZERO measurements exist.
+ document.getElementById('progress-charts-area').style.display='none';
+ document.getElementById('progress-empty-state').style.display = allProg.length ? 'none' : 'block';
+ document.getElementById('progress-share-btn').style.display='none';
+ }
+ el.innerHTML = renderProgressRows(allProg);
+}
+// Draws the weight and body-fat charts. Safe to call before Chart.js has loaded (it just returns).
+function renderProgressCharts(allProg) {
+ const withWeight = (allProg || []).filter(p => p.weight && parseFloat(p.weight) > 0);
+ if (withWeight.length < 2) return;
+ const sorted = [...withWeight].sort((a,b) => new Date(a.date)-new Date(b.date));
+ const labels = sorted.map(p => new Date(p.date).toLocaleDateString('en-AU',{day:'numeric',month:'short'}));
+ const weights = sorted.map(p => parseFloat(p.weight));
+ if (typeof Chart === 'undefined') return;
+ // A chart made while its canvas had zero size (or was just shown) repaints at the real size next frame.
+ const repaintChartNextFrame = (key) => {
+  const chart = window[key];
+  const raf = window.requestAnimationFrame ? (f) => window.requestAnimationFrame(f) : (f) => setTimeout(f, 0);
+  raf(() => {
+   if (window[key] !== chart || !chart) return;
+   chart.resize();
+   chart.update('none');
+  });
+ };
+ {
  const wctx = document.getElementById('weightChart').getContext('2d');
  if (window._weightChart) window._weightChart.destroy();
  window._weightChart = new Chart(wctx, {
  type:'line',
- data:{ labels, datasets:[{ data:weights, borderColor:'#22c55e', backgroundColor:'rgba(34,197,94,.08)', fill:true, tension:0.4, pointRadius:5, pointBackgroundColor:'#16a34a', borderWidth:2.5 }] },
- options:{ responsive:true, plugins:{legend:{display:false},tooltip:{callbacks:{label:ctx=>ctx.parsed.y+'kg'}}}, scales:{y:{grid:{color:'rgba(0,0,0,.05)'},ticks:{font:{size:11},callback:v=>v+'kg'}},x:{grid:{display:false},ticks:{font:{size:10},maxTicksLimit:8}}} }
+ data:{ labels, datasets:[{ data:weights, showLine:true, borderColor:'#22c55e', backgroundColor:'rgba(34,197,94,.08)', fill:true, tension:0.4, pointRadius:5, pointBackgroundColor:'#16a34a', borderWidth:2.5 }] },
+ options:{ responsive:true, animation:false, plugins:{legend:{display:false},tooltip:{callbacks:{label:ctx=>(Math.round(Number(ctx.parsed.y)*10)/10)+'kg'}}}, scales:{y:{grid:{color:'rgba(0,0,0,.05)'},ticks:{font:{size:11},callback:v=>(Math.round(Number(v)*10)/10)+'kg'}},x:{grid:{display:false},ticks:{font:{size:10},maxTicksLimit:8}}} }
  });
+ repaintChartNextFrame('_weightChart');
 
  const bfData = sorted.filter(p => window.fmBodyFat.bodyFatValue(p) != null);
  if (bfData.length >= 2) {
@@ -3774,19 +3856,16 @@ async function loadProgressLog() {
  if (window._bfChart) window._bfChart.destroy();
  window._bfChart = new Chart(bfctx, {
  type:'line',
- data:{ labels:bfData.map(p=>new Date(p.date).toLocaleDateString('en-AU',{day:'numeric',month:'short'})), datasets:[{ data:window.fmBodyFat.bodyFatChartSeries(bfData), borderColor:'#f59e0b', backgroundColor:'rgba(245,158,11,.08)', fill:true, tension:0.4, pointRadius:5, pointBackgroundColor:'#d97706', borderWidth:2.5 }] },
- options:{ responsive:true, plugins:{legend:{display:false},tooltip:{callbacks:{label:ctx=>ctx.parsed.y+'%'}}}, scales:{y:{grid:{color:'rgba(0,0,0,.05)'},ticks:{font:{size:11},stepSize:0.1,callback:v=>{var n=Math.round(Number(v)*10)/10;return n+'%';}}},x:{grid:{display:false},ticks:{font:{size:10}}}} }
+ data:{ labels:bfData.map(p=>new Date(p.date).toLocaleDateString('en-AU',{day:'numeric',month:'short'})), datasets:[{ data:window.fmBodyFat.bodyFatChartSeries(bfData), showLine:true, borderColor:'#f59e0b', backgroundColor:'rgba(245,158,11,.08)', fill:true, tension:0.4, pointRadius:5, pointBackgroundColor:'#d97706', borderWidth:2.5 }] },
+ options:{ responsive:true, animation:false, plugins:{legend:{display:false},tooltip:{callbacks:{label:ctx=>ctx.parsed.y+'%'}}}, scales:{y:{grid:{color:'rgba(0,0,0,.05)'},ticks:{font:{size:11},stepSize:0.1,callback:v=>{var n=Math.round(Number(v)*10)/10;return n+'%';}}},x:{grid:{display:false},ticks:{font:{size:10}}}} }
  });
+ repaintChartNextFrame('_bfChart');
  }
  }
- } else {
- // Charts need 2+ weight points; empty hero only when ZERO measurements exist.
- document.getElementById('progress-charts-area').style.display='none';
- document.getElementById('progress-empty-state').style.display = allProg.length ? 'none' : 'block';
- document.getElementById('progress-share-btn').style.display='none';
- }
+}
 
- el.innerHTML = allProg.length ? allProg.slice(0,30).map(p=>`
+function renderProgressRows(allProg) {
+ return allProg.length ? allProg.slice(0,30).map(p=>`
  <div style="display:flex;flex-wrap:wrap;align-items:center;gap:12px;padding:12px 14px;border-bottom:1px solid var(--border)">
  <span style="font-size:.75rem;color:var(--text3);min-width:80px">${new Date(p.date).toLocaleDateString('en-AU',{day:'numeric',month:'short',year:'2-digit'})}</span>
  ${p.weight?`<span class="tag tag-green">${escapeHtml(p.weight)}kg</span>`:''}

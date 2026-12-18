@@ -186,6 +186,7 @@ module.exports = {
     '**/test_eqa_itemk_no_live_static.js',
     '**/test_pricing_yearly_deeplink.js',
     '**/test_app_home_paint.js',
+    '**/test_home_latency_fix.js',
   ],
   testPathIgnorePatterns: ['/node_modules/', '/dist/'],
   collectCoverage: true,
