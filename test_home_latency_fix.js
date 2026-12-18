@@ -80,6 +80,28 @@ describe('storage: getUserById and getProfile', () => {
     expect(ensureSchema).toHaveBeenCalledTimes(1);
   });
 
+  const drizzleErr = (code) => Object.assign(new Error('Failed query'), {
+    cause: Object.assign(new Error('relation does not exist'), { code }),
+  });
+
+  test.each([
+    ['getUserById', '42P01'],
+    ['getUserById', '42703'],
+    ['getProfile', '42P01'],
+    ['getProfile', '42703'],
+  ])('%s self-heals once on a drizzle-wrapped %s', async (fn, code) => {
+    queue.push(drizzleErr(code), [{ id: 'healed' }]);
+    const row = await storage[fn]('x', { ensureSchema: false });
+    expect(row).toEqual({ id: 'healed' });
+    expect(ensureSchema).toHaveBeenCalledTimes(1);
+  });
+
+  test.each(['getUserById', 'getProfile'])('%s rethrows a drizzle-wrapped error with another code', async (fn) => {
+    queue.push(drizzleErr('23505'));
+    await expect(storage[fn]('x', { ensureSchema: false })).rejects.toMatchObject({ cause: { code: '23505' } });
+    expect(ensureSchema).not.toHaveBeenCalled();
+  });
+
   test.each(['getUserById', 'getProfile'])('%s does not retry other errors or a second failure', async (fn) => {
     queue.push(pgErr('57014'));
     await expect(storage[fn]('x', { ensureSchema: false })).rejects.toMatchObject({ code: '57014' });
@@ -177,10 +199,10 @@ describe('app.html progress charts', () => {
 
   test('renderProgressCharts draws the weight and body-fat charts', () => {
     const calls = [];
-    function Chart(ctx, cfg) { calls.push(cfg.data.datasets[0].data); this.destroy = () => {}; }
+    function Chart(ctx, cfg) { calls.push(cfg.data.datasets[0].data); this.destroy = () => {}; this.resize = () => {}; this.update = () => {}; }
     const el = () => ({ getContext: () => ({}), style: {} });
     const doc = { getElementById: () => el() };
-    const win = { fmBodyFat: { bodyFatValue: (p) => p.bf, bodyFatChartSeries: (rows) => rows.map((p) => p.bf) } };
+    const win = { requestAnimationFrame: (f) => f(), fmBodyFat: { bodyFatValue: (p) => p.bf, bodyFatChartSeries: (rows) => rows.map((p) => p.bf) } };
     const render = new Function('Chart', 'document', 'window', fnBody(html, 'renderProgressCharts') + '; return renderProgressCharts;')(Chart, doc, win);
     render([
       { date: '2026-01-01', weight: '80', bf: 20 },
@@ -190,6 +212,30 @@ describe('app.html progress charts', () => {
     calls.length = 0;
     render([{ date: '2026-01-01', weight: '80' }]);
     expect(calls).toEqual([]);
+  });
+
+  test('weight chart is robust: showLine, no animation, rounded ticks, resize repaint', () => {
+    const render = fnBody(html, 'renderProgressCharts');
+    expect(render).toMatch(/data:weights, showLine:true,/);
+    expect(render).toMatch(/animation:false/);
+    expect(render).toMatch(/callback:v=>\(Math\.round\(Number\(v\)\*10\)\/10\)\+'kg'/);
+    expect(render).toMatch(/\.resize\(\)/);
+    expect(render).toMatch(/\.update\('none'\)/);
+    expect(render).toMatch(/window\[key\] !== chart/);
+  });
+
+  test('repaint runs resize and update on the live chart only', () => {
+    const resized = [];
+    function Chart() { this.destroy = () => {}; this.resize = () => resized.push('resize'); this.update = (m) => resized.push('update:' + m); }
+    const el = () => ({ getContext: () => ({}), style: {} });
+    const win = { requestAnimationFrame: (f) => f(), fmBodyFat: { bodyFatValue: () => null, bodyFatChartSeries: () => [] } };
+    const render = new Function('Chart', 'document', 'window', fnBody(html, 'renderProgressCharts') + '; return renderProgressCharts;')(Chart, { getElementById: () => el() }, win);
+    render([{ date: '2026-01-01', weight: '80' }, { date: '2026-01-08', weight: '79' }]);
+    expect(resized).toEqual(['resize', 'update:none']);
+  });
+
+  test('loadProgressLog re-checks Chart right after binding the load listener', () => {
+    expect(load).toMatch(/addEventListener\('load'[\s\S]*\}, \{ once: true \}\);[\s\S]*typeof Chart !== 'undefined'[\s\S]*renderProgressCharts\(window\._lastProgressData\)/);
   });
 
   test('every Chart use stays inside a function', () => {

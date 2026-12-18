@@ -71,7 +71,9 @@ async function getUserById(id, opts) {
     rows = await run();
   } catch (err) {
     // Hot reads skip the DDL; a missing table or column self-heals once.
-    if (opts && opts.ensureSchema === false && err && (err.code === '42P01' || err.code === '42703')) {
+    // drizzle-orm wraps Postgres errors in DrizzleQueryError, so the SQLSTATE is on err.cause.code.
+    const pgCode = err && (err.code || (err.cause && err.cause.code));
+    if (opts && opts.ensureSchema === false && (pgCode === '42P01' || pgCode === '42703')) {
       await ensureSchema();
       rows = await run();
     } else throw err;
@@ -330,7 +332,8 @@ async function getProfile(userId, opts) {
   try {
     rows = await run();
   } catch (err) {
-    if (opts && opts.ensureSchema === false && err && (err.code === '42P01' || err.code === '42703')) {
+    const pgCode = err && (err.code || (err.cause && err.cause.code));
+    if (opts && opts.ensureSchema === false && (pgCode === '42P01' || pgCode === '42703')) {
       await ensureSchema();
       rows = await run();
     } else throw err;

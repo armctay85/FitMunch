@@ -3809,6 +3809,8 @@ async function loadProgressLog() {
     window._fmChartLoadBound = false;
     if (typeof Chart !== 'undefined' && Array.isArray(window._lastProgressData)) renderProgressCharts(window._lastProgressData);
    }, { once: true });
+   // The script may have finished between the first check and the bind: re-check now.
+   if (typeof Chart !== 'undefined' && Array.isArray(window._lastProgressData)) renderProgressCharts(window._lastProgressData);
   }
  }
  } else {
@@ -3827,14 +3829,25 @@ function renderProgressCharts(allProg) {
  const labels = sorted.map(p => new Date(p.date).toLocaleDateString('en-AU',{day:'numeric',month:'short'}));
  const weights = sorted.map(p => parseFloat(p.weight));
  if (typeof Chart === 'undefined') return;
+ // A chart made while its canvas had zero size (or was just shown) repaints at the real size next frame.
+ const repaintChartNextFrame = (key) => {
+  const chart = window[key];
+  const raf = window.requestAnimationFrame ? (f) => window.requestAnimationFrame(f) : (f) => setTimeout(f, 0);
+  raf(() => {
+   if (window[key] !== chart || !chart) return;
+   chart.resize();
+   chart.update('none');
+  });
+ };
  {
  const wctx = document.getElementById('weightChart').getContext('2d');
  if (window._weightChart) window._weightChart.destroy();
  window._weightChart = new Chart(wctx, {
  type:'line',
- data:{ labels, datasets:[{ data:weights, borderColor:'#22c55e', backgroundColor:'rgba(34,197,94,.08)', fill:true, tension:0.4, pointRadius:5, pointBackgroundColor:'#16a34a', borderWidth:2.5 }] },
- options:{ responsive:true, plugins:{legend:{display:false},tooltip:{callbacks:{label:ctx=>ctx.parsed.y+'kg'}}}, scales:{y:{grid:{color:'rgba(0,0,0,.05)'},ticks:{font:{size:11},callback:v=>v+'kg'}},x:{grid:{display:false},ticks:{font:{size:10},maxTicksLimit:8}}} }
+ data:{ labels, datasets:[{ data:weights, showLine:true, borderColor:'#22c55e', backgroundColor:'rgba(34,197,94,.08)', fill:true, tension:0.4, pointRadius:5, pointBackgroundColor:'#16a34a', borderWidth:2.5 }] },
+ options:{ responsive:true, animation:false, plugins:{legend:{display:false},tooltip:{callbacks:{label:ctx=>(Math.round(Number(ctx.parsed.y)*10)/10)+'kg'}}}, scales:{y:{grid:{color:'rgba(0,0,0,.05)'},ticks:{font:{size:11},callback:v=>(Math.round(Number(v)*10)/10)+'kg'}},x:{grid:{display:false},ticks:{font:{size:10},maxTicksLimit:8}}} }
  });
+ repaintChartNextFrame('_weightChart');
 
  const bfData = sorted.filter(p => window.fmBodyFat.bodyFatValue(p) != null);
  if (bfData.length >= 2) {
@@ -3843,9 +3856,10 @@ function renderProgressCharts(allProg) {
  if (window._bfChart) window._bfChart.destroy();
  window._bfChart = new Chart(bfctx, {
  type:'line',
- data:{ labels:bfData.map(p=>new Date(p.date).toLocaleDateString('en-AU',{day:'numeric',month:'short'})), datasets:[{ data:window.fmBodyFat.bodyFatChartSeries(bfData), borderColor:'#f59e0b', backgroundColor:'rgba(245,158,11,.08)', fill:true, tension:0.4, pointRadius:5, pointBackgroundColor:'#d97706', borderWidth:2.5 }] },
- options:{ responsive:true, plugins:{legend:{display:false},tooltip:{callbacks:{label:ctx=>ctx.parsed.y+'%'}}}, scales:{y:{grid:{color:'rgba(0,0,0,.05)'},ticks:{font:{size:11},stepSize:0.1,callback:v=>{var n=Math.round(Number(v)*10)/10;return n+'%';}}},x:{grid:{display:false},ticks:{font:{size:10}}}} }
+ data:{ labels:bfData.map(p=>new Date(p.date).toLocaleDateString('en-AU',{day:'numeric',month:'short'})), datasets:[{ data:window.fmBodyFat.bodyFatChartSeries(bfData), showLine:true, borderColor:'#f59e0b', backgroundColor:'rgba(245,158,11,.08)', fill:true, tension:0.4, pointRadius:5, pointBackgroundColor:'#d97706', borderWidth:2.5 }] },
+ options:{ responsive:true, animation:false, plugins:{legend:{display:false},tooltip:{callbacks:{label:ctx=>ctx.parsed.y+'%'}}}, scales:{y:{grid:{color:'rgba(0,0,0,.05)'},ticks:{font:{size:11},stepSize:0.1,callback:v=>{var n=Math.round(Number(v)*10)/10;return n+'%';}}},x:{grid:{display:false},ticks:{font:{size:10}}}} }
  });
+ repaintChartNextFrame('_bfChart');
  }
  }
 }
