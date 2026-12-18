@@ -541,6 +541,8 @@ try {
       box.querySelectorAll('button[data-billing]').forEach((b) => {
         b.addEventListener('click', () => setBilling(b.getAttribute('data-billing')));
       });
+      // Deep link: ?billing=annual opens on Yearly, only when yearly is on offer.
+      try { if (new URLSearchParams(location.search).get('billing') === 'annual') setBilling('annual'); } catch (e) {}
     })
     .catch(() => {});
 })();

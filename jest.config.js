@@ -184,6 +184,8 @@ module.exports = {
     '**/test_eqa_fm38e_exclusion_extension.js',
     '**/test_eqa_itemk_checkout_guard.js',
     '**/test_eqa_itemk_no_live_static.js',
+    '**/test_pricing_yearly_deeplink.js',
+    '**/test_app_home_paint.js',
   ],
   testPathIgnorePatterns: ['/node_modules/', '/dist/'],
   collectCoverage: true,
