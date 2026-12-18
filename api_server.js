@@ -656,16 +656,11 @@ router.post('/auth/register', async (req, res) => {
 
     const passwordHash = await bcrypt.hash(password, SALT_ROUNDS);
 
-    // Consumer-first default (Drew 2026-07): organic SEO/IG traffic is everyday Aussies.
-    // Only mark PT when explicitly requested (plan=starter / role=pt) or invite flow.
+    // Every public registration starts as 'client'. Role, accountType and plan in the
+    // body are ignored. The only promotion to 'pt' is updateUserCoachBilling after a
+    // confirmed Stripe coach subscription (trial or active). Invites also stay 'client'.
     let role = 'client';
     let ptId = null;
-    const wantPt =
-      req.body.role === 'pt' ||
-      req.body.accountType === 'pt' ||
-      ['starter', 'pro'].includes(req.body.plan);
-    // coach-39 and coach-79 stay 'client' until Stripe confirms the subscription.
-    if (wantPt) role = 'pt';
     if (req.body.inviteToken) {
       try {
         const invite = await _pool.query(

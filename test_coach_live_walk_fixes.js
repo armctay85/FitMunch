@@ -86,13 +86,23 @@ describe('Defect 1: Coach roles follow Stripe confirmation', () => {
     expect(created[0].role).toBe('client');
   });
 
-  test('plan starter still registers as pt (unchanged)', async () => {
+  test.each([
+    ['role pt', { role: 'pt' }],
+    ['accountType pt', { accountType: 'pt' }],
+    ['plan starter', { plan: 'starter' }],
+    ['plan pro', { plan: 'pro' }],
+    ['plan coach-39', { plan: 'coach-39' }],
+    ['plan coach-79', { plan: 'coach-79' }],
+  ])('public register with %s creates role client, never pt', async (label, extra) => {
     installPool();
     const created = stubRegister();
-    await request(app)
+    const res = await request(app)
       .post('/api/auth/register')
-      .send({ name: 'Old Starter', email: 'starter@example.com', password: 'password123', plan: 'starter' });
-    expect(created[0].role).toBe('pt');
+      .send({ name: 'Self Serve', email: 'self-serve@example.com', password: 'password123', ...extra });
+    expect(res.status).toBe(201);
+    expect(created).toHaveLength(1);
+    expect(created[0].role).toBe('client');
+    expect(created[0].role).not.toBe('pt');
   });
 
   test('an unpaid coach registrant gets 403 from /api/coach/clients even with a pt claim in the token', async () => {
