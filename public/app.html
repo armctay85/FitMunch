@@ -888,6 +888,7 @@ html.fm-guest #app-gate{align-items:flex-start;min-height:100vh;padding:24px 16p
  <button type="button" class="btn btn-ghost2" onclick="addTypedAllergy()">Add</button>
  </div>
  <button type="button" class="btn btn-ghost2" style="width:100%;margin-top:8px" id="mp-save-filters" onclick="saveDietFilters()">Save filters</button>
+ <span id="mp-filters-status" role="status" aria-live="polite" style="display:block;min-height:1.2em;margin-top:6px;font-size:.8rem;color:var(--text3)"></span>
  </div>
  <button class="btn btn-green" style="width:100%;padding:12px;font-size:.92rem" id="mp-gen-btn" onclick="generateMealPlan()">
  ✨ Generate my meal plan →
@@ -3256,11 +3257,14 @@ async function loadPortalHome() {
   const loadingLine = document.getElementById('portal-pt-name');
   if (loadingLine) loadingLine.textContent = 'Loading your data…';
  }
+ const filtersEpochAtStart = filtersEpoch;
  const profP = API('/user/profile/' + S.user.id).then((prof) => {
   if (ticket !== portalHomeTicket) return;
   if (prof && prof.success && prof.profile) {
-   rememberProfileFilters(prof.profile);
-   prefillDietTags(prof.profile.dietaryPreferences);
+   if (filtersEpoch === filtersEpochAtStart) {
+    rememberProfileFilters(prof.profile);
+    prefillDietTags(prof.profile.dietaryPreferences);
+   }
    if (prof.profile.targetCalories) {
     S.goals = { fitnessGoal: prof.profile.fitnessGoal, targetCalories: prof.profile.targetCalories, targetProtein: prof.profile.targetProtein, targetCarbs: prof.profile.targetCarbs, targetFat: prof.profile.targetFat };
     renderGoalTargets();
@@ -4839,6 +4843,7 @@ let S_activePlan = null;
 let S_activeShoppingList = null;
 
 function toggleDietTag(btn) {
+ filtersEpoch++;
  btn.classList.toggle('active');
  btn.setAttribute('aria-pressed', btn.classList.contains('active') ? 'true' : 'false');
 }
@@ -4856,6 +4861,9 @@ function prefillDietTags(saved) {
 }
 
 let S_filters = { updatedAt: null, dietsOk: true, diets: [], allergiesOk: true, allergies: [], seen: false };
+// Bumped on every local filter edit or save. A profile read that started before a bump is stale
+// and must not replace the chips the user sees.
+let filtersEpoch = 0;
 function normFilterWord(d) { return String(d).toLowerCase().replace(/[-_]+/g, ' ').replace(/\s+/g, ' ').trim(); }
 function filterWords(v) {
  if (v == null || v === false) return { ok: true, list: [] };
@@ -4925,7 +4933,7 @@ function renderAllergyChips() {
  b.className = 'diet-tag active';
  b.setAttribute('aria-label', 'Remove ' + a);
  b.textContent = a + ' \u2715';
- b.onclick = () => { S_filters.allergies = S_filters.allergies.filter(x => x !== a); renderAllergyChips(); };
+ b.onclick = () => { filtersEpoch++; S_filters.allergies = S_filters.allergies.filter(x => x !== a); renderAllergyChips(); };
  box.appendChild(b);
  });
 }
@@ -4937,16 +4945,54 @@ function addTypedAllergy() {
  if (!S_filters.allergiesOk) { toast("We couldn't read every saved allergy, so this screen won't change them.", 'warn'); return; }
  if (raw.length > 100) { toast('Each allergy can be up to 100 characters.', 'warn'); return; }
  if (S_filters.allergies.length >= 50) { toast('You can save up to 50 allergies.', 'warn'); return; }
+ filtersEpoch++;
  if (!S_filters.allergies.some(a => a.toLowerCase() === raw.toLowerCase())) S_filters.allergies.push(raw);
  input.value = '';
  renderAllergyChips();
 }
+// One filter save at a time. The button is disabled while it runs, and the quiet save inside
+// generateMealPlan waits for a running save instead of racing it for the same profile version.
+let dietSaveBusy = null;
+function setFiltersSaving(on, msg) {
+ const btn = document.getElementById('mp-save-filters');
+ if (btn) { btn.disabled = !!on; btn.textContent = on ? 'Saving...' : 'Save filters'; }
+ const st = document.getElementById('mp-filters-status');
+ if (st) st.textContent = msg || '';
+}
 async function saveDietFilters(opts) {
+ const quiet = !!(opts && opts.quiet);
+ while (dietSaveBusy) {
+ if (!quiet) return { ok: false, busy: true };
+ await dietSaveBusy;
+ }
+ let release;
+ dietSaveBusy = new Promise(res => { release = res; });
+ setFiltersSaving(true, '');
+ let result = { ok: false };
+ try {
+ result = await saveDietFiltersNow(opts);
+ return result;
+ } finally {
+ dietSaveBusy = null;
+ release();
+ setFiltersSaving(false, quiet ? '' : (result && result.ok ? 'Filters saved.' : 'Filters not saved.'));
+ }
+}
+async function saveDietFiltersNow(opts) {
  const quiet = opts && opts.quiet;
  if (!S_filters.seen && S && S.user) {
+ // First save before the profile was read: keep the chips typed so far. Replacing them with the
+ // server list here is what dropped a newly added allergy.
+ const typed = S_filters.allergies.slice();
  try {
  const prof = await API('/user/profile/' + S.user.id);
- if (prof && prof.success && prof.profile) { rememberProfileFilters(prof.profile); prefillDietTags(prof.profile.dietaryPreferences); }
+ if (prof && prof.success && prof.profile) {
+ rememberProfileFilters(prof.profile);
+ if (S_filters.allergiesOk) {
+ typed.forEach(a => { if (!S_filters.allergies.some(x => x.toLowerCase() === a.toLowerCase())) S_filters.allergies.push(a); });
+ renderAllergyChips();
+ }
+ }
  else if (prof && prof.success) S_filters.seen = true;
  else { toast("We couldn't load your diet filters. Please try again.", 'error'); return { ok: false }; }
  } catch (_) { toast("We couldn't load your diet filters. Please try again.", 'error'); return { ok: false }; }
@@ -4973,6 +5019,7 @@ async function saveDietFilters(opts) {
  return { ok: false, stale: true };
  }
  if (!r || r.success === false) { toast((r && r.error) || 'Could not save your filters.', 'error'); return { ok: false }; }
+ filtersEpoch++; // any profile read already in flight predates this save
  try {
  const prof = await API('/user/profile/' + S.user.id);
  if (prof && prof.success && prof.profile) { rememberProfileFilters(prof.profile); prefillDietTags(prof.profile.dietaryPreferences); }
