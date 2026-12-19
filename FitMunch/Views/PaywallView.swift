@@ -32,7 +32,7 @@ struct PaywallView: View {
     var body: some View {
         NavigationStack {
             ScrollView {
-                VStack(spacing: 6) {
+                VStack(spacing: 4) {
                     headerSection
                     if isLoadingPlans {
                         paywallLoadingCards
@@ -160,13 +160,13 @@ struct PaywallView: View {
 
     @ViewBuilder
     private func trialTimelineSection(_ timeline: PaywallPricing.TrialTimeline) -> some View {
-        VStack(alignment: .leading, spacing: 6) {
+        VStack(alignment: .leading, spacing: 4) {
             timelineRow("1", timeline.today, identifier: "paywall-trial-today")
             timelineRow("2", timeline.reminder, identifier: "paywall-trial-reminder")
             timelineRow("3", timeline.billed, identifier: "paywall-trial-billing")
         }
         .padding(.horizontal, 12)
-        .padding(.vertical, 8)
+        .padding(.vertical, 6)
         .frame(maxWidth: .infinity, alignment: .leading)
         .background(Color(.secondarySystemBackground))
         .clipShape(RoundedRectangle(cornerRadius: 12))
@@ -179,7 +179,7 @@ struct PaywallView: View {
             Text(step)
                 .font(.caption.weight(.bold))
                 .foregroundColor(.white)
-                .frame(width: 22, height: 22)
+                .frame(width: 20, height: 20)
                 .background(Theme.buttonGreen)
                 .clipShape(Circle())
             Text(text)
@@ -491,7 +491,6 @@ private struct PackageCard: View {
             VStack(alignment: .leading, spacing: 0) {
                 HStack(alignment: .firstTextBaseline, spacing: 6) {
                     titleText
-                    if isAnnual { bestValueBadge }
                     checkmark
                     Spacer(minLength: 4)
                     // One line, scaled down, so a long price cannot grow the pinned block.
@@ -501,8 +500,9 @@ private struct PackageCard: View {
                         .minimumScaleFactor(0.7)
                         .accessibilityIdentifier("paywall-price-\(plan.id)")
                 }
-                if perWeek != nil || savingsPercent != nil {
+                if isAnnual || perWeek != nil || savingsPercent != nil {
                     HStack(spacing: 8) {
+                        if isAnnual { bestValueBadge }
                         if let perWeek {
                             Text(perWeek)
                                 .font(.footnote.weight(.semibold))
@@ -516,6 +516,7 @@ private struct PackageCard: View {
                                 .font(.footnote.weight(.semibold))
                                 .foregroundColor(Theme.buttonGreen)
                                 .lineLimit(1)
+                                .minimumScaleFactor(0.7)
                                 .accessibilityIdentifier("paywall-save-\(plan.id)")
                         }
                         Spacer(minLength: 0)
@@ -542,7 +543,8 @@ private struct PackageCard: View {
         Text(plan.title)
             .font(.headline)
             .lineLimit(1)
-            .minimumScaleFactor(0.75)
+            .minimumScaleFactor(0.8)
+            .layoutPriority(1)
             .accessibilityIdentifier("paywall-plan-title-\(plan.id)")
     }
 
@@ -550,6 +552,7 @@ private struct PackageCard: View {
         Text("Best value")
             .font(.caption.weight(.semibold))
             .lineLimit(1)
+            .minimumScaleFactor(0.7)
             .padding(.horizontal, 8)
             .padding(.vertical, 1)
             .background(Color(red: 214.0 / 255, green: 235.0 / 255, blue: 221.0 / 255))
@@ -637,7 +640,7 @@ private struct BenefitRow: View {
             Spacer(minLength: 0)
         }
         // Not tappable, so no 44pt target needed.
-        .frame(minHeight: 28)
+        .frame(minHeight: 22)
         .accessibilityElement(children: .combine)
         .accessibilityIdentifier(identifier)
     }
