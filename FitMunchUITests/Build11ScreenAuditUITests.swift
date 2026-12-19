@@ -136,7 +136,7 @@ final class Build11ScreenAuditUITests: XCTestCase {
         openUpgradePaywall(in: app)
         attachPaywallShot("paywall-plans-before-check")
         let phase = waitForPaywall(app)
-        let weeklyCard = app.buttons["paywall-plan-fitmunch_weekly"].exists || app.staticTexts["paywall-plan-title-fitmunch_weekly"].exists
+        let weeklyCard = app.buttons["paywall-plan-fitmunch_weekly"].firstMatch.exists || app.staticTexts["paywall-plan-title-fitmunch_weekly"].firstMatch.exists
         let weeklyWord = visibleText(app).localizedCaseInsensitiveContains("fitmunch_weekly")
         let plansOk = phase == "plans" && !weeklyCard && !weeklyWord
         mark("Paywall", "plans", plansOk ? "PASS" : "FAIL", "phase=\(phase) weeklyCard=\(weeklyCard) weeklyId=\(weeklyWord). \(copyNote(app, allowStorePrice: true))", shot(app, "paywall-plans"))
@@ -342,7 +342,7 @@ final class Build11ScreenAuditUITests: XCTestCase {
                 _ = shot(app, "paywall-loading-live")
                 savedLoading = true
             }
-            if app.otherElements["paywall-plans"].exists || app.buttons["paywall-plan-fitmunch_monthly"].exists {
+            if app.otherElements["paywall-plans"].firstMatch.exists || app.buttons["paywall-plan-fitmunch_monthly"].firstMatch.exists {
                 return "plans"
             }
             if app.staticTexts["Plans couldn't load. Check your connection and try again."].exists {

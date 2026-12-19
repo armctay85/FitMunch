@@ -36,7 +36,9 @@ describe('jest testMatch guard', () => {
     for (const p of config.testMatch) {
       expect(p).toMatch(/^\*\*\/[\w.-]+\.js$/);
       const f = p.replace(/^\*\*\//, '');
-      expect([f, fs.existsSync(path.join(__dirname, f))]).toEqual([f, true]);
+      const exists = fs.existsSync(path.join(__dirname, f))
+        || fs.existsSync(path.join(__dirname, 'eqa', f));
+      expect([f, exists]).toEqual([f, true]);
     }
   });
 
