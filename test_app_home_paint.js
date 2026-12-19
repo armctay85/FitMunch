@@ -166,3 +166,17 @@ describe('A3: no "then ." trial banner flash', () => {
     expect(prices).toHaveLength(13);
   });
 });
+
+describe('M-1: pending gate is out of layout flow', () => {
+  test('app-gate is display:none while fm-pending so nav and shell paint above the fold', () => {
+    expect(html).toContain('html.fm-pending #app-gate{display:none!important}');
+    expect(html).not.toContain('html.fm-pending #app-gate{visibility:hidden}');
+    expect(html).toContain('html.fm-authed #app-gate{display:none}');
+  });
+
+  test('head adds fm-pending only when localStorage has fm_token', () => {
+    const head = html.slice(0, html.indexOf('</head>'));
+    expect(head).toMatch(/if \(localStorage\.getItem\('fm_token'\)\) \{[^}]*classList\.add\('fm-pending'\)/);
+    expect(head.match(/add\('fm-pending'\)/g)).toHaveLength(1);
+  });
+});
