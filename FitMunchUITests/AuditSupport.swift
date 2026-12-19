@@ -89,7 +89,7 @@ extension XCTestCase {
         let passwordField = app.secureTextFields["auth-password"]
         XCTAssertTrue(passwordField.waitForExistence(timeout: 4), "Password field missing")
         passwordField.tap()
-        passwordField.typeText(password)
+        pasteSecret(password, into: passwordField, in: app)
         if app.keyboards.buttons["Done"].exists {
             app.keyboards.buttons["Done"].tap()
         } else if app.keyboards.buttons["Return"].exists {
@@ -109,6 +109,23 @@ extension XCTestCase {
             app.staticTexts.matching(NSPredicate(format: "label CONTAINS[c] %@", "review@fitmunch.com.au")).firstMatch.exists,
             "Reviewer email is on screen"
         )
+    }
+
+    /// Puts a secret into a field without XCTest typeText, which prints the value in the job log.
+    func pasteSecret(_ secret: String, into field: XCUIElement, in app: XCUIApplication) {
+        UIPasteboard.general.string = secret
+        field.tap()
+        if !app.keyboards.firstMatch.waitForExistence(timeout: 2) {
+            field.tap()
+        }
+        field.press(forDuration: 1.2)
+        let paste = app.menuItems["Paste"]
+        if !paste.waitForExistence(timeout: 2) {
+            field.press(forDuration: 1.2)
+        }
+        XCTAssertTrue(paste.waitForExistence(timeout: 3), "Paste menu missing on the secure field")
+        paste.tap()
+        UIPasteboard.general.string = ""
     }
 
     func qaCredential(_ key: String) -> String {

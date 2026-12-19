@@ -32,7 +32,7 @@ struct PaywallView: View {
     var body: some View {
         NavigationStack {
             ScrollView {
-                VStack(spacing: 16) {
+                VStack(spacing: 4) {
                     headerSection
                     if isLoadingPlans {
                         paywallLoadingCards
@@ -46,7 +46,7 @@ struct PaywallView: View {
                     }
                 }
                 .padding(.horizontal)
-                .padding(.top, 4)
+                .padding(.top, 2)
                 .padding(.bottom, 8)
             }
             .contentMargins(.top, 0, for: .scrollContent)
@@ -71,19 +71,19 @@ struct PaywallView: View {
             .refreshable {
                 await loadPlansWithRetry()
             }
-            // Plan cards stay in this inset, above the Apple renewal sentence.
-            // Inside the scroll they rested under that sentence, so the monthly
-            // price could not be read while the annual price stayed clear.
+            // Plans and the purchase row stay pinned, above the home indicator.
+            // Inside the scroll, Restore ended at 971pt and Terms at 1023pt on a
+            // 956pt phone, so the monthly price was readable and the legal row was not.
             .safeAreaInset(edge: .bottom, spacing: 8) {
                 VStack(spacing: 0) {
                     if !plans.isEmpty {
                         pricingSection
-                            .padding(.horizontal)
-                            .padding(.top, 8)
-                            .padding(.bottom, 4)
+                            .padding(.top, 4)
+                            .padding(.bottom, 2)
                     }
                     bottomBar
                 }
+                .padding(.horizontal)
                 .background(Theme.surface.ignoresSafeArea(edges: .bottom))
             }
             .alert("Couldn't complete that", isPresented: $showErrorAlert) {
@@ -139,27 +139,34 @@ struct PaywallView: View {
             Text("Eat to your goals with every shop")
                 .font(.title.weight(.bold))
                 .multilineTextAlignment(.center)
+                .fixedSize(horizontal: false, vertical: true)
                 .frame(maxWidth: .infinity)
                 .accessibilityIdentifier("paywall-headline")
         }
     }
 
     private var benefitsSection: some View {
-        VStack(spacing: 10) {
-            ForEach(PaywallBenefits.rows, id: \.title) { row in
-                BenefitRow(icon: row.icon, title: row.title, tint: Theme.green)
+        VStack(spacing: 0) {
+            ForEach(Array(PaywallBenefits.rows.enumerated()), id: \.element.title) { index, row in
+                BenefitRow(
+                    icon: row.icon,
+                    title: row.title,
+                    tint: Theme.green,
+                    identifier: "paywall-feature-\(index)"
+                )
             }
         }
     }
 
     @ViewBuilder
     private func trialTimelineSection(_ timeline: PaywallPricing.TrialTimeline) -> some View {
-        VStack(alignment: .leading, spacing: 10) {
+        VStack(alignment: .leading, spacing: 4) {
             timelineRow("1", timeline.today, identifier: "paywall-trial-today")
             timelineRow("2", timeline.reminder, identifier: "paywall-trial-reminder")
             timelineRow("3", timeline.billed, identifier: "paywall-trial-billing")
         }
-        .padding(12)
+        .padding(.horizontal, 12)
+        .padding(.vertical, 6)
         .frame(maxWidth: .infinity, alignment: .leading)
         .background(Color(.secondarySystemBackground))
         .clipShape(RoundedRectangle(cornerRadius: 12))
@@ -172,7 +179,7 @@ struct PaywallView: View {
             Text(step)
                 .font(.caption.weight(.bold))
                 .foregroundColor(.white)
-                .frame(width: 22, height: 22)
+                .frame(width: 20, height: 20)
                 .background(Theme.buttonGreen)
                 .clipShape(Circle())
             Text(text)
@@ -185,7 +192,8 @@ struct PaywallView: View {
     @ViewBuilder
     private var pricingSection: some View {
         if !plans.isEmpty {
-            VStack(spacing: 10) {
+            // Annual above monthly. Each card is a short full width row to keep the pinned block low.
+            VStack(spacing: 4) {
                 ForEach(displayPlans) { plan in
                     PackageCard(
                         plan: plan,
@@ -196,6 +204,7 @@ struct PaywallView: View {
                     )
                 }
             }
+            .accessibilityElement(children: .contain)
             .accessibilityIdentifier("paywall-plans")
         }
     }
@@ -253,7 +262,7 @@ struct PaywallView: View {
     }
 
     private var bottomBar: some View {
-        VStack(spacing: 8) {
+        VStack(spacing: 4) {
             sandboxProbeSection
             if let plan = selectedPlan, !plans.isEmpty {
                 Text(renewalLine(plan))
@@ -264,27 +273,28 @@ struct PaywallView: View {
                     .accessibilityIdentifier("paywall-renewal")
                 subscribeButton(plan)
             }
+            legalLinks
+        }
+        .padding(.top, 4)
+        .padding(.bottom, 4)
+        .frame(maxWidth: .infinity)
+    }
+
+    /// One 44pt row. Stacking Restore under Terms pushed both past the screen.
+    private var legalLinks: some View {
+        HStack(spacing: 4) {
             if !plansLoadFailed {
                 legalButton("Restore Purchases", identifier: "paywall-restore") {
                     Task { await restore() }
                 }
             }
-
-            HStack(spacing: 6) {
-                legalButton("Terms of Use", identifier: "paywall-terms") {
-                    open("https://fitmunch.com.au/terms")
-                }
-                Text("·")
-                legalButton("Privacy Policy", identifier: "paywall-privacy") {
-                    open("https://fitmunch.com.au/privacy")
-                }
+            legalButton("Terms of Use", identifier: "paywall-terms") {
+                open("https://fitmunch.com.au/terms")
+            }
+            legalButton("Privacy Policy", identifier: "paywall-privacy") {
+                open("https://fitmunch.com.au/privacy")
             }
         }
-        .padding(.horizontal, 16)
-        .padding(.top, 10)
-        .padding(.bottom, 6)
-        .frame(maxWidth: .infinity)
-        .background(Theme.surface.ignoresSafeArea(edges: .bottom))
     }
 
     private func subscribeButton(_ plan: PaywallPlan) -> some View {
@@ -313,7 +323,7 @@ struct PaywallView: View {
                     .foregroundColor(.white)
                     .multilineTextAlignment(.center)
                     .frame(maxWidth: .infinity)
-                    .frame(height: 52)
+                    .frame(height: 44)
                     .padding(.horizontal, 12)
             }
         }
@@ -424,6 +434,7 @@ struct PaywallView: View {
             Text(title)
                 .font(.footnote.weight(.semibold))
                 .foregroundStyle(Theme.secondaryText)
+                .multilineTextAlignment(.center)
                 .frame(maxWidth: .infinity, minHeight: 44)
                 .contentShape(Rectangle())
                 .accessibilityIdentifier(identifier)
@@ -477,44 +488,44 @@ private struct PackageCard: View {
 
     var body: some View {
         Button(action: action) {
-            VStack(alignment: .leading, spacing: 6) {
-                HStack(alignment: .firstTextBaseline) {
-                    Text(plan.title)
-                        .font(.headline)
-                        .accessibilityIdentifier("paywall-plan-title-\(plan.id)")
-                    Spacer()
-                    if isAnnual {
-                        Text("Best value")
-                            .font(.footnote.weight(.semibold))
-                            .padding(.horizontal, 8)
-                            .padding(.vertical, 4)
-                            .background(Color(red: 214.0 / 255, green: 235.0 / 255, blue: 221.0 / 255))
-                            .foregroundStyle(Color(red: 15.0 / 255, green: 95.0 / 255, blue: 46.0 / 255))
-                            .clipShape(RoundedRectangle(cornerRadius: 8, style: .continuous))
-                    }
-                    if isSelected {
-                        Image(systemName: "checkmark.circle.fill")
-                            .foregroundColor(brandGreen)
-                    }
+            VStack(alignment: .leading, spacing: 0) {
+                HStack(alignment: .firstTextBaseline, spacing: 6) {
+                    titleText
+                    checkmark
+                    Spacer(minLength: 4)
+                    // One line, scaled down, so a long price cannot grow the pinned block.
+                    Text(priceLine)
+                        .font(.headline.weight(.bold))
+                        .lineLimit(1)
+                        .minimumScaleFactor(0.7)
+                        .accessibilityIdentifier("paywall-price-\(plan.id)")
                 }
-                Text(priceLine)
-                    .font(.title3.weight(.bold))
-                    .accessibilityIdentifier("paywall-price-\(plan.id)")
-                if let perWeek {
-                    Text(perWeek)
-                        .font(.subheadline.weight(.semibold))
-                        .foregroundColor(Theme.secondaryText)
-                        .accessibilityIdentifier("paywall-per-week-\(plan.id)")
-                }
-                if let savingsPercent {
-                    Text("Save \(savingsPercent)%")
-                        .font(.subheadline.weight(.semibold))
-                        .foregroundColor(Theme.buttonGreen)
-                        .accessibilityIdentifier("paywall-save-\(plan.id)")
+                if isAnnual || perWeek != nil || savingsPercent != nil {
+                    HStack(spacing: 8) {
+                        if isAnnual { bestValueBadge }
+                        if let perWeek {
+                            Text(perWeek)
+                                .font(.footnote.weight(.semibold))
+                                .foregroundColor(Theme.secondaryText)
+                                .lineLimit(1)
+                                .minimumScaleFactor(0.7)
+                                .accessibilityIdentifier("paywall-per-week-\(plan.id)")
+                        }
+                        if let savingsPercent {
+                            Text("Save \(savingsPercent)%")
+                                .font(.footnote.weight(.semibold))
+                                .foregroundColor(Theme.buttonGreen)
+                                .lineLimit(1)
+                                .minimumScaleFactor(0.7)
+                                .accessibilityIdentifier("paywall-save-\(plan.id)")
+                        }
+                        Spacer(minLength: 0)
+                    }
                 }
             }
-            .padding(12)
-            .frame(maxWidth: .infinity, alignment: .leading)
+            .padding(.horizontal, 12)
+            .padding(.vertical, 6)
+            .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
             .background(isSelected ? Theme.brandGreenSoft : Theme.fmSurface)
             .clipShape(RoundedRectangle(cornerRadius: 16, style: .continuous))
             .overlay(
@@ -523,8 +534,38 @@ private struct PackageCard: View {
             )
         }
         .buttonStyle(.plain)
+        .frame(minHeight: 44)
         .accessibilityIdentifier("paywall-plan-\(plan.id)")
         .accessibilityLabel(voiceOverLabel)
+    }
+
+    private var titleText: some View {
+        Text(plan.title)
+            .font(.headline)
+            .lineLimit(1)
+            .minimumScaleFactor(0.8)
+            .layoutPriority(1)
+            .accessibilityIdentifier("paywall-plan-title-\(plan.id)")
+    }
+
+    private var bestValueBadge: some View {
+        Text("Best value")
+            .font(.caption.weight(.semibold))
+            .lineLimit(1)
+            .minimumScaleFactor(0.7)
+            .padding(.horizontal, 8)
+            .padding(.vertical, 1)
+            .background(Color(red: 214.0 / 255, green: 235.0 / 255, blue: 221.0 / 255))
+            .foregroundStyle(Color(red: 15.0 / 255, green: 95.0 / 255, blue: 46.0 / 255))
+            .clipShape(RoundedRectangle(cornerRadius: 8, style: .continuous))
+    }
+
+    @ViewBuilder
+    private var checkmark: some View {
+        if isSelected {
+            Image(systemName: "checkmark.circle.fill")
+                .foregroundColor(brandGreen)
+        }
     }
 
     private var voiceOverLabel: String {
@@ -585,18 +626,23 @@ private struct BenefitRow: View {
     let icon: String
     let title: String
     let tint: Color
+    let identifier: String
 
     var body: some View {
-        HStack(spacing: 16) {
+        HStack(spacing: 12) {
             Image(systemName: icon)
-                .font(.title3)
-                .foregroundColor(tint)
-                .frame(width: 32)
-            Text(title)
                 .font(.body)
-            Spacer()
+                .foregroundColor(tint)
+                .frame(width: 24, height: 24)
+            Text(title)
+                .font(.subheadline)
+                .fixedSize(horizontal: false, vertical: true)
+            Spacer(minLength: 0)
         }
+        // Not tappable, so no 44pt target needed.
+        .frame(minHeight: 22)
         .accessibilityElement(children: .combine)
+        .accessibilityIdentifier(identifier)
     }
 }
 

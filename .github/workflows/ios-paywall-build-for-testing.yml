@@ -1,0 +1,75 @@
+name: iOS paywall build-for-testing (EQA compile check)
+
+# EQA LOCKED (Sun 6 Dec 2026, Elite QA). Commit UNCHANGED at .github/workflows/ios-paywall-build-for-testing.yml
+# in the step 0 lock-only commit. Compiles the app AND both test bundles (FitMunchTests, FitMunchUITests)
+# and keeps the .xcresult as an artifact. Never archives, signs, exports or uploads. No secrets.
+on:
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.head_ref || github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build-for-testing:
+    runs-on: macos-26
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+
+      - name: Select Xcode
+        run: |
+          sudo xcode-select -s "$(ls -d /Applications/Xcode*.app | sort -V | tail -1)/Contents/Developer"
+          xcodebuild -version
+
+      - name: Install XcodeGen
+        run: brew install xcodegen
+
+      - name: Download RevenueCat XCFramework
+        run: |
+          curl -L -o RevenueCat.xcframework.zip \
+            https://github.com/RevenueCat/purchases-ios/releases/download/5.84.0/RevenueCat.xcframework.zip
+          unzip -q RevenueCat.xcframework.zip -d rc_tmp
+          XCFW=$(find rc_tmp -maxdepth 3 -name "RevenueCat.xcframework" -type d | head -1)
+          mv "$XCFW" ./RevenueCat.xcframework
+          rm -rf rc_tmp
+          xattr -cr RevenueCat.xcframework || true
+
+      - name: Generate Xcode project
+        run: |
+          xcodegen generate
+          python3 scripts/ensure-storekit-scheme.py
+
+      - name: Resolve packages
+        run: xcodebuild -resolvePackageDependencies -project FitMunch.xcodeproj -scheme FitMunch
+
+      - name: build-for-testing (app + FitMunchTests + FitMunchUITests)
+        run: |
+          set -euo pipefail
+          mkdir -p artifacts/paywall-bft
+          xcodebuild build-for-testing \
+            -project FitMunch.xcodeproj \
+            -scheme FitMunch \
+            -destination 'generic/platform=iOS Simulator' \
+            -resultBundlePath "artifacts/paywall-bft/paywall-bft-${{ github.sha }}.xcresult" \
+            CODE_SIGNING_ALLOWED=NO 2>&1 | tee artifacts/paywall-bft/build-for-testing.log
+          echo "BFT_RESULT=TEST BUILD SUCCEEDED sha=${{ github.sha }}" | tee -a artifacts/paywall-bft/build-for-testing.log
+
+      - name: EQA static paywall locks (node, no deps)
+        if: always()
+        run: node eqa/eqa_ios_paywall_run.js . | tee artifacts/paywall-bft/eqa-locks.txt
+
+      - name: Upload xcresult and logs
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: paywall-bft-${{ github.sha }}
+          path: |
+            artifacts/paywall-bft/
+            !**/DerivedData/**
+          if-no-files-found: error
+          retention-days: 30
