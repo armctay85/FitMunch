@@ -450,12 +450,21 @@ html:not(.fm-authed) .topnav,
 html:not(.fm-authed) .shell,
 html:not(.fm-authed) .mobile-nav,
 html:not(.fm-authed) .mob-nav-more{display:none!important}
+html.fm-pending:not(.fm-authed) .topnav{display:flex!important}
+html.fm-pending:not(.fm-authed) .shell{display:flex!important}
+@media(min-width:768px){html.fm-pending:not(.fm-authed) .shell::before{content:'';flex:0 0 200px;border-right:1px solid var(--line);background:var(--surface)}}
+html.fm-pending:not(.fm-authed) .nav-user,html.fm-pending:not(.fm-authed) #btn-upgrade{visibility:hidden}
+html.fm-home-loading #portal-greeting,html.fm-home-loading #portal-pt-name,html.fm-home-loading #view-portal-home .metric-value{color:transparent!important;border-radius:4px;background:linear-gradient(90deg,#f3f4f6 25%,#e5e7eb 50%,#f3f4f6 75%);background-size:200% 100%;animation:hw-shimmer 1.2s ease-in-out infinite}
+html.fm-home-loading #view-portal-home .metric-value{min-width:3ch;display:inline-block}
+#trial-banner-price:has([data-fm-price="premiumMonthly"]:empty){visibility:hidden}
+#home-upgrade-nudge .trial-banner-copy p:has([data-fm-price="premiumMonthly"]:empty){visibility:hidden}
+@media (prefers-reduced-motion:reduce){html.fm-home-loading #portal-greeting,html.fm-home-loading #portal-pt-name,html.fm-home-loading #view-portal-home .metric-value{animation:none;background:#f3f4f6}}
 #app-gate{
  min-height:100%;display:flex;align-items:center;justify-content:center;
  padding:32px 20px;background:var(--paper);
 }
 html.fm-authed #app-gate{display:none}
-html.fm-pending #app-gate{visibility:hidden}
+html.fm-pending #app-gate{display:none!important}
 html.fm-guest,html.fm-guest body{height:auto;min-height:100%;overflow:auto}
 html.fm-guest #app-gate{align-items:flex-start;min-height:100vh;padding:24px 16px 48px}
 .gate-card{
@@ -549,7 +558,7 @@ html.fm-guest #app-gate{align-items:flex-start;min-height:100vh;padding:24px 16p
   // Signed-out visitors see the first-run week before any account screen.
   // A saved token only hides that form. The cockpit stays hidden until /auth/me.
   try {
-    if (localStorage.getItem('fm_token')) document.documentElement.classList.add('fm-pending');
+    if (localStorage.getItem('fm_token')) { document.documentElement.classList.add('fm-pending'); document.documentElement.classList.add('fm-home-loading'); }
     else document.documentElement.classList.add('fm-guest');
   } catch (e) {
     document.documentElement.classList.add('fm-guest');
@@ -2329,6 +2338,7 @@ async function boot() {
 }
 
 function logout() {
+ clearHomeLoading();
  S.bootPortalPrefetch = null;
  S.bootMealPlansPrefetch = null;
  localStorage.removeItem('fm_token');
@@ -3254,6 +3264,9 @@ function setHomeStaleNote(show) {
  note.textContent = show ? "Couldn't refresh, showing your last numbers" : '';
  note.hidden = !show;
 }
+function clearHomeLoading() {
+ try { var h = document.documentElement; if (h && h.classList) h.classList.remove('fm-home-loading'); } catch (e) {}
+}
 function maybePromptGoals(ticket) {
  if (ticket !== portalHomeTicket || profileHomeTicket !== ticket) return;
  // Judge only on a payload that arrived for this load. During a refresh portalMeState is already 'ready'
@@ -3261,11 +3274,24 @@ function maybePromptGoals(ticket) {
  if (portalFreshTicket !== ticket) return;
  if (portalMeState !== 'ready' || !S.portalData || S.portalData.pt) return;
  if (S.goals?.targetCalories || S.portalData.mealPlan) return;
+ const promptKey = 'fm_goals_prompted_' + (S.user && S.user.id);
+ let ls = null;
+ try { if (typeof localStorage !== 'undefined' && localStorage) ls = localStorage; } catch (e) { ls = null; }
+ try { if (ls && ls.getItem(promptKey)) return; } catch (e) {}
  if (sessionStorage.getItem('fm_goals_prompted')) return;
+ try {
+  const root = document.documentElement;
+  if (root && root.classList && root.classList.contains('fm-home-loading')) return;
+  const back = document.getElementById && document.getElementById('checkout-return');
+  if (back && back.hidden === false) return;
+  if (document.querySelector && document.querySelector('.modal-overlay.open')) return;
+ } catch (e) {}
  sessionStorage.setItem('fm_goals_prompted', '1');
+ try { if (ls) ls.setItem(promptKey, '1'); } catch (e) {}
  setTimeout(() => openOnboarding(), 800);
 }
 function paintPortalLoadError() {
+ clearHomeLoading();
  // A failed refresh keeps the last good data and tiles and shows only the small retry.
  const refresh = !!S.portalData;
  const line = document.getElementById('portal-pt-name');
@@ -3376,6 +3402,7 @@ async function loadPortalHome() {
    return;
   }
   portalMeState = 'ready';
+  clearHomeLoading();
   portalFreshTicket = ticket;
   setHomeRetry(false);
   setHomeStaleNote(false);

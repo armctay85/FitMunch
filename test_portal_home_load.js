@@ -201,9 +201,9 @@ function sliceFn(html, name) {
   return html.slice(start, end + 2);
 }
 
-function loadHomeFns() {
+function loadHomeFns(opts = {}) {
   const html = fs.readFileSync(path.join(__dirname, 'public', 'app.html'), 'utf8');
-  const parts = ['calcStreak', 'escapeHtml', 'setHomeRetry', 'setHomeStaleNote', 'maybePromptGoals', 'paintPortalLoadError', 'loadPortalHome', 'renderPortalPlan']
+  const parts = ['calcStreak', 'escapeHtml', 'setHomeRetry', 'setHomeStaleNote', 'clearHomeLoading', 'maybePromptGoals', 'paintPortalLoadError', 'loadPortalHome', 'renderPortalPlan']
     .map((name) => sliceFn(html, name))
     .filter(Boolean);
   const body = [
@@ -245,6 +245,7 @@ function loadHomeFns() {
     getElementById: (id) => els[id] || null,
     createElement: () => makeEl(''),
   };
+  if (opts.documentElement) document.documentElement = opts.documentElement;
   const S = { user: { id: 'u1', name: 'Casey Client' }, goals: null, token: 't', portalData: null };
   const started = [];
   let api = async (p) => {
@@ -264,16 +265,20 @@ function loadHomeFns() {
     loadHomeWeek: async () => { fnsBox.homeWeek = true; },
     openOnboarding: () => { opened.push(1); },
   };
-  const sessionStorage = {
+  const sessionStorage = opts.sessionStore ? {
+    getItem: (key) => (Object.prototype.hasOwnProperty.call(opts.sessionStore, key) ? opts.sessionStore[key] : null),
+    setItem: (key, value) => { opts.sessionStore[key] = value; },
+  } : {
     getItem: (key) => (Object.prototype.hasOwnProperty.call(store, key) ? store[key] : null),
     setItem: (key, value) => { store[key] = value; },
   };
   const fns = new Function(
-    'document', 'S', 'API', 'FMHomeWeek', 'sessionStorage',
+    'localStorage', 'document', 'S', 'API', 'FMHomeWeek', 'sessionStorage',
     'rememberProfileFilters', 'prefillDietTags', 'renderGoalTargets',
     'loadHomeWeek', 'openOnboarding', 'showHomeWeekError', 'readMealPlans',
     body
   )(
+    opts.localStorage,
     document,
     S,
     (...args) => api(...args),
@@ -626,5 +631,131 @@ describe('Home and My Plan loading', () => {
     expect(ctx.els['portal-plan-body'].innerHTML).not.toMatch(/loader/);
     releaseWeek();
     await pending;
+  });
+});
+
+describe('Home polish: loading skeleton class and one-time onboarding prompt', () => {
+  function rootStub(initial) {
+    const set = new Set(initial);
+    return { set, classList: { add: (c) => set.add(c), remove: (c) => set.delete(c), contains: (c) => set.has(c) } };
+  }
+  function lsStub() {
+    const data = {};
+    return {
+      data,
+      getItem: (k) => (Object.prototype.hasOwnProperty.call(data, k) ? data[k] : null),
+      setItem: (k, v) => { data[k] = String(v); },
+    };
+  }
+  const emptyPortal = { success: true, recentMeals: [], recentWorkouts: [], pt: null, mealPlan: null, workoutPlan: null };
+  function emptyApi(ctx) {
+    ctx.setApi(async (p) => {
+      if (p === '/portal/me') return emptyPortal;
+      return { success: true, profile: null };
+    });
+  }
+  const wait = (ms) => new Promise((r) => setTimeout(r, ms));
+
+  it('a successful load removes fm-home-loading', async () => {
+    const root = rootStub(['fm-pending', 'fm-home-loading']);
+    const ctx = loadHomeFns({ documentElement: root });
+    emptyApi(ctx);
+    await ctx.fns.loadPortalHome();
+    expect(root.set.has('fm-home-loading')).toBe(false);
+    expect(root.set.has('fm-pending')).toBe(true);
+    expect(ctx.els['portal-pt-name'].textContent).toBe('Track meals, scan receipts, hit your macros.');
+  });
+
+  it('a first-load /portal/me failure removes fm-home-loading and keeps the readable error and Try again', async () => {
+    const root = rootStub(['fm-home-loading']);
+    const ctx = loadHomeFns({ documentElement: root });
+    ctx.setApi(async (p) => {
+      if (p === '/portal/me') throw new Error('down');
+      return { success: true, profile: null };
+    });
+    await ctx.fns.loadPortalHome();
+    expect(root.set.has('fm-home-loading')).toBe(false);
+    expect(ctx.els['portal-pt-name'].textContent).toBe("Couldn't load your data, try again");
+    expect(ctx.els['portal-home-retry'].textContent).toBe('Try again');
+    expect(ctx.els['portal-home-retry'].hidden).toBe(false);
+  });
+
+  it('a failed refresh also clears fm-home-loading', async () => {
+    const root = rootStub([]);
+    const ctx = loadHomeFns({ documentElement: root });
+    let fails = false;
+    ctx.setApi(async (p) => {
+      if (p === '/portal/me') { if (fails) throw new Error('down'); return emptyPortal; }
+      return { success: true, profile: null };
+    });
+    await ctx.fns.loadPortalHome();
+    root.classList.add('fm-home-loading');
+    fails = true;
+    await ctx.fns.loadPortalHome();
+    expect(root.set.has('fm-home-loading')).toBe(false);
+  });
+
+  it('keeps the loading strings in the served DOM and clears the class in logout', () => {
+    const html = fs.readFileSync(path.join(__dirname, 'public', 'app.html'), 'utf8');
+    expect(html).toContain('Loading your data…');
+    expect(sliceFn(html, 'logout')).toMatch(/clearHomeLoading\(\)/);
+  });
+
+  it('an empty account auto-opens onboarding once, and not again in a new tab', async () => {
+    const ls = lsStub();
+    const tab1 = {};
+    const ctx = loadHomeFns({ localStorage: ls, sessionStore: tab1, documentElement: rootStub(['fm-home-loading']) });
+    emptyApi(ctx);
+    await ctx.fns.loadPortalHome();
+    await wait(900);
+    expect(ctx.opened).toEqual([1]);
+    expect(tab1.fm_goals_prompted).toBe('1');
+    expect(ls.data.fm_goals_prompted_u1).toBe('1');
+
+    const tab2 = {};
+    const ctx2 = loadHomeFns({ localStorage: ls, sessionStore: tab2, documentElement: rootStub(['fm-home-loading']) });
+    emptyApi(ctx2);
+    await ctx2.fns.loadPortalHome();
+    await wait(900);
+    expect(ctx2.opened).toEqual([]);
+    expect(tab2.fm_goals_prompted).toBeUndefined();
+  });
+
+  it('a different account on the same browser still gets its one prompt', async () => {
+    const ls = lsStub();
+    ls.setItem('fm_goals_prompted_u1', '1');
+    const ctx = loadHomeFns({ localStorage: ls, sessionStore: {} });
+    ctx.S.user.id = 'u2';
+    emptyApi(ctx);
+    await ctx.fns.loadPortalHome();
+    await wait(900);
+    expect(ctx.opened).toEqual([1]);
+    expect(ls.data.fm_goals_prompted_u2).toBe('1');
+  });
+
+  it('skips the auto-open without marking prompted while a checkout return banner is visible', async () => {
+    const ls = lsStub();
+    const tab = {};
+    const ctx = loadHomeFns({ localStorage: ls, sessionStore: tab });
+    ctx.els['checkout-return'] = { hidden: false };
+    emptyApi(ctx);
+    await ctx.fns.loadPortalHome();
+    await wait(900);
+    expect(ctx.opened).toEqual([]);
+    expect(ls.data.fm_goals_prompted_u1).toBeUndefined();
+    expect(tab.fm_goals_prompted).toBeUndefined();
+  });
+
+  it('without localStorage behaves as before: sessionStorage only', async () => {
+    const tab = {};
+    const ctx = loadHomeFns({ sessionStore: tab });
+    emptyApi(ctx);
+    await ctx.fns.loadPortalHome();
+    await wait(900);
+    expect(ctx.opened).toEqual([1]);
+    expect(tab.fm_goals_prompted).toBe('1');
+    await ctx.fns.loadPortalHome();
+    await wait(900);
+    expect(ctx.opened).toEqual([1]);
   });
 });
