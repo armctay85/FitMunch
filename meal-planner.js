@@ -7,7 +7,7 @@
 
 const express = require('express');
 const jwt     = require('jsonwebtoken');
-const aiClient = require('./lib/ai-client');
+const aiClient = require('./lib/meal-plan-ai');
 const aiUsage  = require('./lib/ai-usage');
 const { sendApiError } = require('./lib/public-error');
 const planEngine = require('./lib/meal-plan-engine');
@@ -68,8 +68,16 @@ function aisleFor(name) {
 // built from the local food DB. Every day is checked against the calorie
 // target (±5%) before it's returned.
 const BUILDER_NOTICE = "The AI didn't answer, so this plan was built from our food database to your targets. It didn't use an AI credit.";
-const PLAN_BUDGET_MS = () => Number(process.env.MEAL_PLAN_BUDGET_MS) || 25000;
-const PLAN_ATTEMPT_MS = () => Number(process.env.MEAL_PLAN_ATTEMPT_MS) || 20000;
+// 45s for the whole AI stage, 40s for the one fan-out attempt, 13s for each
+// provider inside it: xAI, then OpenAI, then Anthropic can each get a turn
+// before the builder. The route stays well under the 90s Vercel maxDuration.
+const PLAN_BUDGET_MS = () => Number(process.env.MEAL_PLAN_BUDGET_MS) || 45000;
+const PLAN_ATTEMPT_MS = () => Number(process.env.MEAL_PLAN_ATTEMPT_MS) || 40000;
+const PLAN_PROVIDER_MS = () => Number(process.env.MEAL_PLAN_PROVIDER_MS) || 13000;
+// One day of plan JSON is a few hundred tokens. 1280 fits a pretty-printed
+// day, where one 8192-token week did not return inside the old 20s attempt.
+const DAY_PLAN_MAX_TOKENS = 1280;
+const PLAN_DAY_NAMES = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'];
 
 function planInput(body) {
   const b = body || {};
@@ -97,7 +105,7 @@ function planInput(body) {
   return { calories, protein, days, goal, dietary };
 }
 
-function planPrompt({ goal, calories, protein, days, dietary, allergies = [] }, retryReason) {
+function planPrompt({ goal, calories, protein, days, dietary, allergies = [] }, retryReason, onlyDay) {
   const goalLabel = {
     lose_weight: 'lose weight / fat loss',
     muscle_gain: 'build muscle / bulking',
@@ -106,7 +114,10 @@ function planPrompt({ goal, calories, protein, days, dietary, allergies = [] }, 
   }[goal];
   const rules = mealSafety.promptRules({ dietary, allergies });
   const dietaryNote = rules || 'No special dietary requirements.';
-  const dayNames = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'].slice(0, days).join(', ');
+  const dayNames = PLAN_DAY_NAMES.slice(0, days).join(', ');
+  const span = onlyDay
+    ? `Return EXACTLY 1 entry in "days", for ${onlyDay} only.`
+    : `Return EXACTLY ${days} entries in "days", in this order: ${dayNames}.`;
   return `You are a nutritionist creating a meal plan for a person in Australia.
 
 Goal: ${goalLabel}
@@ -114,7 +125,7 @@ Daily calorie target: ${calories} kcal. Each day's breakfast + lunch + dinner + 
 Daily protein target: ${protein}g
 ${dietaryNote}
 
-Return EXACTLY ${days} entries in "days", in this order: ${dayNames}. Every day has all four meals.
+${span} Every day has all four meals.
 Use common everyday ingredients and quick meals (under 30 mins).
 Give every ingredient qty as grams or ml with a number first (e.g. "150g", "250ml"), or a count (e.g. "2 large").
 ${retryReason ? `Your last answer was rejected (${retryReason}). Fix that.\n` : ''}
@@ -352,19 +363,40 @@ router.post('/generate', requireAuth, async (req, res) => {
       res.locals.mealPlanGate = gate;
     }
 
-    let lastReason = '';
-    const callAi = gate ? (attempt, signal) => aiClient.chatJson({
-      messages: [{ role: 'user', content: planPrompt(input, attempt > 1 ? lastReason : '') }],
-      maxTokens: 8192, // 7-day plan JSON is large; truncation breaks JSON.parse
-      temperature: 0.6,
-      route: '/meal-plan/generate',
+    // One call per day, in parallel. Each call has the chain budget left in the
+    // attempt and a per-provider cap, so a slow xAI fails over to the next
+    // provider instead of using the whole attempt. A bad or missing day is
+    // retried once; if it is still bad the whole week goes to the builder.
+    const attemptMs = PLAN_ATTEMPT_MS();
+    const providerMs = PLAN_PROVIDER_MS();
+    // The fan-out ends before the engine's own attempt timer, so it never races it.
+    const fanOutMs = Math.max(100, attemptMs - Math.min(1000, Math.floor(attemptMs * 0.1)));
+    const callAi = gate ? (_attempt, signal) => planEngine.requestWeekByDay(input, {
+      deadlineMs: fanOutMs,
+      // 2.5s to start a day and 4s to retry one; scaled down only for tiny test budgets.
+      minCallMs: Math.min(2500, Math.floor(fanOutMs / 4)),
+      minRetryMs: Math.min(4000, Math.floor(fanOutMs / 3)),
       signal,
+      callDay: ({ day, attempt, reason, budgetMs, signal: daySignal }) => aiClient.chatJson({
+        messages: [{ role: 'user', content: planPrompt(input, attempt > 1 ? reason : '', day) }],
+        maxTokens: DAY_PLAN_MAX_TOKENS,
+        temperature: 0.6,
+        route: '/meal-plan/generate',
+        budgetMs,
+        timeoutMs: providerMs,
+        providerTimeoutMs: providerMs,
+        signal: daySignal,
+      }),
+    }).then((r) => {
+      if (r && r.used) console.info(`[meal-planner] fan-out calls=${r.used.calls} retries=${r.used.retries} tokens_in=${r.used.tokensIn} tokens_out=${r.used.tokensOut} failed=${r.used.failed.join('|') || '-'}`);
+      return r;
     }) : null;
     const started = Date.now();
     const result = await planEngine.generatePlan(input, {
-      callAi: callAi && ((attempt, signal) => callAi(attempt, signal).then((r) => { if (r && !r.ok) lastReason = r.error || ''; return r; })),
+      callAi,
       budgetMs: PLAN_BUDGET_MS(),
-      attemptMs: PLAN_ATTEMPT_MS(),
+      attemptMs,
+      maxAttempts: 1, // day retries live inside the fan-out; never re-ask for the whole week
     });
     if (result.attempts.length) {
       console.warn('[meal-planner] AI plan rejected:', result.attempts.join(', '), '->', result.source, `${Date.now() - started}ms`);

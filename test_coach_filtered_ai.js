@@ -716,3 +716,75 @@ describe('cite, prose, prefix and prompt mutants', () => {
     expect(aiUsage.checkAndConsume).not.toHaveBeenCalled();
   });
 });
+
+describe('workout plan route: chain budget, validation, and the honest builder fallback', () => {
+  const workouts = (days, tweak) => {
+    const list = [];
+    for (let day = 1; day <= days; day += 1) {
+      for (const name of ['Squat', 'Bench press', 'Row']) list.push({ day, name: `${name} ${day}`, sets: 4, reps: '8-10', rest: 90 });
+    }
+    return tweak ? tweak(list) : list;
+  };
+  const answer = (days, tweak) => ({ ok: true, provider: 'mock', data: { planName: 'Mock program', summary: 's', level: 'intermediate', frequency: days, workouts: workouts(days, tweak) } });
+  const generate = (body = {}) => request(app).post('/api/ai/workout-plan').set('Authorization', token).send({ daysPerWeek: 3, ...body });
+  const BUILDER_NOTICE = /^The AI didn't answer, so this program was built from FitMunch's training template\./;
+
+  beforeEach(() => profile({ dietaryPreferences: [], allergies: [] }));
+
+  it('passes a chain budget and a per-provider timeout so a slow first provider fails over', async () => {
+    aiClient.chatJson.mockResolvedValue(answer(3));
+    const r = await generate();
+    expect(r.status).toBe(200);
+    expect(aiClient.chatJson).toHaveBeenCalledTimes(1);
+    expect(aiClient.chatJson.mock.calls[0][0]).toMatchObject({ route: '/ai/workout-plan', maxTokens: 4000, budgetMs: 40000, timeoutMs: 15000, providerTimeoutMs: 15000 });
+  });
+
+  it('a complete plan (every day, every exercise named with sets) is served and keeps the credit used', async () => {
+    aiClient.chatJson.mockResolvedValue(answer(3));
+    const r = await generate();
+    expect(r.body.plan.planName).toBe('Mock program');
+    expect(r.body.provider).toBe('mock');
+    expect(r.body.source).toBeUndefined();
+    expect(aiUsage.refundAiCall).not.toHaveBeenCalled();
+  });
+
+  it('sets sent as numeric text are accepted', async () => {
+    aiClient.chatJson.mockResolvedValue(answer(3, (list) => list.map((w) => ({ ...w, sets: String(w.sets) }))));
+    const r = await generate();
+    expect(r.body.plan.planName).toBe('Mock program');
+  });
+
+  it.each([
+    ['a day is missing', (list) => list.filter((w) => w.day !== 3)],
+    ['an exercise has no sets', (list) => list.map((w, i) => (i === 4 ? { ...w, sets: undefined } : w))],
+    ['an exercise has zero sets', (list) => list.map((w, i) => (i === 4 ? { ...w, sets: 0 } : w))],
+    ['an exercise has no name', (list) => list.map((w, i) => (i === 4 ? { ...w, name: '' } : w))],
+    ['an exercise is not an object', (list) => [...list, 'Squat']],
+    ['a day number is out of range', (list) => [...list, { day: 9, name: 'Curl', sets: 3 }]],
+    ['the list is empty', () => []],
+  ])('%s: the builder program is served with its notice and the credit is refunded once', async (_label, tweak) => {
+    aiClient.chatJson.mockResolvedValue(answer(3, tweak));
+    const r = await generate();
+    expect(r.status).toBe(200);
+    expect(r.body.source).toBe('builder');
+    expect(r.body.notice).toMatch(BUILDER_NOTICE);
+    expect(r.body.plan.planName).not.toBe('Mock program');
+    expect(r.body.plan.workouts.length).toBeGreaterThan(0);
+    expect(aiUsage.refundAiCall).toHaveBeenCalledTimes(1);
+    expect(aiUsage.refundAiCall).toHaveBeenCalledWith({ allowed: true, remaining: 8 }, { userId: 'u-filtered', feature: 'workout_plan' });
+  });
+
+  it('a failed or thrown AI call serves the builder with its notice and one refund', async () => {
+    aiClient.chatJson.mockResolvedValue({ ok: false, error: 'timeout', status: 504 });
+    const failed = await generate();
+    expect(failed.body.source).toBe('builder');
+    expect(failed.body.notice).toMatch(BUILDER_NOTICE);
+    expect(aiUsage.refundAiCall).toHaveBeenCalledTimes(1);
+    aiUsage.refundAiCall.mockClear();
+    aiClient.chatJson.mockRejectedValue(new Error('socket hang up'));
+    const thrown = await generate();
+    expect(thrown.status).toBe(200);
+    expect(thrown.body.source).toBe('builder');
+    expect(aiUsage.refundAiCall).toHaveBeenCalledTimes(1);
+  });
+});
