@@ -1,0 +1,59 @@
+const fs = require('fs');
+const path = require('path');
+const app = fs.readFileSync(path.join(__dirname, 'public', 'app.html'), 'utf8');
+
+describe('Train 3 mobile and UX polish (static)', () => {
+  test('1: inputs, selects and textareas are 16px inside the 767px media query', () => {
+    const start = app.indexOf('@media (max-width: 767px) {');
+    expect(start).toBeGreaterThan(-1);
+    const block = app.slice(start, start + 600);
+    expect(block).toMatch(/input,select,textarea[^{]*\{font-size:16px!important\}/);
+  });
+
+  test('2: body base text is at least 14px', () => {
+    const m = app.match(/\nbody\{[^}]*font-size:(\d+)px/);
+    expect(m).not.toBeNull();
+    expect(Number(m[1])).toBeGreaterThanOrEqual(14);
+  });
+
+  test('3: nav() sets a per-view document.title with the brand', () => {
+    expect(app).toMatch(/'meal-plans':'Meal Planner'/);
+    expect(app).toMatch(/'portal-home':'Home'/);
+    expect(app).toContain("t + ' | FitMunch'");
+    expect(app).toContain("'FitMunch - Your AI Health Partner'");
+    const navBody = app.slice(app.indexOf('function nav(id) {'), app.indexOf('// ── MODAL HELPERS'));
+    expect(navBody).toContain('setDocTitle(id);');
+    const titles = app.slice(app.indexOf('const VIEW_TITLES'), app.indexOf('function nav(id) {'));
+    expect(titles).not.toMatch(new RegExp('[' + String.fromCharCode(0x2013) + String.fromCharCode(0x2014) + ']'));
+    expect(titles).toContain("'client-detail':'Client Detail'");
+  });
+
+  test('3b: ordinary buttons are at least 14px', () => {
+    expect(app).toMatch(/\n\.btn\{[^}]*font-size:\.875rem/);
+    expect(app).toMatch(/\n\.nav-btn\{[^}]*font-size:\.875rem/);
+  });
+
+  test('4: Trainer nav is hidden by default and only shown for role pt', () => {
+    for (const id of ['sb-trainer-label', 'nav-dashboard', 'nav-clients', 'nav-coach']) {
+      expect(app).toMatch(new RegExp('id="' + id + '" hidden'));
+    }
+    expect(app).toContain('.sb-item[hidden],.sb-section-label[hidden]{display:none!important}');
+    expect(app).toContain("applyTrainerNav(S.role === 'pt');");
+    expect(app).toMatch(/el\.hidden = !isCoach/);
+    // buttons and routes still exist
+    expect(app).toContain("onclick=\"nav('dashboard')\"");
+    expect(app).toContain("onclick=\"nav('clients')\"");
+    expect(app).toContain("id:'coach-plans'");
+    // mobile More drawer filters coach-only entries for non-coaches
+    expect(app).toMatch(/S\.role === 'pt' \? ptMore : ptMore\.filter\(/);
+    expect(app).toContain("['dashboard', 'clients', 'coach-plans']");
+  });
+
+  test('5: Meal Planner loading copy says up to 45 seconds; workout copy unchanged', () => {
+    const mp = app.slice(app.indexOf('id="mp-loading"'), app.indexOf('<!-- Plan output -->'));
+    expect(mp).toContain('This can take up to 45 seconds.');
+    expect(mp).not.toMatch(/10.20 seconds/);
+    const wp = app.slice(app.indexOf('id="wpg-loading"'), app.indexOf('id="wpg-loading"') + 600);
+    expect(wp).toContain('Usually 10' + String.fromCharCode(0x2013) + '20 seconds.');
+  });
+});

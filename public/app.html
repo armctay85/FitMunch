@@ -27,7 +27,7 @@
 :root{--leaf:#15803d;--leaf2:#166534;--mute2:#56655d}
 *,*::before,*::after{box-sizing:border-box;margin:0;padding:0}
 html,body{height:100%;overflow:hidden}
-body{font-family:'Literata','Literata Fallback',Georgia,serif;background:var(--paper);color:var(--ink);font-size:13px;-webkit-font-smoothing:antialiased;display:flex;flex-direction:column}
+body{font-family:'Literata','Literata Fallback',Georgia,serif;background:var(--paper);color:var(--ink);font-size:14px;-webkit-font-smoothing:antialiased;display:flex;flex-direction:column}
 .view-title,.logo-w,.modal-title,.ft-label,.plan-card-name,.meal-name,.empty-state .et,.btn,.sb-item,.nav-btn,.card-title,.metric-label{font-family:'Bricolage Grotesque','Bricolage Grotesque Fallback',system-ui,sans-serif}
 .metric-value,.food-cals,.sl-item-price,.billing-price,.c-stat-v,.shop-qty,.food-macro,.meal-macro,.mono-num{font-family:'IBM Plex Mono','IBM Plex Mono Fallback',ui-monospace,monospace;font-variant-numeric:tabular-nums}
 :focus-visible{outline:2px solid var(--leaf);outline-offset:2px}
@@ -46,7 +46,7 @@ body{font-family:'Literata','Literata Fallback',Georgia,serif;background:var(--p
 .nav-plan{font-size:.72rem;font-weight:700;padding:3px 10px;border-radius:4px;background:rgba(31,157,74,.1);color:var(--leaf2);border:1px solid rgba(31,157,74,.25);margin-right:4px;font-family:'Bricolage Grotesque','Bricolage Grotesque Fallback',system-ui,sans-serif}
 .nav-user{font-size:.82rem;font-weight:600;color:var(--mute);display:flex;align-items:center;gap:6px;font-family:'Bricolage Grotesque','Bricolage Grotesque Fallback',system-ui,sans-serif}
 .nav-av{width:28px;height:28px;border-radius:50%;background:var(--leaf);display:flex;align-items:center;justify-content:center;font-size:.65rem;font-weight:700;color:#fff;flex-shrink:0;box-shadow:0 0 0 2px #fff,0 0 0 3px rgba(31,157,74,.35)}
-.nav-btn{padding:5px 12px;border-radius:4px;font-size:.78rem;font-weight:600;cursor:pointer;border:none;transition:all .15s}
+.nav-btn{padding:5px 12px;border-radius:4px;font-size:.875rem;font-weight:600;cursor:pointer;border:none;transition:all .15s}
 .btn-logout{background:transparent;color:var(--mute2);min-height:44px;min-width:44px}
 .btn-logout:hover{color:var(--red)}
 .btn-upgrade{background:var(--leaf);color:#fff}
@@ -66,6 +66,7 @@ body{font-family:'Literata','Literata Fallback',Georgia,serif;background:var(--p
 }
 .sb-item:hover{background:var(--paper2);color:var(--ink)}
 .sb-item.active{background:rgba(31,157,74,.1);color:var(--leaf2);font-weight:700;box-shadow:inset 3px 0 0 var(--leaf)}
+.sb-item[hidden],.sb-section-label[hidden]{display:none!important}
 .sb-icon{font-size:13px;width:16px;text-align:center;flex-shrink:0}
 .sb-badge{margin-left:auto;background:var(--paper2);color:var(--mute2);font-size:.6rem;font-weight:700;padding:1px 5px;border-radius:3px;min-width:16px;text-align:center;font-family:'IBM Plex Mono',monospace}
 .sb-badge.alert{background:rgba(194,59,59,.12);color:var(--red)}
@@ -82,7 +83,7 @@ body{font-family:'Literata','Literata Fallback',Georgia,serif;background:var(--p
 .scroll-body::-webkit-scrollbar{width:4px}
 .scroll-body::-webkit-scrollbar-thumb{background:var(--border2);border-radius:4px}
 
-.btn{display:inline-flex;align-items:center;gap:5px;padding:7px 14px;border-radius:4px;font-size:.78rem;font-weight:700;cursor:pointer;border:none;transition:background-color .15s,color .15s,border-color .15s}
+.btn{display:inline-flex;align-items:center;gap:5px;padding:7px 14px;border-radius:4px;font-size:.875rem;font-weight:700;cursor:pointer;border:none;transition:background-color .15s,color .15s,border-color .15s}
 .btn-green{background:var(--leaf);color:#fff}.btn-green:hover{background:var(--leaf2)}
 .btn-ghost2{background:transparent;color:var(--mute);border:1px solid var(--line)}.btn-ghost2:hover{color:var(--ink);border-color:var(--mute2)}
 .btn-red{background:rgba(194,59,59,.08);color:var(--red);border:1px solid rgba(194,59,59,.2)}.btn-red:hover{background:rgba(194,59,59,.15)}
@@ -368,6 +369,8 @@ body{font-family:'Literata','Literata Fallback',Georgia,serif;background:var(--p
  .quick-actions{grid-template-columns:repeat(2,1fr)}
 }
 @media (max-width: 767px) {
+ /* iOS Safari zooms on focus when a field is under 16px. */
+ input,select,textarea,.form-input,.form-select{font-size:16px!important}
  .mobile-nav{display:block}
  .shell{padding-bottom:56px}
  .scroll-body{padding:12px 14px 20px}
@@ -656,10 +659,10 @@ html.fm-guest #app-gate{align-items:flex-start;min-height:100vh;padding:24px 16p
  <div class="sb-section-label">More</div>
  <button class="sb-item" onclick="nav('favourites')" id="nav-favourites"><span class="sb-icon">❤️</span>Favourites</button>
  <button class="sb-item" onclick="nav('billing')" id="nav-billing"><span class="sb-icon">💳</span>Billing</button>
- <div class="sb-section-label">Trainer</div>
- <button class="sb-item" onclick="nav('dashboard')" id="nav-dashboard"><span class="sb-icon">⚡</span>Trainer Dashboard</button>
- <button class="sb-item" onclick="nav('clients')" id="nav-clients"><span class="sb-icon">👥</span>Clients<span class="sb-badge" id="sb-clients">0</span></button>
- <button class="sb-item" onclick="location.href='/coach'" id="nav-coach"><span class="sb-icon">📋</span>Coach plans</button>
+ <div class="sb-section-label" id="sb-trainer-label" hidden>Trainer</div>
+ <button class="sb-item" onclick="nav('dashboard')" id="nav-dashboard" hidden><span class="sb-icon">⚡</span>Trainer Dashboard</button>
+ <button class="sb-item" onclick="nav('clients')" id="nav-clients" hidden><span class="sb-icon">👥</span>Clients<span class="sb-badge" id="sb-clients">0</span></button>
+ <button class="sb-item" onclick="location.href='/coach'" id="nav-coach" hidden><span class="sb-icon">📋</span>Coach plans</button>
 </nav>
 
 <!-- SIDEBAR - CLIENT VIEW -->
@@ -909,7 +912,7 @@ html.fm-guest #app-gate{align-items:flex-start;min-height:100vh;padding:24px 16p
  <div id="mp-loading" style="display:none;text-align:center;padding:48px 20px">
  <div class="loader" style="width:28px;height:28px;border-width:3px;margin:0 auto 16px"></div>
  <div style="font-size:.9rem;font-weight:700;color:var(--text)">Your AI coach is writing your meal plan…</div>
- <div style="font-size:.78rem;color:var(--text3);margin-top:6px">Matching meals to your goals and targets. Usually 10–20 seconds.</div>
+ <div style="font-size:.78rem;color:var(--text3);margin-top:6px">Matching meals to your goals and targets. This can take up to 45 seconds.</div>
  </div>
 
  <!-- Plan output -->
@@ -2329,6 +2332,7 @@ async function boot() {
  setupClientPortal();
  } else {
  document.getElementById('sidebar-pt').style.display = 'flex';
+ applyTrainerNav(S.role === 'pt');
  setupPT();
  }
  // Deep link: /app.html#shopping opens the shopping list.
@@ -2347,6 +2351,17 @@ function logout() {
 
 // ── NAV ──────────────────────────────────────────────────────────────────────
 let currentView = '';
+const VIEW_TITLES = {
+ 'portal-home':'Home','dashboard':'Trainer Dashboard','clients':'Clients','meal-plans':'Meal Planner',
+ 'workout-plans':'Workout Planner','shopping-lists':'Shopping Lists','receipt-scanner':'Receipt Scanner',
+ 'favourites':'Favourites','portal-favourites':'Favourites','billing':'Billing','ai-coach':'AI Coach',
+ 'portal-meals':'Log Meals','portal-workouts':'Log Workout','portal-progress':'Progress',
+ 'portal-plan':'My Plan','portal-shopping':'Shopping','client-detail':'Client Detail'
+};
+function setDocTitle(id) {
+ const t = VIEW_TITLES[id];
+ document.title = t ? t + ' | FitMunch' : 'FitMunch - Your AI Health Partner';
+}
 function nav(id) {
  try {
  document.querySelectorAll('.view').forEach(v => v.classList.remove('active'));
@@ -2363,6 +2378,7 @@ function nav(id) {
  const mobBtn = document.getElementById('mob-nav-'+id);
  if (mobBtn) mobBtn.classList.add('active');
  currentView = id;
+ setDocTitle(id);
  // Lazy load
  if (id === 'clients' && !S.clients.length) loadClients();
  if (id === 'dashboard' && !S.clients.length) loadClients();
@@ -2443,8 +2459,10 @@ function setupMobileNav(role) {
  {id:'portal-favourites',icon:'❤️', label:'Favourites'},
  {id:'receipt-scanner', icon:'📸', label:'Receipt'},
  ];
+ const coachOnly = ['dashboard', 'clients', 'coach-plans'];
+ const ptMoreShown = S.role === 'pt' ? ptMore : ptMore.filter(i => !coachOnly.includes(i.id));
  const mainItems = role === 'client' ? clientMain : ptMain;
- const moreItems = role === 'client' ? clientMore : ptMore;
+ const moreItems = role === 'client' ? clientMore : ptMoreShown;
  const itemsEl = document.getElementById('mob-nav-items');
  const moreEl = document.getElementById('mob-nav-more');
  itemsEl.innerHTML = mainItems.map(item => {
@@ -2478,6 +2496,14 @@ function mobNav(id) {
  if (activeBtn) activeBtn.classList.add('active');
  // Navigate
  nav(id);
+}
+
+// Trainer tools are for coach accounts only (role 'pt'). Hidden, not removed.
+function applyTrainerNav(isCoach) {
+ ['sb-trainer-label','nav-dashboard','nav-clients','nav-coach'].forEach(i => {
+ const el = document.getElementById(i);
+ if (el) el.hidden = !isCoach;
+ });
 }
 
 async function setupPT() {
