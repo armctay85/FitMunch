@@ -2576,6 +2576,43 @@ router.get('/ai/usage', authMiddleware, async (req, res) => {
 });
 
 // ── AI WORKOUT PLAN GENERATION ────────────────────────────────────────────────
+// AI workout plan: chain budget 40s, 15s per provider (env-tunable), then the builder.
+const workoutBudgetMs = () => Number(process.env.WORKOUT_PLAN_BUDGET_MS) || 40000;
+const workoutProviderMs = () => Number(process.env.WORKOUT_PLAN_PROVIDER_MS) || 15000;
+
+/**
+ * Two shapes of AI program are served.
+ * Structured: at least one exercise carries sets. Then the program must be
+ * complete: every training day 1..days has an exercise, and every exercise has
+ * a name and a positive number of sets (numeric text is accepted).
+ * Outline: no exercise carries sets at all (a plain list of named exercises
+ * per day, the older response shape). It is served as long as every entry is a
+ * named exercise on a valid day 1..days, because there is no half-filled
+ * structure to mislead the user.
+ * Anything else (empty list, non-object entry, nameless exercise, day out of
+ * range, or a structured program with a missing day or a set-less exercise) is
+ * not shown; the route serves the builder with its honest notice instead.
+ */
+function validWorkoutPlan(plan, days) {
+  if (!plan || !Array.isArray(plan.workouts) || plan.workouts.length === 0) return false;
+  const hasSets = (w) => w.sets !== undefined && w.sets !== null && w.sets !== '';
+  const structured = plan.workouts.some((w) => w && typeof w === 'object' && hasSets(w));
+  const seen = new Set();
+  for (const w of plan.workouts) {
+    if (!w || typeof w !== 'object') return false;
+    if (typeof w.name !== 'string' || !w.name.trim()) return false;
+    if (structured) {
+      const sets = typeof w.sets === 'string' && w.sets.trim() ? Number(w.sets) : w.sets;
+      if (typeof sets !== 'number' || !Number.isFinite(sets) || sets <= 0) return false;
+    }
+    const day = typeof w.day === 'string' && w.day.trim() ? Number(w.day) : w.day;
+    if (!Number.isInteger(day) || day < 1 || day > days) return false;
+    seen.add(day);
+  }
+  if (structured) for (let d = 1; d <= days; d += 1) if (!seen.has(d)) return false;
+  return true;
+}
+
 router.post('/ai/workout-plan', authMiddleware, async (req, res) => {
   try {
     const {
@@ -2675,18 +2712,23 @@ Each element of "workouts" is ONE exercise with a "day" number (1-${days}). Give
 
     let r;
     try {
+      // A chain budget and a per-provider cap, so a slow first provider fails over
+      // and the whole route stays far under the 90s function limit.
       r = await aiClient.chatJson({
         messages: [{ role: 'user', content: prompt }],
         maxTokens: 4000,
         temperature: 0.6,
         route: '/ai/workout-plan',
+        budgetMs: workoutBudgetMs(),
+        timeoutMs: workoutProviderMs(),
+        providerTimeoutMs: workoutProviderMs(),
       });
     } catch (err) {
       console.error('[ai/workout-plan]', err && err.message);
       r = { ok: false };
     }
     const plan = r && r.data;
-    if (!r || !r.ok || !plan || !Array.isArray(plan.workouts) || plan.workouts.length === 0) {
+    if (!r || !r.ok || !validWorkoutPlan(plan, days)) {
       return serveBuilt(gate);
     }
     res.locals.aiAnswered = true;

@@ -183,7 +183,9 @@ describe('POST /api/meal-plan/generate', () => {
     aiClient.chatJson.mockResolvedValue({ ok: true, provider: 'xai', data: aiPlan([420, 380, 520, 180], 1) });
     const res = await post({ calories: 2100, protein: 160, days: 7 });
     expect(res.status).toBe(200);
-    expect(aiClient.chatJson).toHaveBeenCalledTimes(2);
+    // Six days are missing from a 1-day answer: each is asked for once more, never the whole week.
+    expect(aiClient.chatJson.mock.calls.length).toBeGreaterThanOrEqual(7);
+    expect(aiClient.chatJson.mock.calls.length).toBeLessThanOrEqual(13);
     expect(res.body.source).toBe('builder');
     expectEveryDayOnTarget(res.body.plan, 2100);
   });
@@ -193,9 +195,68 @@ describe('POST /api/meal-plan/generate', () => {
     const res = await post({ calories: 2100, protein: 160, days: 7 });
     expect(res.body.source).toBe('ai');
     expectEveryDayOnTarget(res.body.plan, 2100);
+    // One small call per day, not one 8192-token week.
+    expect(aiClient.chatJson).toHaveBeenCalledTimes(7);
     const prompt = aiClient.chatJson.mock.calls[0][0].messages[0].content;
-    expect(prompt).toContain('Return EXACTLY 7 entries');
+    expect(prompt).toContain('Return EXACTLY 1 entry in "days", for Monday only.');
     expect(prompt).toContain('MUST add up to 2100 kcal');
+    for (const [opts] of aiClient.chatJson.mock.calls) {
+      expect(opts).toMatchObject({ maxTokens: 1280, route: '/meal-plan/generate', providerTimeoutMs: 13000, timeoutMs: 13000 });
+      // A real chain budget, so a slow first provider fails over inside the request.
+      expect(opts.budgetMs).toBeGreaterThan(30000);
+      expect(opts.budgetMs).toBeLessThanOrEqual(40000);
+    }
+  });
+
+  it('defaults: 45s budget and 40s attempt, tunable with MEAL_PLAN_BUDGET_MS and MEAL_PLAN_ATTEMPT_MS', async () => {
+    aiClient.chatJson.mockResolvedValue({ ok: true, provider: 'xai', data: aiPlan([420, 380, 520, 180]) });
+    await post({ calories: 2100, protein: 160, days: 7 });
+    const fromDefault = aiClient.chatJson.mock.calls[0][0].budgetMs;
+    expect(fromDefault).toBeGreaterThan(38000);
+    expect(fromDefault).toBeLessThanOrEqual(39000);
+    aiClient.chatJson.mockClear();
+    process.env.MEAL_PLAN_BUDGET_MS = '30000';
+    process.env.MEAL_PLAN_ATTEMPT_MS = '20000';
+    await post({ calories: 2100, protein: 160, days: 7 });
+    const tuned = aiClient.chatJson.mock.calls[0][0].budgetMs;
+    expect(tuned).toBeGreaterThan(18000);
+    expect(tuned).toBeLessThanOrEqual(19000);
+  });
+
+  it('a day that keeps failing is retried once, then the whole week falls back with exactly one refund', async () => {
+    const aiUsage = require('./lib/ai-usage');
+    aiUsage.refundAiCall.mockClear();
+    aiUsage.checkAndConsume.mockClear();
+    aiClient.chatJson.mockImplementation(async (opts) => {
+      if (/for Sunday only/.test(opts.messages[0].content)) return { ok: false, error: 'provider_error', status: 500 };
+      return { ok: true, provider: 'xai', data: aiPlan([500, 550, 700, 300]) };
+    });
+    const res = await post({ calories: 2050, protein: 120, days: 7 });
+    expect(res.status).toBe(200);
+    expect(res.body.source).toBe('builder');
+    expect(res.body.notice).toBe("The AI didn't answer, so this plan was built from our food database to your targets. It didn't use an AI credit.");
+    const sunday = aiClient.chatJson.mock.calls.filter((c) => /for Sunday only/.test(c[0].messages[0].content));
+    expect(sunday).toHaveLength(2);
+    expect(aiClient.chatJson).toHaveBeenCalledTimes(8);
+    expect(aiUsage.checkAndConsume).toHaveBeenCalledTimes(1);
+    expect(aiUsage.refundAiCall).toHaveBeenCalledTimes(1);
+    expect(res.body.remaining).toBe(10);
+    expectEveryDayOnTarget(res.body.plan, 2050);
+  });
+
+  it('a day that recovers on its one retry still serves the AI week with no refund', async () => {
+    const aiUsage = require('./lib/ai-usage');
+    aiUsage.refundAiCall.mockClear();
+    let hits = 0;
+    aiClient.chatJson.mockImplementation(async (opts) => {
+      if (/for Sunday only/.test(opts.messages[0].content) && hits++ === 0) return { ok: false, error: 'provider_error', status: 429 };
+      return { ok: true, provider: 'xai', data: aiPlan([500, 550, 700, 300]) };
+    });
+    const res = await post({ calories: 2050, protein: 120, days: 7 });
+    expect(res.body.source).toBe('ai');
+    expect(res.body.notice).toBeUndefined();
+    expect(hits).toBe(2);
+    expect(aiUsage.refundAiCall).not.toHaveBeenCalled();
   });
 
   it('with no AI configured it still returns a built plan', async () => {
@@ -415,7 +476,7 @@ describe('Elite QA #88 r1 fixes', () => {
   });
 });
 
-describe('Elite QA #88 r2 S2: macro check boundary (4P+4C+9F within ±15%)', () => {
+describe('Elite QA #88 r2 S2: macro check boundary (4P+4C+9F within ±15% kept, up to 35% repaired)', () => {
   // One dinner at 1000 kcal whose macros add to `ratio` x 1000; every other meal is exact.
   const exact = (cal) => ({ protein: cal / 16, carbs: (cal - 4 * (cal / 16) - 9 * (cal / 40)) / 4, fat: cal / 40 });
   const planWith = (ratio) => {
@@ -428,7 +489,14 @@ describe('Elite QA #88 r2 S2: macro check boundary (4P+4C+9F within ±15%)', () 
   it.each([1.0, 1.14, 0.86, 1.149, 0.851])('macros at %sx calories pass', (ratio) => {
     expect(engine.normaliseAiPlan(planWith(ratio), { calories: 2500, days: 7 }).ok).toBe(true);
   });
-  it.each([1.16, 0.84, 1.151, 0.849, 1.5])('macros at %sx calories -> meal_macros_mismatch', (ratio) => {
+  // Train 2: a slight miss (past 15%, up to 35%) is repaired from the macros, not a reason to drop the week.
+  it.each([1.16, 0.84, 1.151, 0.849, 1.3, 0.7])('macros at %sx calories are repaired: calories recomputed from the macros', (ratio) => {
+    const r = engine.normaliseAiPlan(planWith(ratio), { calories: 2500, days: 7 });
+    expect(r.ok).toBe(true);
+    expect(r.repairedMeals).toBe(1);
+    expect(engine.everyDayOnTarget(r.plan, 2500)).toBe(true);
+  });
+  it.each([1.5, 0.5, 2])('macros at %sx calories are too far off to trust -> meal_macros_mismatch', (ratio) => {
     expect(engine.normaliseAiPlan(planWith(ratio), { calories: 2500, days: 7 })).toEqual({ ok: false, reason: 'meal_macros_mismatch' });
   });
 });
@@ -594,5 +662,291 @@ test('the low carb week at 2850 kcal / 140 g protein is on target (was 2625 kcal
     const wed = engine.buildPlan({ calories: 2000, protein: 150, days: 7, dietary: [] }).days[2];
     expect(wed.day).toBe('Wednesday');
     expect(wed.dailyTotals).toMatchObject({ calories: 2005, protein: 148 });
+  });
+});
+
+// Train 2: per-day fan-out, repair, and provider failover (stubbed, no network).
+
+describe('per-day fan-out (requestWeekByDay)', () => {
+  const input = { calories: 2100, protein: 160, days: 7, goal: 'maintain', dietary: [] };
+  const okDay = (day) => ({ ok: true, provider: 'xai', data: { planName: 'AI plan', summary: 's', days: [aiDay(day, [420, 380, 520, 180])] } });
+  const run = (callDay, extra = {}) => engine.requestWeekByDay(input, { callDay, deadlineMs: 39000, ...extra });
+
+  it('assembles seven parallel one-day answers into a full week that passes the week check', async () => {
+    const callDay = jest.fn(async ({ day }) => okDay(day));
+    const r = await run(callDay);
+    expect(r.ok).toBe(true);
+    expect(r.data.days.map((d) => d.day)).toEqual(NAMES);
+    expect(callDay).toHaveBeenCalledTimes(7);
+    expect(callDay.mock.calls.every(([a]) => a.attempt === 1 && a.budgetMs > 38000)).toBe(true);
+    expect(r.used.retries).toBe(0);
+    const checked = engine.normaliseAiPlan(r.data, input);
+    expect(checked.ok).toBe(true);
+    expectEveryDayOnTarget(checked.plan, 2100);
+  });
+
+  it('retries only a missing day, once, and then serves the full week', async () => {
+    const callDay = jest.fn(async ({ day, attempt }) => (day === 'Wednesday' && attempt === 1 ? { ok: true, provider: 'xai', data: { days: [] } } : okDay(day)));
+    const r = await run(callDay);
+    expect(r.ok).toBe(true);
+    expect(callDay).toHaveBeenCalledTimes(8);
+    const wed = callDay.mock.calls.map(([a]) => a).filter((a) => a.day === 'Wednesday');
+    expect(wed.map((a) => a.attempt)).toEqual([1, 2]);
+    expect(wed[1].reason).toBe('day_missing');
+    expect(r.used.retries).toBe(1);
+  });
+
+  it('retries only a bad day, and a day that is still bad fails the whole week (never a partial AI week)', async () => {
+    // Macros that cannot back the calories at all: not repairable.
+    const broken = (day) => {
+      const d = aiDay(day, [500, 500, 500, 500]);
+      for (const m of Object.values(d.meals)) Object.assign(m, { protein: 1, carbs: 1, fat: 1 });
+      return { ok: true, provider: 'xai', data: { days: [d] } };
+    };
+    const callDay = jest.fn(async ({ day }) => (day === 'Friday' ? broken(day) : okDay(day)));
+    const r = await run(callDay);
+    expect(r.ok).toBe(false);
+    expect(r.data).toBeUndefined();
+    const fri = callDay.mock.calls.map(([a]) => a).filter((a) => a.day === 'Friday');
+    expect(fri.map((a) => a.attempt)).toEqual([1, 2]);
+    expect(fri[1].reason).toBe('meal_macros_mismatch');
+    expect(callDay).toHaveBeenCalledTimes(8);
+  });
+
+  it('a hung provider is cut at the deadline and the week fails fast', async () => {
+    const callDay = jest.fn(() => new Promise(() => {}));
+    const t0 = Date.now();
+    const r = await engine.requestWeekByDay(input, { callDay, deadlineMs: 200, minCallMs: 50, minRetryMs: 80 });
+    expect(r.ok).toBe(false);
+    expect(Date.now() - t0).toBeLessThan(1500);
+  });
+
+  it('uses the injectable clock: no retry when it would not fit in what is left', async () => {
+    let t = 0;
+    const callDay = jest.fn(async ({ day, index }) => {
+      if (index === 0) { t += 37000; return { ok: true, data: { days: [] } }; }
+      return okDay(day);
+    });
+    const r = await run(callDay, { now: () => t });
+    expect(r.ok).toBe(false);
+    expect(callDay).toHaveBeenCalledTimes(7); // 2s left is under the 4s minimum: Monday is not retried
+    expect(r.used.failed).toContain('Monday:no_time');
+  });
+
+  it('uses the injectable clock: a retry that fits is made', async () => {
+    let t = 0;
+    const callDay = jest.fn(async ({ day, index, attempt }) => {
+      if (index === 0 && attempt === 1) { t += 10000; return { ok: false, error: 'timeout' }; }
+      return okDay(day);
+    });
+    const r = await run(callDay, { now: () => t });
+    expect(r.ok).toBe(true);
+    expect(callDay).toHaveBeenCalledTimes(8);
+    expect(callDay.mock.calls.find(([a]) => a.attempt === 2)[0].budgetMs).toBe(29000);
+  });
+
+  it('picks a day by name or position and never takes another weekday answer', () => {
+    const week = aiPlan([420, 380, 520, 180]);
+    expect(engine.pickPlanDay(week, 'Thursday', 3).day).toBe('Thursday');
+    expect(engine.pickPlanDay({ days: [aiDay('Monday', [1, 1, 1, 1])] }, 'Tuesday', 1)).toBeNull();
+    expect(engine.pickPlanDay({ days: [{ meals: aiDay('x', [1, 1, 1, 1]).meals }] }, 'Tuesday', 1).day).toBe('Tuesday');
+    expect(engine.pickPlanDay(null, 'Monday', 0)).toBeNull();
+  });
+});
+
+describe('normaliseAiPlan repairs calories from macros instead of rejecting the week', () => {
+  const input = { calories: 2000, protein: 140, days: 1 };
+  const meal = (name, calories, protein, carbs, fat) => ({ name, calories, protein, carbs, fat, ingredients: [{ item: 'Chicken breast', qty: '150g' }] });
+  const day = (breakfast) => ({ days: [{ day: 'Monday', meals: {
+    breakfast,
+    lunch: meal('L', 600, 40, 60, 23),
+    dinner: meal('D', 700, 50, 60, 28),
+    snack: meal('S', 330, 20, 30, 10),
+  } }] });
+
+  it('a meal about 26% over its macros gets calories recomputed (4P + 4C + 9F), and the week is kept', () => {
+    const r = engine.normaliseAiPlan(day(meal('B', 500, 30, 40, 10)), input); // macros give 370
+    expect(r.ok).toBe(true);
+    expect(r.repairedMeals).toBe(1);
+    expect(r.plan.days[0].meals.breakfast.calories).toBe(370);
+    expect(r.plan.days[0].dailyTotals.calories).toBe(2000);
+  });
+
+  it('a meal inside the 15% tolerance is left exactly as the AI wrote it', () => {
+    const r = engine.normaliseAiPlan(day(meal('B', 400, 30, 40, 10)), input); // macros 370, 7.5% off
+    expect(r.ok).toBe(true);
+    expect(r.repairedMeals).toBe(0);
+    expect(r.plan.days[0].meals.breakfast.calories).toBe(400);
+  });
+
+  it('macros that cannot back the calories at all still reject (not a slight miss)', () => {
+    expect(engine.normaliseAiPlan(day(meal('B', 500, 5, 5, 5)), input)).toEqual({ ok: false, reason: 'meal_macros_mismatch' });
+    expect(engine.normaliseAiPlan(day(meal('B', 500, 0, 0, 0)), input)).toEqual({ ok: false, reason: 'meal_macros_mismatch' });
+  });
+
+  it('a negative or missing number is still rejected', () => {
+    expect(engine.normaliseAiPlan(day(meal('B', 500, -1, 40, 10)), input).ok).toBe(false);
+    expect(engine.normaliseAiPlan(day({ ...meal('B', 500, 30, 40, 10), carbs: undefined }), input).ok).toBe(false);
+  });
+});
+
+describe('provider failover inside the budget (real ai-client, stubbed https, fake timers)', () => {
+  const ENV = { ...process.env };
+  let hosts;
+  let bodies;
+  let httpsSpy;
+
+  function installHttps(handlers) {
+    const https = require('https');
+    hosts = [];
+    bodies = {};
+    httpsSpy = jest.spyOn(https, 'request').mockImplementation((opts, cb) => {
+      hosts.push(opts.hostname);
+      const req = {
+        on() { return req; },
+        write(body) { bodies[opts.hostname] = body; },
+        end() {
+          const out = handlers[opts.hostname];
+          if (!out) return; // hangs: nothing ever comes back
+          const res = {
+            statusCode: out.status,
+            on(event, fn) {
+              if (event === 'data') fn(Buffer.from(JSON.stringify(out.body || {})));
+              if (event === 'end') fn();
+            },
+          };
+          cb(res);
+        },
+        destroy() {},
+        setTimeout() {},
+      };
+      return req;
+    });
+  }
+
+  const dayJson = JSON.stringify({ days: [aiDay('Monday', [420, 380, 520, 180])] });
+  const anthropicOk = { status: 200, body: { content: [{ text: dayJson }], usage: { input_tokens: 5, output_tokens: 7 } } };
+  const plan = (real, extra) => real.chatJson({ messages: [{ role: 'user', content: 'x' }], route: '/meal-plan/generate', maxTokens: 1280, ...extra });
+
+  beforeEach(() => {
+    jest.useFakeTimers();
+    for (const k of ['XAI_API_KEY', 'OPENAI_API_KEY', 'ANTHROPIC_API_KEY', 'GROK_CHAT_MODEL']) delete process.env[k];
+    process.env.XAI_API_KEY = 'xai-test-key';
+    process.env.ANTHROPIC_API_KEY = 'ant-test-key';
+  });
+  afterEach(() => {
+    jest.useRealTimers();
+    if (httpsSpy) httpsSpy.mockRestore();
+    process.env = { ...ENV };
+  });
+
+  it('a hung xAI fails over to the next provider after its 13s cap, well inside the 45s budget', async () => {
+    const real = jest.requireActual('./lib/ai-client');
+    installHttps({ 'api.anthropic.com': anthropicOk }); // api.x.ai hangs
+    const started = Date.now();
+    const pending = plan(real, { budgetMs: 38000, timeoutMs: 13000, providerTimeoutMs: 13000 });
+    await jest.advanceTimersByTimeAsync(12999);
+    expect(hosts).toEqual(['api.x.ai']);
+    await jest.advanceTimersByTimeAsync(1);
+    const r = await pending;
+    expect(r.ok).toBe(true);
+    expect(r.provider).toBe('anthropic');
+    expect(hosts).toEqual(['api.x.ai', 'api.anthropic.com']);
+    expect(Date.now() - started).toBe(13000);
+    expect(r.data.days[0].day).toBe('Monday');
+  });
+
+  it('without the new options a hung first provider keeps the old 20s behaviour', async () => {
+    const real = jest.requireActual('./lib/ai-client');
+    installHttps({ 'api.anthropic.com': anthropicOk });
+    const pending = real.chatJson({ messages: [{ role: 'user', content: 'x' }], route: '/ai/chat' });
+    await jest.advanceTimersByTimeAsync(19999);
+    expect(hosts).toEqual(['api.x.ai']);
+    await jest.advanceTimersByTimeAsync(1);
+    expect((await pending).provider).toBe('anthropic');
+  });
+
+  it('every provider hanging ends inside the budget with a failure, so the route can serve the builder', async () => {
+    const real = jest.requireActual('./lib/ai-client');
+    installHttps({}); // everything hangs
+    const started = Date.now();
+    const pending = plan(real, { budgetMs: 20000, timeoutMs: 13000, providerTimeoutMs: 13000 });
+    await jest.advanceTimersByTimeAsync(20000);
+    const r = await pending;
+    expect(r.ok).toBe(false);
+    expect(Date.now() - started).toBeLessThanOrEqual(20000);
+  });
+
+  it('reasoning_effort none is sent for the meal-plan route on grok-4.3 and grok-4.3-latest only', async () => {
+    const real = jest.requireActual('./lib/ai-client');
+    const xaiOk = { status: 200, body: { choices: [{ message: { content: dayJson } }] } };
+    const sent = async (model, route) => {
+      if (model) process.env.GROK_CHAT_MODEL = model; else delete process.env.GROK_CHAT_MODEL;
+      installHttps({ 'api.x.ai': xaiOk });
+      let adapter;
+      jest.isolateModules(() => {
+        jest.dontMock('./lib/ai-client');
+        adapter = require('./lib/meal-plan-ai');
+      });
+      await adapter.chatJson({ messages: [{ role: 'user', content: 'x' }], route });
+      return JSON.parse(bodies['api.x.ai']);
+    };
+    expect((await sent(undefined, '/meal-plan/generate')).reasoning_effort).toBe('none');
+    expect((await sent('grok-4.3', '/meal-plan/generate')).reasoning_effort).toBe('none');
+    expect((await sent('grok-4.3-latest', '/meal-plan/generate')).reasoning_effort).toBe('none');
+    expect('reasoning_effort' in (await sent('grok-4.3-fast', '/meal-plan/generate'))).toBe(false);
+    expect('reasoning_effort' in (await sent('grok-3', '/meal-plan/generate'))).toBe(false);
+    // Other callers keep the model's own reasoning.
+    expect('reasoning_effort' in (await sent('grok-4.3', '/ai/workout-plan'))).toBe(false);
+    expect('reasoning_effort' in (await sent('grok-4.3', '/ai/chat'))).toBe(false);
+    expect('reasoning_effort' in (await sent('grok-4.3', undefined))).toBe(false);
+  });
+
+  it('a concurrent non meal-plan xAI chat call does not get reasoning_effort while a meal-plan call is in flight', async () => {
+    const https = require('https');
+    const xaiBody = JSON.stringify({ choices: [{ message: { content: dayJson } }] });
+    const sentBodies = [];
+    const pendingEnds = [];
+    httpsSpy = jest.spyOn(https, 'request').mockImplementation((opts, cb) => {
+      const entry = { body: null };
+      sentBodies.push(entry);
+      const req = {
+        on() { return req; },
+        write(body) { entry.body = body; },
+        end(body) {
+          if (body !== undefined && typeof body !== 'function') entry.body = body;
+          pendingEnds.push(() => {
+            cb({
+              statusCode: 200,
+              on(event, fn) {
+                if (event === 'data') fn(Buffer.from(xaiBody));
+                if (event === 'end') fn();
+              },
+            });
+          });
+        },
+        destroy() {},
+        setTimeout() {},
+      };
+      return req;
+    });
+    process.env.GROK_CHAT_MODEL = 'grok-4.3';
+    let adapter;
+    jest.isolateModules(() => {
+      jest.dontMock('./lib/ai-client');
+      adapter = require('./lib/meal-plan-ai');
+    });
+    const msgs = [{ role: 'user', content: 'x' }];
+    const mealPlan = adapter.chatJson({ messages: msgs, route: '/meal-plan/generate' });
+    await jest.advanceTimersByTimeAsync(0);
+    const chat = adapter.chatJson({ messages: msgs, route: '/ai/chat' });
+    await jest.advanceTimersByTimeAsync(0);
+    expect(sentBodies.length).toBe(2);
+    pendingEnds.forEach((fn) => fn());
+    await mealPlan;
+    await chat;
+    const parsed = sentBodies.map((e) => JSON.parse(e.body));
+    expect(parsed[0].reasoning_effort).toBe('none');
+    expect('reasoning_effort' in parsed[1]).toBe(false);
   });
 });
