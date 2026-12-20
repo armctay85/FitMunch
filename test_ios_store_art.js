@@ -23,12 +23,12 @@ const workflowFiles = fs
   .map((name) => ({ name, text: read(path.join('.github/workflows', name)) }));
 
 describe('ASC archive build number', () => {
-  it('archives CFBundleVersion 11, not a stale build 10 override', () => {
-    expect(archive).toMatch(/CURRENT_PROJECT_VERSION=11\s*\\/);
+  it('archives CFBundleVersion 12, not a stale build 10 override', () => {
+    expect(archive).toMatch(/CURRENT_PROJECT_VERSION=12\s*\\/);
     expect(archive).not.toMatch(/CURRENT_PROJECT_VERSION=9\s*\\/);
     expect(archive).not.toMatch(/CURRENT_PROJECT_VERSION=8\s*\\/);
-    expect(archive).toMatch(/expected 11/);
-    expect(project).toMatch(/CURRENT_PROJECT_VERSION:\s*"11"/);
+    expect(archive).toMatch(/expected 12/);
+    expect(project).toMatch(/CURRENT_PROJECT_VERSION:\s*"12"/);
   });
 
   it('ships NSCameraUsageDescription for ITMS-90683', () => {
