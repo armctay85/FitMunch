@@ -28,7 +28,6 @@ struct SettingsView: View {
     @State private var exportCSV: String?
     @State private var exportError: String?
     @State private var privacyExpanded = false
-    @State private var showTargets = false
     @ObservedObject private var premium = PremiumManager.shared
     @ObservedObject private var consent = AIDataConsent.shared
     @Environment(\.modelContext) private var modelContext
@@ -50,16 +49,6 @@ struct SettingsView: View {
                         Label("Progress", systemImage: "chart.line.uptrend.xyaxis")
                     }
                     .accessibilityIdentifier("me-progress")
-
-                    Button {
-                        showTargets = true
-                    } label: {
-                        Label("Daily targets", systemImage: "target")
-                            .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
-                            .contentShape(Rectangle())
-                    }
-                    .buttonStyle(.plain)
-                    .accessibilityIdentifier("me-daily-targets")
                 }
 
                 // Profile section. Name and email come from the signed-in account only.
@@ -410,9 +399,6 @@ struct SettingsView: View {
             }
             .fullScreenCover(isPresented: $showPaywall) {
                 PaywallView()
-            }
-            .sheet(isPresented: $showTargets) {
-                DailyTargetsSheet()
             }
             .sheet(isPresented: Binding(
                 get: { exportCSV != nil },

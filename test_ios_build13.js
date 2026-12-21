@@ -139,10 +139,10 @@ describe('iOS build 13: daily targets', () => {
   const home = read('FitMunch/Views/HomeView.swift');
   const keys = ['dailyCalorieGoal', 'dailyProteinGoal', 'dailyCarbGoal', 'dailyFatGoal'];
 
-  it('has the sheet with its identifiers and both entry points', () => {
+  it('has the sheet with its identifiers and the Home entry point', () => {
     expect(settings).toContain('struct DailyTargetsSheet');
     expect(settings).toContain('Set your daily targets');
-    for (const id of ['targets-sheet', 'targets-save', 'targets-reset', 'targets-age', 'targets-height', 'targets-weight', 'me-daily-targets']) {
+    for (const id of ['targets-sheet', 'targets-save', 'targets-reset', 'targets-age', 'targets-height', 'targets-weight']) {
       expect(settings).toContain(id);
     }
     expect(home).toContain('today-set-targets');
