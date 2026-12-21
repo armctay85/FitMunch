@@ -115,6 +115,7 @@ module.exports = {
     '**/test_coach_live_walk_fixes.js',
     '**/test_comp_expiry.js',
     '**/test_ios_store_art.js',
+    '**/test_ios_build13.js',
     '**/test_pre_asc_gate.js',
     '**/test_infoplist_launch.js',
     '**/test_ios_supermarket_prices.js',

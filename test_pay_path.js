@@ -410,7 +410,7 @@ describe('iOS ASC review blockers (source contract)', () => {
     expect(constants).not.toContain('fitmunch_weekly');
     expect(premium).not.toContain('fitmunch_weekly');
     expect(premium).toContain('Purchases.isConfigured');
-    expect(premium).toContain('offerings.offering(identifier: Constants.Offerings.primary)'); expect(premium).not.toMatch(/offerings\s*\.\s*current/);
+    expect(premium).toContain('offerings.offering(identifier: Constants.Offerings.primary)'); expect(premium).not.toMatch(/offerings\s*\.\s*current/); // shared RevenueCat project: current is another app's offering (PW-O1)
     expect(premium).toContain('Purchases.shared.products');
     expect(premium).toContain('plansFromStoreKit');
     expect(premium).toContain('Product.products(for:');
@@ -431,8 +431,8 @@ describe('iOS ASC review blockers (source contract)', () => {
     expect(paywall).not.toMatch(/errorMessage!/);
   });
 
-  it('build number is 12 and UITests cover Upgrade + Take a photo', () => {
-    expect(project).toMatch(/CURRENT_PROJECT_VERSION:\s*"12"/);
+  it('build number is 13 and UITests cover Upgrade + Take a photo', () => {
+    expect(project).toMatch(/CURRENT_PROJECT_VERSION:\s*"13"/);
     expect(project).toMatch(/MARKETING_VERSION:\s*"1\.0"/);
     expect(guards).toContain('testUpgradeOpensPaywallWithoutCrashing');
     expect(guards).toContain('testTakePhotoDoesNotCrashWhenCameraMissing');
