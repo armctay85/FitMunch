@@ -66,7 +66,8 @@ body{font-family:'Literata','Literata Fallback',Georgia,serif;background:var(--p
 }
 .sb-item:hover{background:var(--paper2);color:var(--ink)}
 .sb-item.active{background:rgba(31,157,74,.1);color:var(--leaf2);font-weight:700;box-shadow:inset 3px 0 0 var(--leaf)}
-.sb-icon{font-size:13px;width:16px;text-align:center;flex-shrink:0}
+.sb-icon{display:inline-flex;align-items:center;justify-content:center;width:20px;height:20px;flex-shrink:0}
+.fm-ico{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:1.75;stroke-linecap:round;stroke-linejoin:round;flex-shrink:0;display:block}
 .sb-badge{margin-left:auto;background:var(--paper2);color:var(--mute2);font-size:.6rem;font-weight:700;padding:1px 5px;border-radius:3px;min-width:16px;text-align:center;font-family:'IBM Plex Mono',monospace}
 .sb-badge.alert{background:rgba(194,59,59,.12);color:var(--red)}
 
@@ -263,7 +264,8 @@ body{font-family:'Literata','Literata Fallback',Georgia,serif;background:var(--p
 .mobile-nav{display:none;position:fixed;bottom:0;left:0;right:0;background:var(--surface);border-top:1px solid var(--line);z-index:100;padding:0 4px env(safe-area-inset-bottom,0)}
 .mob-nav-items{display:flex;justify-content:space-around;align-items:stretch}
 .mob-nav-btn{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;padding:8px 2px 10px;border:none;background:none;cursor:pointer;color:var(--mute2);font-size:.58rem;font-weight:600;gap:3px;min-height:56px;-webkit-tap-highlight-color:transparent;border-radius:0;font-family:'Bricolage Grotesque','Bricolage Grotesque Fallback',system-ui,sans-serif}
-.mob-nav-btn .mn-icon{font-size:20px;line-height:1}
+.mob-nav-btn .mn-icon{display:inline-flex;width:20px;height:20px;line-height:1}
+.mob-more-btn .fm-ico{width:20px;height:20px}
 .mob-nav-btn.active{color:var(--leaf2)}
 .mob-nav-more{position:fixed;bottom:56px;left:0;right:0;background:var(--surface);border-top:1px solid var(--line);padding:10px 16px 12px;z-index:99;display:none;flex-wrap:wrap;gap:8px}
 .mob-nav-more.open{display:flex}
@@ -431,6 +433,46 @@ body{font-family:'Literata','Literata Fallback',Georgia,serif;background:var(--p
  .card-header{flex-wrap:wrap;gap:8px}
  .card-header > div:last-child,.card-header .btn{flex:1 1 100%}
  .view-actions .btn{flex:1 1 100%}
+}
+/* WEB-10: loading-state nav and banner stability (Train 5). The real mobile nav stays hidden until fm-authed;
+   a same-size placeholder bar holds its place so nothing moves when it appears. */
+@media(max-width:767px){html.fm-pending:not(.fm-authed) .shell::after{content:'';position:fixed;left:0;right:0;bottom:0;height:calc(56px + env(safe-area-inset-bottom,0px));background:var(--surface);border-top:1px solid var(--line);z-index:100;pointer-events:none}}
+html.fm-home-loading .account-status{display:none!important}
+/* WEB-10: Home hierarchy. Today is the primary block, quick actions and plans are secondary. */
+#view-portal-home .home-sec-label{font-family:'Bricolage Grotesque','Bricolage Grotesque Fallback',system-ui,sans-serif;font-size:.78rem;font-weight:800;letter-spacing:.06em;text-transform:uppercase;color:#3b4640;margin:2px 0 8px}
+#view-portal-home .home-sec-label.is-secondary{margin-top:6px;color:var(--mute)}
+#view-portal-home .metrics-row{margin-bottom:20px}
+#view-portal-home .metrics-row .metric{border-color:rgba(31,157,74,.35)}
+#view-portal-home .metrics-row .metric-value{font-size:1.9rem}
+#view-portal-home .quick-actions{margin-bottom:20px}
+#view-portal-home .quick-action{background:transparent;padding:8px 10px}
+#view-portal-home .quick-action .qi{font-size:16px;margin-bottom:2px}
+/* WEB-13: FM-104 /portal/me error state. Calm, high contrast, readable, clear primary retry. */
+#view-portal-home:has(#portal-plan-load-error) #portal-pt-name{font-size:.95rem;font-weight:700;color:#14201a;margin-top:6px}
+#portal-home-retry:not([hidden]){display:inline-flex;align-items:center;justify-content:center;min-height:44px;min-width:44px;margin-top:10px;padding:10px 18px;background:#0c6428;color:#fff;border:0;border-radius:6px;font-size:.95rem;font-weight:700;cursor:pointer}
+#portal-home-retry:not([hidden]):hover{background:#0a5221}
+#portal-plan-load-error{background:#f4f7f5;border:1px solid #cfd8d2;border-style:solid;padding:24px 20px}
+#portal-plan-load-error .et{font-size:1rem;font-weight:700;color:#14201a;line-height:1.4}
+#portal-plan-load-error .btn{min-height:44px;min-width:44px;padding:10px 18px;font-size:.95rem;font-weight:700;background:#0c6428;color:#fff;border:0}
+#portal-plan-load-error .btn:hover{background:#0a5221}
+/* WEB-13: 390px polish for Progress, Coach and Billing. Stack cramped grids, 14px minimum text, no sideways scroll. */
+@media (max-width:767px){
+ #view-billing [style*="grid-template-columns"],#progress-charts-area [style*="grid-template-columns"]{grid-template-columns:minmax(0,1fr)!important}
+ #view-billing .scroll-body,#view-portal-progress .scroll-body{overflow-x:hidden}
+ #view-billing .view-sub,#view-ai-coach .view-sub,#view-portal-progress .view-sub{font-size:14px;line-height:1.45}
+ #view-billing .card-title,#view-portal-progress .card-title{font-size:14px}
+ #view-billing [style*="font-size:.6"],#view-billing [style*="font-size:.7"],#view-billing [style*="font-size:.8"],
+ #view-ai-coach [style*="font-size:.6"],#view-ai-coach [style*="font-size:.7"],#view-ai-coach [style*="font-size:.8"],
+ #view-portal-progress [style*="font-size:.6"],#view-portal-progress [style*="font-size:.7"],#view-portal-progress [style*="font-size:.8"]{font-size:14px!important}
+ #view-ai-coach > div[style*="padding:0 20px"]{padding-left:14px!important;padding-right:14px!important}
+ #view-ai-coach .chat-bubble{font-size:14px;max-width:92%}
+ #view-ai-coach .chat-meta{font-size:14px}
+ #view-ai-coach #chat-empty .btn{white-space:normal;text-align:left;height:auto;padding:10px 12px;line-height:1.35}
+ #view-ai-coach #chat-send-btn{min-width:72px}
+ #view-portal-progress #progress-log-body{overflow-x:auto;-webkit-overflow-scrolling:touch}
+ #view-portal-progress #progress-empty-state{padding:32px 8px}
+ #view-portal-progress .view-actions .btn{flex:1 1 100%}
+ #portal-home-retry:not([hidden]),#portal-plan-load-error .btn{width:100%}
 }
 .modal-overlay{visibility:hidden}
 .modal-overlay.open{visibility:visible}
@@ -642,41 +684,41 @@ html.fm-guest #app-gate{align-items:flex-start;min-height:100vh;padding:24px 16p
 <!-- SIDEBAR - MAIN (consumer-first; Trainer tools as secondary lane) -->
 <nav class="sidebar" id="sidebar-pt" style="display:none">
  <div class="sb-section-label">Today</div>
- <button class="sb-item active" data-nav="portal-home" onclick="nav('portal-home')"><span class="sb-icon">🏠</span>Home</button>
- <button class="sb-item" data-nav="ai-coach" onclick="nav('ai-coach')" id="nav-ai-coach"><span class="sb-icon">🤖</span>AI Coach</button>
+ <button class="sb-item active" data-nav="portal-home" onclick="nav('portal-home')"><span class="sb-icon" aria-hidden="true"><svg class="fm-ico" width="20" height="20" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><use href="#fi-home"/></svg></span>Home</button>
+ <button class="sb-item" data-nav="ai-coach" onclick="nav('ai-coach')" id="nav-ai-coach"><span class="sb-icon" aria-hidden="true"><svg class="fm-ico" width="20" height="20" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><use href="#fi-bot"/></svg></span>AI Coach</button>
  <div class="sb-section-label">Track</div>
- <button class="sb-item" data-nav="portal-meals" onclick="nav('portal-meals')"><span class="sb-icon">🍽️</span>Log Meals</button>
- <button class="sb-item" data-nav="portal-workouts" onclick="nav('portal-workouts')"><span class="sb-icon">💪</span>Log Workout</button>
- <button class="sb-item" data-nav="portal-progress" onclick="nav('portal-progress')"><span class="sb-icon">📈</span>Progress</button>
+ <button class="sb-item" data-nav="portal-meals" onclick="nav('portal-meals')"><span class="sb-icon" aria-hidden="true"><svg class="fm-ico" width="20" height="20" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><use href="#fi-meals"/></svg></span>Log Meals</button>
+ <button class="sb-item" data-nav="portal-workouts" onclick="nav('portal-workouts')"><span class="sb-icon" aria-hidden="true"><svg class="fm-ico" width="20" height="20" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><use href="#fi-dumbbell"/></svg></span>Log Workout</button>
+ <button class="sb-item" data-nav="portal-progress" onclick="nav('portal-progress')"><span class="sb-icon" aria-hidden="true"><svg class="fm-ico" width="20" height="20" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><use href="#fi-trend"/></svg></span>Progress</button>
  <div class="sb-section-label">Plan</div>
- <button class="sb-item" onclick="nav('meal-plans')" id="nav-meal-plans"><span class="sb-icon">🥗</span>Meal Planner</button>
- <button class="sb-item" onclick="nav('workout-plans')" id="nav-workout-plans"><span class="sb-icon">🏋️</span>Workout Planner</button>
- <button class="sb-item" onclick="nav('shopping-lists')" id="nav-shopping-lists"><span class="sb-icon">🛒</span>Shopping Lists</button>
- <button class="sb-item" onclick="nav('receipt-scanner')" id="nav-receipt-scanner"><span class="sb-icon">📸</span>Receipt Scanner</button>
+ <button class="sb-item" onclick="nav('meal-plans')" id="nav-meal-plans"><span class="sb-icon" aria-hidden="true"><svg class="fm-ico" width="20" height="20" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><use href="#fi-bowl"/></svg></span>Meal Planner</button>
+ <button class="sb-item" onclick="nav('workout-plans')" id="nav-workout-plans"><span class="sb-icon" aria-hidden="true"><svg class="fm-ico" width="20" height="20" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><use href="#fi-dumbbell"/></svg></span>Workout Planner</button>
+ <button class="sb-item" onclick="nav('shopping-lists')" id="nav-shopping-lists"><span class="sb-icon" aria-hidden="true"><svg class="fm-ico" width="20" height="20" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><use href="#fi-cart"/></svg></span>Shopping Lists</button>
+ <button class="sb-item" onclick="nav('receipt-scanner')" id="nav-receipt-scanner"><span class="sb-icon" aria-hidden="true"><svg class="fm-ico" width="20" height="20" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><use href="#fi-camera"/></svg></span>Receipt Scanner</button>
  <div class="sb-section-label">More</div>
- <button class="sb-item" onclick="nav('favourites')" id="nav-favourites"><span class="sb-icon">❤️</span>Favourites</button>
- <button class="sb-item" onclick="nav('billing')" id="nav-billing"><span class="sb-icon">💳</span>Billing</button>
+ <button class="sb-item" onclick="nav('favourites')" id="nav-favourites"><span class="sb-icon" aria-hidden="true"><svg class="fm-ico" width="20" height="20" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><use href="#fi-heart"/></svg></span>Favourites</button>
+ <button class="sb-item" onclick="nav('billing')" id="nav-billing"><span class="sb-icon" aria-hidden="true"><svg class="fm-ico" width="20" height="20" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><use href="#fi-card"/></svg></span>Billing</button>
  <div class="sb-section-label">Trainer</div>
- <button class="sb-item" onclick="nav('dashboard')" id="nav-dashboard"><span class="sb-icon">⚡</span>Trainer Dashboard</button>
- <button class="sb-item" onclick="nav('clients')" id="nav-clients"><span class="sb-icon">👥</span>Clients<span class="sb-badge" id="sb-clients">0</span></button>
- <button class="sb-item" onclick="location.href='/coach'" id="nav-coach"><span class="sb-icon">📋</span>Coach plans</button>
+ <button class="sb-item" onclick="nav('dashboard')" id="nav-dashboard"><span class="sb-icon" aria-hidden="true"><svg class="fm-ico" width="20" height="20" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><use href="#fi-bolt"/></svg></span>Trainer Dashboard</button>
+ <button class="sb-item" onclick="nav('clients')" id="nav-clients"><span class="sb-icon" aria-hidden="true"><svg class="fm-ico" width="20" height="20" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><use href="#fi-users"/></svg></span>Clients<span class="sb-badge" id="sb-clients">0</span></button>
+ <button class="sb-item" onclick="location.href='/coach'" id="nav-coach"><span class="sb-icon" aria-hidden="true"><svg class="fm-ico" width="20" height="20" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><use href="#fi-clip"/></svg></span>Coach plans</button>
 </nav>
 
 <!-- SIDEBAR - CLIENT VIEW -->
 <nav class="sidebar" id="sidebar-client" style="display:none">
  <div class="sb-section-label">Today</div>
- <button class="sb-item active" onclick="nav('portal-home')" id="nav-portal-home"><span class="sb-icon">🏠</span>Home</button>
- <button class="sb-item" data-nav="ai-coach" onclick="nav('ai-coach')"><span class="sb-icon">🤖</span>AI Coach</button>
- <button class="sb-item" onclick="nav('portal-plan')" id="nav-portal-plan"><span class="sb-icon">📋</span>My Plan</button>
- <button class="sb-item" onclick="nav('workout-plans')" id="nav-workout-plans-c"><span class="sb-icon">🏋️</span>Workout Planner</button>
+ <button class="sb-item active" onclick="nav('portal-home')" id="nav-portal-home"><span class="sb-icon" aria-hidden="true"><svg class="fm-ico" width="20" height="20" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><use href="#fi-home"/></svg></span>Home</button>
+ <button class="sb-item" data-nav="ai-coach" onclick="nav('ai-coach')"><span class="sb-icon" aria-hidden="true"><svg class="fm-ico" width="20" height="20" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><use href="#fi-bot"/></svg></span>AI Coach</button>
+ <button class="sb-item" onclick="nav('portal-plan')" id="nav-portal-plan"><span class="sb-icon" aria-hidden="true"><svg class="fm-ico" width="20" height="20" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><use href="#fi-clip"/></svg></span>My Plan</button>
+ <button class="sb-item" onclick="nav('workout-plans')" id="nav-workout-plans-c"><span class="sb-icon" aria-hidden="true"><svg class="fm-ico" width="20" height="20" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><use href="#fi-dumbbell"/></svg></span>Workout Planner</button>
  <div class="sb-section-label">Log</div>
- <button class="sb-item" onclick="nav('portal-meals')" id="nav-portal-meals"><span class="sb-icon">🥗</span>Log Meals</button>
- <button class="sb-item" onclick="nav('portal-workouts')" id="nav-portal-workouts"><span class="sb-icon">🏋️</span>Log Workout</button>
- <button class="sb-item" onclick="nav('portal-progress')" id="nav-portal-progress"><span class="sb-icon">📈</span>Progress</button>
+ <button class="sb-item" onclick="nav('portal-meals')" id="nav-portal-meals"><span class="sb-icon" aria-hidden="true"><svg class="fm-ico" width="20" height="20" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><use href="#fi-meals"/></svg></span>Log Meals</button>
+ <button class="sb-item" onclick="nav('portal-workouts')" id="nav-portal-workouts"><span class="sb-icon" aria-hidden="true"><svg class="fm-ico" width="20" height="20" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><use href="#fi-dumbbell"/></svg></span>Log Workout</button>
+ <button class="sb-item" onclick="nav('portal-progress')" id="nav-portal-progress"><span class="sb-icon" aria-hidden="true"><svg class="fm-ico" width="20" height="20" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><use href="#fi-trend"/></svg></span>Progress</button>
  <div class="sb-section-label">My Stuff</div>
- <button class="sb-item" onclick="nav('portal-shopping')" id="nav-portal-shopping"><span class="sb-icon">🛒</span>Shopping List</button>
- <button class="sb-item" onclick="nav('receipt-scanner')" id="nav-receipt-scanner-c"><span class="sb-icon">📸</span>Receipt Scanner</button>
- <button class="sb-item" onclick="nav('portal-favourites')" id="nav-portal-favourites"><span class="sb-icon">❤️</span>Favourites</button>
+ <button class="sb-item" onclick="nav('portal-shopping')" id="nav-portal-shopping"><span class="sb-icon" aria-hidden="true"><svg class="fm-ico" width="20" height="20" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><use href="#fi-cart"/></svg></span>Shopping List</button>
+ <button class="sb-item" onclick="nav('receipt-scanner')" id="nav-receipt-scanner-c"><span class="sb-icon" aria-hidden="true"><svg class="fm-ico" width="20" height="20" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><use href="#fi-camera"/></svg></span>Receipt Scanner</button>
+ <button class="sb-item" onclick="nav('portal-favourites')" id="nav-portal-favourites"><span class="sb-icon" aria-hidden="true"><svg class="fm-ico" width="20" height="20" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><use href="#fi-heart"/></svg></span>Favourites</button>
 </nav>
 
 <div class="main" id="app-main">
@@ -1172,6 +1214,7 @@ html.fm-guest #app-gate{align-items:flex-start;min-height:100vh;padding:24px 16p
  <div class="scroll-body">
  <div id="home-unreadable" role="status" hidden></div>
  <section class="hw-card" id="home-week" style="display:none" aria-labelledby="home-week-name"></section>
+ <div class="home-sec-label">Today</div>
  <div class="metrics-row">
  <div class="metric"><div class="metric-label">Meals Today</div><div class="metric-value mv-green" id="pm-meals">…</div><div class="metric-sub" id="pm-meals-sub">logged</div><button class="metric-cta" id="pm-log-meal" onclick="nav('portal-meals')">Log a meal →</button></div>
  <div class="metric"><div class="metric-label">Calories</div><div class="metric-value mv-blue" id="pm-cals">…</div><div class="metric-sub" id="pm-cals-sub">today</div><button class="metric-cta" id="pm-cals-cta" onclick="openOnboarding()">Set goals →</button></div>
@@ -1179,6 +1222,7 @@ html.fm-guest #app-gate{align-items:flex-start;min-height:100vh;padding:24px 16p
  <div class="metric"><div class="metric-label">Streak</div><div class="metric-value mv-amber" id="pm-streak">…</div><div class="metric-sub">days logging</div><button class="metric-cta" onclick="nav('receipt-scanner')">Scan receipt →</button></div>
  </div>
 
+ <div class="home-sec-label is-secondary">Quick actions</div>
  <div class="quick-actions" id="home-quick-actions">
  <button class="quick-action" onclick="nav('portal-meals')"><div class="qi">🥗</div><div class="ql">Log meal</div></button>
  <button class="quick-action" onclick="nav('receipt-scanner')"><div class="qi">📸</div><div class="ql">Scan receipt</div></button>
@@ -1933,6 +1977,25 @@ html.fm-guest #app-gate{align-items:flex-start;min-height:100vh;padding:24px 16p
  </div>
 </div>
 
+<!-- NAV ICON SPRITE: 20px stroke icons, currentColor, stroke-width 1.75, round caps -->
+<svg width="0" height="0" style="position:absolute" aria-hidden="true" focusable="false"><defs>
+ <symbol id="fi-home" viewBox="0 0 24 24"><path d="M3 11l9-8 9 8"/><path d="M5 10v10h14V10"/></symbol>
+ <symbol id="fi-bot" viewBox="0 0 24 24"><rect x="4" y="8" width="16" height="12" rx="3"/><path d="M12 4v4"/><circle cx="9" cy="14" r="1"/><circle cx="15" cy="14" r="1"/></symbol>
+ <symbol id="fi-meals" viewBox="0 0 24 24"><path d="M6 3v8M9 3v8M6 7h3M7.5 11v10"/><path d="M17 3C15 5 15 9 17 11v10"/></symbol>
+ <symbol id="fi-dumbbell" viewBox="0 0 24 24"><path d="M6 7v10M3 9v6M18 7v10M21 9v6M6 12h12"/></symbol>
+ <symbol id="fi-trend" viewBox="0 0 24 24"><path d="M3 17l6-6 4 4 8-8"/><path d="M15 7h6v6"/></symbol>
+ <symbol id="fi-bowl" viewBox="0 0 24 24"><path d="M4 12h16a8 8 0 01-16 0z"/><path d="M12 12c0-3 2-5 5-5"/></symbol>
+ <symbol id="fi-cart" viewBox="0 0 24 24"><circle cx="9" cy="20" r="1.5"/><circle cx="18" cy="20" r="1.5"/><path d="M2 3h3l2.5 12h11L21 7H6"/></symbol>
+ <symbol id="fi-camera" viewBox="0 0 24 24"><path d="M4 8h3l2-3h6l2 3h3v12H4z"/><circle cx="12" cy="13" r="3.5"/></symbol>
+ <symbol id="fi-heart" viewBox="0 0 24 24"><path d="M12 20s-8-5-8-11a4.5 4.5 0 018-2.8A4.5 4.5 0 0120 9c0 6-8 11-8 11z"/></symbol>
+ <symbol id="fi-card" viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="M3 10h18"/></symbol>
+ <symbol id="fi-bolt" viewBox="0 0 24 24"><path d="M13 2L4 14h7l-1 8 9-12h-7z"/></symbol>
+ <symbol id="fi-users" viewBox="0 0 24 24"><circle cx="9" cy="8" r="3.5"/><path d="M2.5 20c0-3.5 3-6 6.5-6s6.5 2.5 6.5 6"/><path d="M16 4.5a3.5 3.5 0 010 7M18 14c2.5.7 3.5 3 3.5 6"/></symbol>
+ <symbol id="fi-clip" viewBox="0 0 24 24"><rect x="5" y="4" width="14" height="17" rx="2"/><path d="M9 4h6v3H9zM8.5 12h7M8.5 16h5"/></symbol>
+ <symbol id="fi-menu" viewBox="0 0 24 24"><path d="M4 7h16M4 12h16M4 17h16"/></symbol>
+ <symbol id="fi-lock" viewBox="0 0 24 24"><rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V8a4 4 0 018 0v3"/></symbol>
+ <symbol id="fi-out" viewBox="0 0 24 24"><path d="M9 4H5v16h4M16 8l4 4-4 4M20 12H9"/></symbol>
+</defs></svg>
 <!-- MOBILE BOTTOM NAV -->
 <div class="mobile-nav" id="mobile-nav">
  <div class="mob-nav-items" id="mob-nav-items"><!-- injected by JS --></div>
@@ -2241,8 +2304,8 @@ async function paintAccountTrial(user, opts) {
  const free = !user || !user.subscriptionTier || user.subscriptionTier === 'free';
  const showUpgrade = free && !(opts && opts.hideUpgrade);
  if (nudge) {
-  nudge.hidden = !showUpgrade;
   if (showUpgrade) await fillFmPrices(nudge);
+  nudge.hidden = !showUpgrade;
  }
  const upgrade = document.getElementById('btn-upgrade');
  if (upgrade) upgrade.style.display = free ? '' : 'none';
@@ -2408,52 +2471,55 @@ function openLogMealFor(mealType) {
 // ── PT SETUP ──────────────────────────────────────────────────────────────────
 // ── MOBILE NAV ────────────────────────────────────────────────────────────────
 let moreOpen = false;
+function fmIco(name) {
+ return '<svg class="fm-ico" width="20" height="20" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><use href="#fi-' + name + '"/></svg>';
+}
 function setupMobileNav(role) {
  const ptMain = [
- {id:'portal-home', icon:'🏠', label:'Home'},
- {id:'ai-coach', icon:'🤖', label:'Coach'},
- {id:'portal-meals', icon:'🍽️', label:'Meals'},
- {id:'receipt-scanner',icon:'📸', label:'Scanner'},
- {id:'__more', icon:'☰', label:'More'},
+ {id:'portal-home', icon:'home', label:'Home'},
+ {id:'ai-coach', icon:'bot', label:'Coach'},
+ {id:'portal-meals', icon:'meals', label:'Meals'},
+ {id:'receipt-scanner',icon:'camera', label:'Scanner'},
+ {id:'__more', icon:'menu', label:'More'},
  ];
  const ptMore = [
- {id:'portal-workouts', icon:'💪', label:'Log Workout'},
- {id:'portal-progress', icon:'📈', label:'Progress'},
- {id:'meal-plans', icon:'🥗', label:'Meal Planner'},
- {id:'workout-plans', icon:'🏋️', label:'Workout Planner'},
- {id:'shopping-lists', icon:'🛒', label:'Shopping'},
- {id:'favourites', icon:'❤️', label:'Favourites'},
- {id:'dashboard', icon:'⚡', label:'Trainer Dashboard'},
- {id:'clients', icon:'👥', label:'Clients'},
- {id:'coach-plans', icon:'📋', label:'Coach plans'},
- {id:'billing', icon:'💳', label:'Billing'},
+ {id:'portal-workouts', icon:'dumbbell', label:'Log Workout'},
+ {id:'portal-progress', icon:'trend', label:'Progress'},
+ {id:'meal-plans', icon:'bowl', label:'Meal Planner'},
+ {id:'workout-plans', icon:'dumbbell', label:'Workout Planner'},
+ {id:'shopping-lists', icon:'cart', label:'Shopping'},
+ {id:'favourites', icon:'heart', label:'Favourites'},
+ {id:'dashboard', icon:'bolt', label:'Trainer Dashboard'},
+ {id:'clients', icon:'users', label:'Clients'},
+ {id:'coach-plans', icon:'clip', label:'Coach plans'},
+ {id:'billing', icon:'card', label:'Billing'},
  ];
  const clientMain = [
- {id:'portal-home', icon:'🏠', label:'Home'},
- {id:'ai-coach', icon:'🤖', label:'Coach'},
- {id:'portal-meals', icon:'🍽️', label:'Meals'},
- {id:'portal-workouts', icon:'💪', label:'Workout'},
- {id:'__more', icon:'☰', label:'More'},
+ {id:'portal-home', icon:'home', label:'Home'},
+ {id:'ai-coach', icon:'bot', label:'Coach'},
+ {id:'portal-meals', icon:'meals', label:'Meals'},
+ {id:'portal-workouts', icon:'dumbbell', label:'Workout'},
+ {id:'__more', icon:'menu', label:'More'},
  ];
  const clientMore = [
- {id:'portal-plan', icon:'📋', label:'My Plan'},
- {id:'workout-plans', icon:'🏋️', label:'Workout Planner'},
- {id:'portal-progress', icon:'📈', label:'Progress'},
- {id:'portal-shopping', icon:'🛒', label:'Shopping'},
- {id:'portal-favourites',icon:'❤️', label:'Favourites'},
- {id:'receipt-scanner', icon:'📸', label:'Receipt'},
+ {id:'portal-plan', icon:'clip', label:'My Plan'},
+ {id:'workout-plans', icon:'dumbbell', label:'Workout Planner'},
+ {id:'portal-progress', icon:'trend', label:'Progress'},
+ {id:'portal-shopping', icon:'cart', label:'Shopping'},
+ {id:'portal-favourites',icon:'heart', label:'Favourites'},
+ {id:'receipt-scanner', icon:'camera', label:'Receipt'},
  ];
  const mainItems = role === 'client' ? clientMain : ptMain;
  const moreItems = role === 'client' ? clientMore : ptMore;
  const itemsEl = document.getElementById('mob-nav-items');
  const moreEl = document.getElementById('mob-nav-more');
  itemsEl.innerHTML = mainItems.map(item => {
- if (item.id === '__more') return `<button class="mob-nav-btn" id="mob-more-toggle" onclick="toggleMobMore()"><span class="mn-icon">${escapeHtml(item.icon)}</span>${escapeHtml(item.label)}</button>`;
- return `<button class="mob-nav-btn" id="mob-nav-${item.id}" onclick="mobNav('${item.id}')"><span class="mn-icon">${escapeHtml(item.icon)}</span>${escapeHtml(item.label)}</button>`;
+ if (item.id === '__more') return `<button class="mob-nav-btn" id="mob-more-toggle" onclick="toggleMobMore()"><span class="mn-icon" aria-hidden="true">${fmIco(item.icon)}</span>${escapeHtml(item.label)}</button>`;
+ return `<button class="mob-nav-btn" id="mob-nav-${item.id}" onclick="mobNav('${item.id}')"><span class="mn-icon" aria-hidden="true">${fmIco(item.icon)}</span>${escapeHtml(item.label)}</button>`;
  }).join('');
  moreEl.innerHTML = moreItems.map(item =>
- `<button class="mob-more-btn" onclick="mobNav('${item.id}')">${escapeHtml(item.icon)} ${escapeHtml(item.label)}</button>`
- ).join('') + `<button class="mob-more-btn" onclick="openPrivacy()">🔒 Privacy</button><button class="mob-more-btn" onclick="logout()">🚪 Sign Out</button>`;
+ `<button class="mob-more-btn" onclick="mobNav('${item.id}')">${fmIco(item.icon)} ${escapeHtml(item.label)}</button>`
+ ).join('') + `<button class="mob-more-btn" onclick="openPrivacy()">${fmIco('lock')} Privacy</button><button class="mob-more-btn" onclick="logout()">${fmIco('out')} Sign Out</button>`;
  // Highlight first active - everyone lands on Home now
  const firstBtn = document.getElementById('mob-nav-portal-home');
  if (firstBtn) firstBtn.classList.add('active');

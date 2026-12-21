@@ -67,6 +67,12 @@ function aisleFor(name) {
 // function limit): one AI attempt, one retry if there's time, then a plan
 // built from the local food DB. Every day is checked against the calorie
 // target (±5%) before it's returned.
+// The response provider is always a clean string for an AI plan (the winning provider, 'xai' when the
+// primary answered without a tag). Builder plans send no provider at all.
+function responseProvider(result) {
+  if (!result || (result.source !== 'ai' && result.source !== 'ai_retry')) return (result && result.provider) || undefined;
+  return (typeof result.provider === 'string' && result.provider.trim()) || 'xai';
+}
 const BUILDER_NOTICE = "The AI didn't answer, so this plan was built from our food database to your targets. It didn't use an AI credit.";
 // 45s for the whole AI stage, 40s for the one fan-out attempt, 13s for each
 // provider inside it: xAI, then OpenAI, then Anthropic can each get a turn
@@ -417,7 +423,7 @@ router.post('/generate', requireAuth, async (req, res) => {
       plan: served,
       source: result.source,
       notice: result.source === 'builder' ? BUILDER_NOTICE : undefined,
-      provider: result.provider || undefined,
+      provider: responseProvider(result),
       remaining,
     });
   } catch (err) {

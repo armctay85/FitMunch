@@ -195,6 +195,13 @@ html,body{max-width:100%;overflow-x:hidden}
 #billing-toggle .save-badge{display:inline-block;margin-left:6px;padding:2px 7px;border-radius:999px;background:#e8f5ec;color:#0f5a2a;font-size:.72rem;font-weight:800;line-height:1.4}
 #billing-toggle .save-badge[hidden]{display:none}
 #billing-toggle .fm-btn-ink{background:#ffffff;color:#0c1210;border-color:#5c6d64}
+#billing-toggle{flex-wrap:wrap;max-width:100%;box-sizing:border-box}
+#billing-toggle .fm-btn{min-height:44px;min-width:44px;box-sizing:border-box}
+@media(max-width:520px){
+  #billing-toggle{padding:0 12px}
+  #billing-toggle .fm-btn{flex:1 1 140px;max-width:100%;padding-left:14px;padding-right:14px;white-space:normal;line-height:1.25;text-align:center}
+  #billing-toggle .save-badge{margin-left:4px;font-size:.78rem}
+}
 </style>
 </head>
 <body class="fm-body">
