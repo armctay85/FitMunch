@@ -188,6 +188,7 @@ module.exports = {
     '**/test_app_home_paint.js',
     '**/test_home_latency_fix.js',
     '**/test_train3_mobile_ux.js',
+    '**/test_train4_meal_repeat.js',
   ],
   testPathIgnorePatterns: ['/node_modules/', '/dist/'],
   collectCoverage: true,
