@@ -437,6 +437,12 @@ body{font-family:'Literata','Literata Fallback',Georgia,serif;background:var(--p
  .card-header > div:last-child,.card-header .btn{flex:1 1 100%}
  .view-actions .btn{flex:1 1 100%}
 }
+.pt-dash-head .card-title,.pt-dash-viewall{white-space:nowrap}
+.card-header .btn.pt-dash-viewall{flex:0 0 auto!important;flex-shrink:0}
+@media (max-width: 767px) {
+ .pt-dash-grid{grid-template-columns:1fr!important}
+ .pt-dash-invite .btn{white-space:nowrap}
+}
 .modal-overlay{visibility:hidden}
 .modal-overlay.open{visibility:visible}
 .modal input:focus-visible,.modal select:focus-visible,.modal textarea:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-visible,button:focus-visible,a:focus-visible,[tabindex]:focus-visible{outline:2px solid var(--leaf2);outline-offset:2px}
@@ -769,12 +775,12 @@ html.fm-guest #app-gate{align-items:flex-start;min-height:100vh;padding:24px 16p
  </div>
 
  <!-- Two column: clients + invite CTA -->
- <div style="display:grid;grid-template-columns:2fr 1fr;gap:12px">
+ <div class="pt-dash-grid" style="display:grid;grid-template-columns:2fr 1fr;gap:12px">
  <div class="card">
- <div class="card-header"><span class="card-title">Client Activity</span><button class="btn btn-ghost2 btn-sm" onclick="nav('clients')">View all →</button></div>
+ <div class="card-header pt-dash-head"><span class="card-title">Client Activity</span><button class="btn btn-ghost2 btn-sm pt-dash-viewall" onclick="nav('clients')">View all →</button></div>
  <div id="dash-client-list"><div style="padding:20px;text-align:center"><div class="loader"></div></div></div>
  </div>
- <div class="card" style="background:linear-gradient(135deg,rgba(31,157,74,.08),rgba(31,157,74,.12));border-color:rgba(31,157,74,.28)">
+ <div class="card pt-dash-invite" style="background:linear-gradient(135deg,rgba(31,157,74,.08),rgba(31,157,74,.12));border-color:rgba(31,157,74,.28)">
  <div class="card-body" style="text-align:center;padding:20px">
  <div style="font-size:28px;margin-bottom:8px">🔗</div>
  <div style="font-size:.88rem;font-weight:800;color:#14532d;margin-bottom:6px">Invite your first client</div>

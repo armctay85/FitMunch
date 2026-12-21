@@ -77,4 +77,16 @@ describe('Train 3 mobile and UX polish (static)', () => {
     expect(wp).toContain('Usually 10 to 20 seconds.');
     expect(wp).not.toMatch(new RegExp('[' + String.fromCharCode(0x2013) + String.fromCharCode(0x2014) + ']'));
   });
+
+  test('6: coach dashboard header stays on one line on phones', () => {
+    const line = app.split('\n').find((l) => l.includes('pt-dash-grid"'));
+    expect(line).toContain('grid-template-columns:2fr 1fr');
+    expect(app).toMatch(/@media \(max-width: 767px\) \{[^@]*\.pt-dash-grid\{grid-template-columns:1fr!important\}/);
+    expect(app).toContain('.pt-dash-head .card-title,.pt-dash-viewall{white-space:nowrap}');
+    expect(app).toContain('.card-header .btn.pt-dash-viewall{flex:0 0 auto!important;flex-shrink:0}');
+    expect(app).toMatch(/class="btn btn-ghost2 btn-sm pt-dash-viewall" onclick="nav\('clients'\)"/);
+    const m = app.match(/\n\.btn-sm\s*\{[^}]*?font-size:\s*([\d.]+)(rem|px)/);
+    expect(m).not.toBeNull();
+    expect(m[2] === 'rem' ? parseFloat(m[1]) * 16 : parseFloat(m[1])).toBeGreaterThanOrEqual(14);
+  });
 });
