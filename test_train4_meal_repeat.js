@@ -29,7 +29,7 @@ function fakeEl(extra) {
 function harness(plan, apiImpl) {
   const els = {};
   ['mp-save-status', 'mp-undo-btn', 'mp-alt-panel', 'mp-alt-open-btn', 'mp-save-sched-btn'].forEach((id) => { els[id] = fakeEl({}); });
-  ['mp-alt-a', 'mp-alt-b'].forEach((id) => { els[id] = fakeEl({}); });
+  ['mp-alt-a', 'mp-alt-b'].forEach((id) => { els[id] = fakeEl({ id }); els[id + '-list'] = fakeEl({ id: id + '-list' }); });
   const toasts = []; const calls = [];
   const ctx = {
     S_activePlan: plan, JSON, Math, Object, Array, Number, String, RegExp,
@@ -69,8 +69,9 @@ describe('the extracted block exists and is additive', () => {
   it('controls are at least 44px tall and sit inside the plan output, with no fixed widths', () => {
     const seg = html.slice(html.indexOf('id="mp-customise"'), html.indexOf('id="mp-day-content"'));
     const controls = seg.match(/<(button|select)[^>]*>/g);
-    expect(controls.length).toBe(7);
+    expect(controls.length).toBe(5);
     controls.forEach((b) => expect(b).toMatch(/min-height:44px/));
+    expect(seg).not.toMatch(/<select/);
     expect(seg).not.toMatch(/width:\s*\d{3,}px/);
     expect(html.indexOf('id="mp-customise"')).toBeGreaterThan(html.indexOf('id="mp-plan-output"'));
     expect(seg).toMatch(/id="mp-save-status" role="status"/);
@@ -100,13 +101,13 @@ describe('repeat this day all week', () => {
     p.days[0].meals.dinner.name = 'Changed';
     expect(p.days[1].meals.dinner.name).not.toBe('Changed');
   });
-  it('extends a plan shorter than 7 days to 7', () => {
+  it('keeps a plan shorter than 7 days at its own length', () => {
     const plan = engine.buildPlan({ calories: 1860, protein: 141, days: 3, dietary: [] });
     expect(plan.days).toHaveLength(3);
     const h = harness(plan);
     h.ctx.mpRepeatDayAllWeek();
-    expect(getPlan(h).days).toHaveLength(7);
-    expect(getPlan(h).days[6].day).toBe('Sunday');
+    expect(getPlan(h).days).toHaveLength(3);
+    expect(h.els['mp-save-status'].textContent).toMatch(/repeated across all 3 days\./);
   });
   it('keeps allergen warnings and unchecked flags on every copy', () => {
     const plan = freshPlan();
@@ -143,8 +144,44 @@ describe('alternate two dinners', () => {
   it('lists every dinner in the plan, labelled with its day', () => {
     const h = harness(freshPlan());
     h.ctx.mpFillAltSelects();
-    expect(h.els['mp-alt-a'].children).toHaveLength(7);
-    expect(h.els['mp-alt-a'].children[0].textContent).toMatch(/^Mon: /);
+    ['mp-alt-a', 'mp-alt-b'].forEach((id) => {
+      const opts = h.els[id + '-list'].children;
+      expect(opts).toHaveLength(7);
+      expect(opts[0].textContent).toMatch(/^Mon: /);
+      expect(opts[6].textContent).toMatch(/^Sun: /);
+    });
+  });
+  it('the picker marks exactly one option as checked and keeps .value in step', () => {
+    const h = harness(freshPlan());
+    h.ctx.mpFillAltSelects();
+    const opts = h.els['mp-alt-b-list'].children;
+    opts[3].onclick();
+    expect(h.els['mp-alt-b'].value).toBe('3');
+    expect(opts.filter((o) => o.attrs['aria-checked'] === 'true')).toHaveLength(1);
+    expect(opts[3].attrs['aria-checked']).toBe('true');
+    expect(opts[3].attrs.tabindex).toBe('0');
+    opts[3].onkeydown({ key: 'ArrowDown', preventDefault() {} });
+    expect(h.els['mp-alt-b'].value).toBe('4');
+    opts[4].onkeydown({ key: 'ArrowUp', preventDefault() {} });
+    expect(h.els['mp-alt-b'].value).toBe('3');
+  });
+  it('the picker markup is an accessible radiogroup labelled by the Dinner A / B text, 44px and 16px options, no overflow', () => {
+    const seg = html.slice(html.indexOf('id="mp-alt-panel"'), html.indexOf('id="mp-alt-apply-btn"'));
+    expect(seg).toMatch(/id="mp-alt-a-label">Dinner A \(odd days\)</);
+    expect(seg).toMatch(/id="mp-alt-b-label"[^>]*>Dinner B \(even days\)</);
+    expect(seg).not.toMatch(/Dinner [AB] \(days/);
+    expect(seg).not.toMatch(/id="mp-alt-[ab]-label"[^>]*>[^<]*\b7\b/);
+    expect(seg).toMatch(/id="mp-alt-a-list" role="radiogroup" aria-labelledby="mp-alt-a-label"/);
+    expect(seg).toMatch(/id="mp-alt-b-list" role="radiogroup" aria-labelledby="mp-alt-b-label"/);
+    expect(seg).toMatch(/<input type="hidden" id="mp-alt-a"/);
+    expect(seg).toMatch(/<input type="hidden" id="mp-alt-b"/);
+    const rule = html.match(/#mp-customise \.mp-alt-opt\{[^}]*\}/)[0];
+    expect(rule).toMatch(/min-height:44px/);
+    expect(rule).toMatch(/font-size:16px/);
+    expect(rule).toMatch(/white-space:normal/);
+    expect(rule).toMatch(/max-width:100%/);
+    expect(html).toMatch(/\.mp-alt-opt\[aria-checked="true"\]\{/);
+    expect(block).toMatch(/setAttribute\('role', 'radio'\)/);
   });
   it('puts dinner A on days 1,3,5,7 and B on days 2,4,6, keeping each own items and macros', () => {
     const plan = freshPlan();
@@ -164,7 +201,8 @@ describe('alternate two dinners', () => {
       expect(d.dailyTotals.calories).toBe(Math.round(sum));
     });
     expect(p.avgDailyCalories).toBe(Math.round(p.days.reduce((s, d) => s + d.dailyTotals.calories, 0) / 7));
-    expect(h.toasts.some((t) => t[1] === 'warn')).toBe(false);
+    expect(h.els['mp-save-status'].style.color).toBe('');
+    expect(h.toasts).toHaveLength(0);
   });
   it('refuses the same dinner twice or a missing dinner, and changes nothing', () => {
     const plan = freshPlan();
@@ -172,10 +210,14 @@ describe('alternate two dinners', () => {
     const h = harness(plan);
     h.els['mp-alt-a'].value = '0'; h.els['mp-alt-b'].value = '0';
     h.ctx.mpAlternateDinners();
+    expect(h.els['mp-save-status'].textContent).toBe('Pick two different dinners to alternate.');
+    expect(h.els['mp-save-status'].style.color).toBe('#92400e');
     h.els['mp-alt-a'].value = '0'; h.els['mp-alt-b'].value = '99';
     h.ctx.mpAlternateDinners();
+    expect(h.els['mp-save-status'].textContent).toBe('Pick two dinners from the plan.');
+    expect(h.els['mp-save-status'].style.color).toBe('#92400e');
     expect(JSON.stringify(getPlan(h).days)).toBe(before);
-    expect(h.toasts.filter((t) => t[1] === 'warn')).toHaveLength(2);
+    expect(h.toasts).toHaveLength(0);
   });
   it('keeps allergen warnings on the alternated dinners', () => {
     const plan = freshPlan();
@@ -190,13 +232,56 @@ describe('alternate two dinners', () => {
       else expect(d.meals.dinner.unchecked).toBe(true);
     });
   });
-  it('works on a plan shorter than 7 days (extends to 7)', () => {
+  it('works on a plan shorter than 7 days and keeps its length', () => {
     const plan = engine.buildPlan({ calories: 1860, protein: 141, days: 4, dietary: [] });
     const [ia, ib] = twoDifferent(plan);
     const h = harness(plan);
     h.els['mp-alt-a'].value = String(ia); h.els['mp-alt-b'].value = String(ib);
     h.ctx.mpAlternateDinners();
-    expect(getPlan(h).days).toHaveLength(7);
+    expect(getPlan(h).days).toHaveLength(4);
+  });
+  it('keeps the current picks across a redraw, and falls back to defaults when they no longer exist', () => {
+    const h = harness(freshPlan());
+    h.ctx.mpFillAltSelects();
+    h.els['mp-alt-a-list'].children[2].onclick();
+    h.els['mp-alt-b-list'].children[5].onclick();
+    h.ctx.mpFillAltSelects();
+    expect(h.els['mp-alt-a'].value).toBe('2');
+    expect(h.els['mp-alt-b'].value).toBe('5');
+    expect(h.els['mp-alt-b-list'].children[5].attrs['aria-checked']).toBe('true');
+    h.ctx.S_activePlan = engine.buildPlan({ calories: 1860, protein: 141, days: 4, dietary: [] });
+    h.ctx.mpFillAltSelects();
+    expect(h.els['mp-alt-a'].value).toBe('2');
+    expect(h.els['mp-alt-b'].value).not.toBe('5');
+    expect(h.els['mp-alt-b-list'].children).toHaveLength(4);
+    delete h.ctx.S_activePlan.days[2].meals.dinner;
+    h.ctx.mpFillAltSelects();
+    expect(h.els['mp-alt-a'].value).not.toBe('2');
+  });
+  it('dinner labels are the day prefix plus the full dinner name, never cut with "..."', () => {
+    const plan = freshPlan();
+    const h = harness(plan);
+    h.ctx.mpFillAltSelects();
+    ['mp-alt-a', 'mp-alt-b'].forEach((id) => {
+      h.els[id + '-list'].children.forEach((o, i) => {
+        const full = plan.days[i].meals.dinner.name;
+        expect(o.textContent).toBe(plan.days[i].day.substring(0, 3) + ': ' + full);
+        expect(o.textContent).not.toMatch(/\.\.\./);
+        expect(o.textContent).not.toMatch(/cal/);
+      });
+    });
+  });
+  it('every dinner name the engine can produce appears whole in its label', () => {
+    const names = new Set();
+    for (let c = 1400; c <= 3200; c += 200) {
+      engine.buildPlan({ calories: c, protein: 140, days: 7, dietary: [] }).days.forEach((d) => names.add(d.meals.dinner.name));
+    }
+    const long = Array.from(names).sort((x, y) => y.length - x.length)[0];
+    const plan = freshPlan();
+    plan.days[0].meals.dinner.name = long;
+    const h = harness(plan);
+    h.ctx.mpFillAltSelects();
+    expect(h.els['mp-alt-a-list'].children[0].textContent).toBe('Mon: ' + long);
   });
 });
 
@@ -213,7 +298,9 @@ describe('save to schedule', () => {
     expect(body.totalCalories).toBe(getPlan(h).avgDailyCalories);
     expect(h.ctx.S_mpSavedId).toBe(7);
     expect(h.els['mp-save-status'].textContent).toMatch(/^Saved to your schedule/);
-    expect(h.toasts.some((t) => /saved/i.test(t[0]) && t[1] === 'success')).toBe(true);
+    expect(h.els['mp-save-status'].textContent).toMatch(/saved/i);
+    expect(h.els['mp-save-status'].style.color).toBe('');
+    expect(h.toasts).toHaveLength(0);
     expect(h.calls.some((c) => c[0] === 'loadMealPlans')).toBe(true);
     const s = hw.summary({ id: 7, name: body.name, meals: body.meals });
     expect(s.days).toHaveLength(7);
@@ -241,7 +328,8 @@ describe('save to schedule', () => {
     const h = harness(freshPlan(), () => ({ success: false, error: 'boom' }));
     await h.ctx.mpSaveToSchedule();
     expect(h.els['mp-save-status'].textContent).toMatch(/Could not save/);
-    expect(h.toasts.some((t) => t[1] === 'error')).toBe(true);
+    expect(h.els['mp-save-status'].style.color).toBe('#991b1b');
+    expect(h.toasts).toHaveLength(0);
     expect(h.ctx.S_mpSavedId).toBeNull();
     expect(h.els['mp-save-sched-btn'].disabled).toBe(false);
   });
@@ -301,6 +389,70 @@ describe('site copy fixes', () => {
   it('the JS fill from config is still the source of truth for JS users', () => {
     expect(pricing).toContain('freeAiMonthly');
     expect(index).toContain('freeAiMonthly');
+  });
+});
+
+describe('day count is kept', () => {
+  const pick = (plan) => { const n = plan.days.map((d) => d.meals.dinner.name); return [0, n.findIndex((x, i) => i > 0 && x !== n[0])]; };
+  [5, 7].forEach((len) => {
+    it(len + '-day plan stays ' + len + ' after Repeat and after Alternate', () => {
+      const mk = () => engine.buildPlan({ calories: 1860, protein: 141, days: len, dietary: [] });
+      const h = harness(mk());
+      h.ctx.mpRepeatDayAllWeek();
+      expect(getPlan(h).days).toHaveLength(len);
+      const plan = mk();
+      const [ia, ib] = pick(plan);
+      const h2 = harness(plan);
+      h2.els['mp-alt-a'].value = String(ia); h2.els['mp-alt-b'].value = String(ib);
+      h2.ctx.mpAlternateDinners();
+      expect(getPlan(h2).days).toHaveLength(len);
+    });
+  });
+});
+
+describe('undo button visibility (M1)', () => {
+  it('CSS makes #mp-undo-btn[hidden] display:none !important', () => {
+    expect(html).toMatch(/#mp-undo-btn\[hidden\][^{]*\{[^}]*display:\s*none\s*!important/);
+  });
+  it('markup has hidden on the undo button', () => {
+    expect(html).toMatch(/<button[^>]*id="mp-undo-btn"[^>]*\shidden[\s>]/);
+  });
+  it('hidden on fresh plan, shown after an edit, hidden after undo', () => {
+    const h = harness(freshPlan());
+    h.ctx.mpResetEdits();
+    expect(h.els['mp-undo-btn'].hidden).toBe(true);
+    h.ctx.mpRepeatDayAllWeek();
+    expect(h.els['mp-undo-btn'].hidden).toBe(false);
+    h.ctx.mpUndoEdit();
+    expect(h.els['mp-undo-btn'].hidden).toBe(true);
+  });
+});
+
+describe('readable controls and toasts (S3, S4)', () => {
+  it('customise controls and status line are at least 14px, picker options 16px', () => {
+    expect(html).toMatch(/#mp-customise \.btn,#mp-customise \.form-label,#mp-customise \.meal-type-label\{font-size:14px\}/);
+    const card = html.slice(html.indexOf('id="mp-customise"'), html.indexOf('id="mp-day-content"'));
+    expect(card).not.toMatch(/font-size:\s*\.\d+rem|font-size:\s*1[0-3]px/);
+    expect(card).toMatch(/id="mp-save-status"[^>]*font-size:14px/);
+  });
+  it('toast() keeps its original positioning for the whole app', () => {
+    const t = html.slice(html.indexOf('function toast('), html.indexOf('function shareNative'));
+    expect(t).not.toMatch(/innerWidth|top:/);
+    expect(t).toContain('position:fixed;bottom:${24 + stack * 76}px;right:24px;z-index:9999');
+  });
+  it('the Customise actions report in #mp-save-status and never raise a toast', () => {
+    const fns = ['mpRepeatDayAllWeek', 'mpAlternateDinners', 'mpSaveToSchedule', 'mpUndoEdit', 'mpCommit', 'mpFillAltSelects'];
+    fns.forEach((f) => {
+      const i = block.indexOf('function ' + f + '(');
+      const body = block.slice(i, block.indexOf('\n}\n', i));
+      expect(body).not.toMatch(/\btoast\(/);
+    });
+    const h = harness(freshPlan());
+    h.ctx.mpRepeatDayAllWeek();
+    expect(h.els['mp-save-status'].textContent).toMatch(/repeated across all 7 days/);
+    h.ctx.mpUndoEdit();
+    expect(h.els['mp-save-status'].textContent).toMatch(/undone/);
+    expect(h.toasts).toHaveLength(0);
   });
 });
 

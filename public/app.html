@@ -538,6 +538,12 @@ html.fm-guest #app-gate{align-items:flex-start;min-height:100vh;padding:24px 16p
 .account-status:has(.trial-banner:not([hidden])){display:block;padding:12px 16px 0;flex:0 0 auto}
 .trial-banner{display:flex;align-items:center;justify-content:space-between;gap:12px 20px;margin:0 0 12px;padding:12px 14px;border:1px solid rgba(12,100,40,.45);border-radius:var(--radius);background:#e7f6ec;color:#0c1210}
 .trial-banner[hidden]{display:none !important}
+#mp-undo-btn[hidden],#mp-alt-panel[hidden]{display:none !important}
+#mp-customise .btn,#mp-customise .form-label,#mp-customise .meal-type-label{font-size:14px}
+#mp-customise .mp-alt-list{display:flex;flex-direction:column;gap:6px;margin:0;max-width:100%}
+#mp-customise .mp-alt-opt{display:block;width:100%;max-width:100%;box-sizing:border-box;min-height:44px;padding:10px 12px;text-align:left;font-family:inherit;font-size:16px;line-height:1.35;white-space:normal;overflow-wrap:anywhere;color:var(--ink);background:var(--paper);border:1px solid var(--line);border-radius:4px;cursor:pointer}
+#mp-customise .mp-alt-opt[aria-checked="true"]{border:2px solid #0c6428;padding:9px 11px;background:#e7f6ec;font-weight:700}
+#mp-customise .mp-alt-opt:focus-visible{outline:3px solid #0c6428;outline-offset:2px}
 .trial-banner .trial-banner-copy{min-width:0;flex:1}
 .trial-banner strong{display:block;margin:0;color:#0c1210;font-family:'Bricolage Grotesque','Bricolage Grotesque Fallback',system-ui,sans-serif;font-size:1rem;line-height:1.35}
 .trial-banner p{margin:4px 0 0;color:#0c1210;font-size:.92rem;line-height:1.45}
@@ -936,17 +942,19 @@ html.fm-guest #app-gate{align-items:flex-start;min-height:100vh;padding:24px 16p
  <button type="button" class="btn btn-ghost2" id="mp-alt-open-btn" style="flex:1 1 200px;min-height:44px;justify-content:center" aria-expanded="false" aria-controls="mp-alt-panel" onclick="mpToggleAltPanel()">Alternate two dinners</button>
  </div>
  <div id="mp-alt-panel" hidden style="margin-top:10px">
- <label class="form-label" for="mp-alt-a">Dinner A (days 1, 3, 5, 7)</label>
- <select id="mp-alt-a" class="form-select" style="width:100%;max-width:100%;min-height:44px;box-sizing:border-box"></select>
- <label class="form-label" for="mp-alt-b" style="margin-top:8px">Dinner B (days 2, 4, 6)</label>
- <select id="mp-alt-b" class="form-select" style="width:100%;max-width:100%;min-height:44px;box-sizing:border-box"></select>
+ <div class="form-label" id="mp-alt-a-label">Dinner A (odd days)</div>
+ <input type="hidden" id="mp-alt-a" value="">
+ <div class="mp-alt-list" id="mp-alt-a-list" role="radiogroup" aria-labelledby="mp-alt-a-label"></div>
+ <div class="form-label" id="mp-alt-b-label" style="margin-top:12px">Dinner B (even days)</div>
+ <input type="hidden" id="mp-alt-b" value="">
+ <div class="mp-alt-list" id="mp-alt-b-list" role="radiogroup" aria-labelledby="mp-alt-b-label"></div>
  <button type="button" class="btn btn-green" id="mp-alt-apply-btn" style="margin-top:10px;width:100%;min-height:44px;justify-content:center" onclick="mpAlternateDinners()">Alternate these two dinners</button>
  </div>
  <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:10px">
  <button type="button" class="btn btn-green" id="mp-save-sched-btn" style="flex:1 1 200px;min-height:44px;justify-content:center" onclick="mpSaveToSchedule()">Save to my schedule</button>
  <button type="button" class="btn btn-ghost2" id="mp-undo-btn" hidden style="flex:1 1 120px;min-height:44px;justify-content:center" onclick="mpUndoEdit()">Undo last change</button>
  </div>
- <div id="mp-save-status" role="status" aria-live="polite" style="font-size:.8rem;font-weight:700;margin-top:8px;overflow-wrap:anywhere"></div>
+ <div id="mp-save-status" role="status" aria-live="polite" style="font-size:14px;font-weight:700;margin-top:8px;overflow-wrap:anywhere"></div>
  </div>
  <!-- Day content -->
  <div id="mp-day-content"></div>
@@ -5348,7 +5356,8 @@ function mpRecalc(plan) {
  plan.avgDailyProtein = Math.round(plan.days.reduce((s, d) => s + (Number(d.dailyTotals && d.dailyTotals.protein) || 0), 0) / n);
 }
 function mpDayName(plan, i) { return (plan.days[i] && plan.days[i].day) || MP_DAY_NAMES[i % 7]; }
-function mpStatus(msg) { const el = document.getElementById('mp-save-status'); if (el) { el.textContent = msg || ''; el.style.color = ''; } }
+// kind: '' normal, 'warn' amber, 'error' red. The Customise card reports here instead of raising toasts.
+function mpStatus(msg, kind) { const el = document.getElementById('mp-save-status'); if (el) { el.textContent = msg || ''; el.style.color = kind === 'error' ? '#991b1b' : kind === 'warn' ? '#92400e' : ''; } }
 function mpResetEdits() {
  S_mpDayIdx = 0; S_mpSavedId = null; S_mpUndo = null;
  mpStatus('');
@@ -5383,11 +5392,10 @@ function mpRepeatDayAllWeek() {
  const plan = S_activePlan;
  if (!plan || !Array.isArray(plan.days) || !plan.days[S_mpDayIdx]) return;
  const src = plan.days[S_mpDayIdx];
- const n = Math.max(7, plan.days.length);
+ const n = plan.days.length;
  const out = [];
  for (let i = 0; i < n; i++) out.push(mpCloneDay(src, mpDayName(plan, i)));
  mpCommit(out, mpDayName(plan, S_mpDayIdx) + ' repeated across all ' + n + ' days.');
- toast('Day repeated all week');
 }
 function mpToggleAltPanel() {
  const p = document.getElementById('mp-alt-panel');
@@ -5402,25 +5410,54 @@ function mpFillAltSelects() {
  const a = document.getElementById('mp-alt-a');
  const b = document.getElementById('mp-alt-b');
  if (!a || !b || !S_activePlan || !Array.isArray(S_activePlan.days)) return;
+ const prevA = a.value === '' ? null : Number(a.value);
+ const prevB = b.value === '' ? null : Number(b.value);
  const days = S_activePlan.days;
  const withDinner = [];
  days.forEach((d, i) => { if (d && d.meals && d.meals.dinner) withDinner.push(i); });
- [a, b].forEach(sel => {
-  sel.textContent = '';
+ [a, b].forEach(inp => {
+  const list = document.getElementById(inp.id + '-list');
+  if (!list) return;
+  list.textContent = '';
   withDinner.forEach(i => {
-   const m = days[i].meals.dinner;
-   const o = document.createElement('option');
-   o.value = String(i);
-   o.textContent = String(mpDayName(S_activePlan, i)).substring(0, 3) + ': ' + (m.name || 'Dinner') + (m.calories ? ' (' + m.calories + ' cal)' : '');
-   sel.appendChild(o);
+   const o = document.createElement('button');
+   o.setAttribute('type', 'button');
+   o.setAttribute('role', 'radio');
+   o.mpIdx = i;
+   o.className = 'mp-alt-opt';
+   o.textContent = String(mpDayName(S_activePlan, i)).substring(0, 3) + ': ' + String(days[i].meals.dinner.name || 'Dinner');
+   o.onclick = () => mpAltPick(inp, i, false);
+   o.onkeydown = ev => {
+    const k = ev && ev.key;
+    const step = (k === 'ArrowDown' || k === 'ArrowRight') ? 1 : (k === 'ArrowUp' || k === 'ArrowLeft') ? -1 : 0;
+    if (!step) return;
+    if (ev.preventDefault) ev.preventDefault();
+    const at = withDinner.indexOf(i);
+    mpAltPick(inp, withDinner[(at + step + withDinner.length) % withDinner.length], true);
+   };
+   list.appendChild(o);
   });
  });
  if (!withDinner.length) return;
  const first = withDinner.indexOf(S_mpDayIdx) >= 0 ? S_mpDayIdx : withDinner[0];
  const nameOf = i => String(days[i].meals.dinner.name || '');
  const other = withDinner.find(i => nameOf(i) !== nameOf(first));
- a.value = String(first);
- b.value = String(other != null ? other : first);
+ // Keep the customer's current picks across redraws while those days still have dinners.
+ const keep = v => v != null && withDinner.indexOf(v) >= 0;
+ mpAltPick(a, keep(prevA) ? prevA : first, false);
+ mpAltPick(b, keep(prevB) ? prevB : (other != null ? other : first), false);
+}
+// The hidden input holds the chosen day index (so .value keeps working); the buttons show it.
+function mpAltPick(inp, idx, focus) {
+ inp.value = String(idx);
+ const list = document.getElementById(inp.id + '-list');
+ if (!list || !list.children) return;
+ Array.from(list.children).forEach(o => {
+  const on = o.mpIdx === idx;
+  o.setAttribute('aria-checked', on ? 'true' : 'false');
+  o.setAttribute('tabindex', on ? '0' : '-1');
+  if (on && focus && o.focus) o.focus();
+ });
 }
 function mpAlternateDinners() {
  const plan = S_activePlan;
@@ -5429,10 +5466,10 @@ function mpAlternateDinners() {
  if (!plan || !a || !b) return;
  const dA = plan.days[Number(a.value)] && plan.days[Number(a.value)].meals && plan.days[Number(a.value)].meals.dinner;
  const dB = plan.days[Number(b.value)] && plan.days[Number(b.value)].meals && plan.days[Number(b.value)].meals.dinner;
- if (!dA || !dB) { toast('Pick two dinners from the plan', 'warn'); return; }
- if (a.value === b.value || String(dA.name) === String(dB.name)) { toast('Pick two different dinners to alternate', 'warn'); return; }
+ if (!dA || !dB) { mpStatus('Pick two dinners from the plan.', 'warn'); return; }
+ if (a.value === b.value || String(dA.name) === String(dB.name)) { mpStatus('Pick two different dinners to alternate.', 'warn'); return; }
  const A = mpClone(dA), B = mpClone(dB);
- const n = Math.max(7, plan.days.length);
+ const n = plan.days.length;
  const out = [];
  for (let i = 0; i < n; i++) {
   const base = plan.days[i] || plan.days[i % plan.days.length];
@@ -5442,7 +5479,6 @@ function mpAlternateDinners() {
   out.push(d);
  }
  mpCommit(out, 'Dinners alternate: ' + (A.name || 'A') + ' and ' + (B.name || 'B') + '.');
- toast('Dinners alternated');
 }
 // One save path for the generated plan. The first save creates the row, later saves update the same row.
 async function mpPersistActivePlan() {
@@ -5471,14 +5507,12 @@ async function mpSaveToSchedule() {
  if (btn) btn.disabled = true;
  try {
   const r = await mpPersistActivePlan();
-  if (!r || !r.success) { mpStatus('Could not save: ' + ((r && r.error) || 'try again')); toast('Could not save your plan', 'error'); return; }
+  if (!r || !r.success) { mpStatus('Could not save: ' + ((r && r.error) || 'try again'), 'error'); return; }
   const flagged = (Array.isArray(r.allergenWarnings) ? r.allergenWarnings : []).filter(w => w && Array.isArray(w.contains) && w.contains.length);
-  mpStatus('Saved to your schedule. Home now shows this week.' + (flagged.length ? ' Check the flagged meals before you cook.' : ''));
-  toast('Plan saved to your schedule ✓');
+  mpStatus('Saved to your schedule. Home now shows this week.' + (flagged.length ? ' Check the flagged meals before you cook.' : ''), flagged.length ? 'warn' : undefined);
   try { loadMealPlans(); } catch (_) { /* the saved list refreshes next visit */ }
  } catch (e) {
-  mpStatus('Could not save: ' + e.message);
-  toast('Could not save your plan', 'error');
+  mpStatus('Could not save: ' + e.message, 'error');
  } finally { if (btn) btn.disabled = false; }
 }
 
