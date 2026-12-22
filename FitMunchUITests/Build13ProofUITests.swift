@@ -74,25 +74,25 @@ final class Build13ProofUITests: XCTestCase {
 
         // (b) shopping list ticks
         let item0 = app.buttons["plan-shopping-item-0"]
-        XCTAssertTrue(scrollTo(item0, in: planScroll()), "Shopping list item 0 never became visible")
+        XCTAssertTrue(scrollTo(item0, in: planScroll(), maxSwipes: 45), "Shopping list item 0 never became visible")
         XCTAssertEqual(item0.value as? String, "Not ticked", "Ticks leaked in from another plan")
         for index in 0..<3 {
             let item = app.buttons["plan-shopping-item-\(index)"]
-            XCTAssertTrue(scrollTo(item, in: planScroll(), requireHittable: true), "Shopping item \(index) not reachable")
+            XCTAssertTrue(scrollTo(item, in: planScroll(), maxSwipes: 45, requireHittable: true), "Shopping item \(index) not reachable")
             tap(item)
             XCTAssertTrue(waitForValue(item, equals: "Ticked"), "Shopping item \(index) did not tick")
         }
-        _ = scrollTo(item0, in: planScroll())
+        _ = scrollTo(item0, in: planScroll(), maxSwipes: 45)
         savePNG(named: "b-shopping-list-ticked")
 
         relaunch(flags: [Flag.proof])
         openPlan()
         for index in 0..<3 {
             let item = app.buttons["plan-shopping-item-\(index)"]
-            XCTAssertTrue(scrollTo(item, in: planScroll()), "Shopping item \(index) missing after relaunch")
+            XCTAssertTrue(scrollTo(item, in: planScroll(), maxSwipes: 45), "Shopping item \(index) missing after relaunch")
             XCTAssertTrue(waitForValue(item, equals: "Ticked"), "Shopping item \(index) lost its tick after relaunch")
         }
-        _ = scrollTo(item0, in: planScroll())
+        _ = scrollTo(item0, in: planScroll(), maxSwipes: 45)
         savePNG(named: "b-shopping-list-ticked-after-relaunch")
     }
 
@@ -156,10 +156,10 @@ final class Build13ProofUITests: XCTestCase {
         openPlan()
         scrollToTop(planScroll())
         let wednesday = app.staticTexts["plan-dinner-Wednesday"]
-        XCTAssertTrue(scrollTo(wednesday, in: planScroll(), startDirection: .towardEnd, maxSwipes: 24), "Wednesday dinner missing after relaunch")
+        XCTAssertTrue(scrollTo(wednesday, in: planScroll(), startDirection: .towardEnd, maxSwipes: 30), "Wednesday dinner missing after relaunch")
         XCTAssertEqual(wednesday.label, "Salmon, potatoes, greens", "Restored week is not the saved alternating week")
         let thursday = app.staticTexts["plan-dinner-Thursday"]
-        XCTAssertTrue(scrollTo(thursday, in: planScroll(), startDirection: .towardEnd, maxSwipes: 24), "Thursday dinner missing after relaunch")
+        XCTAssertTrue(scrollTo(thursday, in: planScroll(), startDirection: .towardEnd, maxSwipes: 30), "Thursday dinner missing after relaunch")
         XCTAssertEqual(thursday.label, "Beef mince and rice", "Restored week is not the saved alternating week")
         let restoredStatus = app.staticTexts["plan-edit-status"]
         // The iPad layout can place the status far from the dinners: go to the
@@ -309,11 +309,11 @@ final class Build13ProofUITests: XCTestCase {
         }
     }
 
-    /// One short controlled drag. Slow press then drag, about 40 percent of the
+    /// One short controlled drag. Slow press then drag, about 64 percent of the
     /// container height, so a small element cannot be jumped over.
     private func drag(_ container: XCUIElement, _ direction: ScrollDirection) {
-        let from: CGFloat = direction == .towardEnd ? 0.75 : 0.35
-        let to: CGFloat = direction == .towardEnd ? 0.35 : 0.75
+        let from: CGFloat = direction == .towardEnd ? 0.82 : 0.18
+        let to: CGFloat = direction == .towardEnd ? 0.18 : 0.82
         let start = container.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: from))
         let end = container.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: to))
         start.press(forDuration: 0.05, thenDragTo: end)
@@ -326,7 +326,7 @@ final class Build13ProofUITests: XCTestCase {
 
     /// Drags until the element is shown (and hittable only if the caller needs
     /// to tap it). Keeps ONE direction, reverses at most once (when a drag
-    /// changes nothing, or at half the budget), and stops at a hard cap so a
+    /// changes nothing), and stops at a hard cap so a
     /// test cannot run for minutes.
     @discardableResult
     private func scrollTo(
@@ -342,17 +342,15 @@ final class Build13ProofUITests: XCTestCase {
         }
         var direction = startDirection
         var reversed = false
-        for step in 0..<maxSwipes {
+        for _ in 0..<maxSwipes {
             if ready() { return true }
             let before = fingerprint(container)
             drag(container, direction)
             let moved = fingerprint(container) != before
-            if !moved || (!reversed && step + 1 >= maxSwipes / 2) {
-                if reversed && !moved { break } // both ends reached
-                if !reversed {
-                    reversed = true
-                    direction = direction.reversed
-                }
+            if !moved {
+                if reversed { break } // both ends reached
+                reversed = true
+                direction = direction.reversed
             }
         }
         return ready()
