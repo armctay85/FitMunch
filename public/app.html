@@ -120,6 +120,7 @@ body{font-family:'Literata','Literata Fallback',Georgia,serif;background:var(--p
 .c-stat-s{font-size:.62rem;color:var(--mute2);margin-top:2px}
 .c-stat-v{font-size:.85rem;font-weight:600;color:var(--ink);line-height:1}
 .c-stat-l{font-size:.6rem;color:var(--mute2)}
+.c-macro .c-stat-v{white-space:nowrap}
 @media (max-width: 480px) {
  .client-row{flex-wrap:wrap}
  .client-row .c-stats{flex:1 1 100%;margin-left:0;justify-content:flex-start;padding-left:68px}
@@ -2668,6 +2669,18 @@ function renderClientList(clients, targetId) {
  // Meal dates are stored as the local calendar day at T00:00:00Z, so UTC gives that same day.
  return escapeHtml(d.toLocaleDateString('en-AU', { day: 'numeric', month: 'short', timeZone: 'UTC' }));
  };
+ // Relative label from calendar days: the same UTC day rosterDate shows, against today in Sydney.
+ const rosterAgo = (ts) => {
+ if (!ts) return 'Never';
+ const d = new Date(ts);
+ if (Number.isNaN(d.getTime())) return 'Never';
+ const [ly, lm, ld] = d.toISOString().slice(0, 10).split('-').map(Number);
+ const [ty, tm, td] = new Intl.DateTimeFormat('en-CA', { timeZone: 'Australia/Sydney' }).format(new Date(Date.now())).split('-').map(Number);
+ const diff = Math.round((Date.UTC(ty, tm - 1, td) - Date.UTC(ly, lm - 1, ld)) / 86400000);
+ if (diff <= 0) return 'Today';
+ if (diff === 1) return 'Yesterday';
+ return diff + 'd ago';
+ };
  const rosterMacroText = (c) => {
  if (c.macro_compliance_7d != null) return escapeHtml(String(c.macro_compliance_7d)) + '% on target';
  if (c.avg_kcal_7d != null) return escapeHtml(String(c.avg_kcal_7d)) + ' kcal avg';
@@ -2702,7 +2715,7 @@ function renderClientList(clients, targetId) {
  <div class="c-stat c-compliance"><div class="c-stat-v">${c.compliance_7d == null ? '-' : escapeHtml(String(c.compliance_7d)) + '%'}</div><div class="c-stat-l">Compliance</div></div>
  <div class="c-stat c-streak"><div class="c-stat-v">${c.log_streak == null ? '-' : escapeHtml(String(c.log_streak)) + (Number(c.log_streak) === 1 ? ' day' : ' days')}</div><div class="c-stat-l">Log streak</div></div>
  <div class="c-stat c-macro"><div class="c-stat-v">${rosterMacroText(c)}</div><div class="c-stat-l">Macro trend</div>${rosterMacroSub(c)}</div>
- <div class="c-stat c-last"><div class="c-stat-v">${rosterDate(c.last_logged)}</div><div class="c-stat-l">Last logged</div><div class="c-stat-s">${timeAgo(c.last_logged)}</div></div>
+ <div class="c-stat c-last"><div class="c-stat-v">${rosterDate(c.last_logged)}</div><div class="c-stat-l">Last logged</div><div class="c-stat-s">${rosterAgo(c.last_logged)}</div></div>
  </div>
  </div>`;
  }).join('');

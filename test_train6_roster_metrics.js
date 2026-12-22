@@ -160,6 +160,55 @@ describe('roster UI', () => {
     expect(out).not.toContain('<img');
   });
 
+  describe('Last logged relative label (calendar days, Sydney today)', () => {
+    const lastCell = (iso, now) => {
+      jest.useFakeTimers().setSystemTime(new Date(now));
+      try {
+        const out = renderRoster([{ id: 'x', name: 'Sam', email: 's@example.com', last_logged: iso }]);
+        return out.slice(out.indexOf('c-last'));
+      } finally { jest.useRealTimers(); }
+    };
+    const early = '2026-12-23T09:30:00+11:00';
+    const late = '2026-12-23T14:00:00+11:00';
+
+    it.each(['2026-12-23T00:00:00Z', '2026-12-23'])('today (%s) before 11:00 AEDT is 23 Dec / Today', (v) => {
+      const c = lastCell(v, early);
+      expect(c).toContain('23 Dec');
+      expect(c).toContain('>Today<');
+      expect(c).not.toContain('1d ago');
+      expect(c).not.toMatch(/-\d/);
+    });
+
+    it('yesterday before 11:00 AEDT is 22 Dec / Yesterday', () => {
+      const c = lastCell('2026-12-22T00:00:00Z', early);
+      expect(c).toContain('22 Dec');
+      expect(c).toContain('>Yesterday<');
+      expect(c).not.toContain('>Today<');
+      expect(c).not.toContain('1d ago');
+    });
+
+    it('older dates use Nd ago', () => {
+      const c = lastCell('2026-12-19T00:00:00Z', early);
+      expect(c).toContain('19 Dec');
+      expect(c).toContain('>4d ago<');
+    });
+
+    it('after 11:00 AEDT today is Today and yesterday is Yesterday', () => {
+      expect(lastCell('2026-12-23T00:00:00Z', late)).toContain('>Today<');
+      const y = lastCell('2026-12-22T00:00:00Z', late);
+      expect(y).toContain('>Yesterday<');
+      expect(y).not.toContain('>Today<');
+    });
+
+    it('null is Never', () => {
+      expect(lastCell(null, early)).toContain('>Never<');
+    });
+  });
+
+  it('keeps the macro value on one line', () => {
+    expect(html).toMatch(/\.c-macro \.c-stat-v\{white-space:nowrap\}/);
+  });
+
   it('wraps stats so narrow screens do not scroll sideways', () => {
     expect(html).toMatch(/\.c-stats\{[^}]*flex-wrap:wrap/);
     expect(html).toMatch(/max-width: 480px[\s\S]*?\.client-row\{flex-wrap:wrap\}/);
