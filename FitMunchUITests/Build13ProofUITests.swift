@@ -117,7 +117,7 @@ final class Build13ProofUITests: XCTestCase {
 
         let undo = app.buttons["plan-undo"]
         XCTAssertTrue(scrollTo(undo, in: planScroll(), startDirection: .towardStart, requireHittable: true), "Undo is missing after Repeat")
-        tap(undo)
+        _ = tapUntilStatus(undo, status: status, contains: "undone")
         XCTAssertTrue(waitForLabel(status, contains: "undone"), "Undo did not report")
 
         // Alternate the first two different dinners.
@@ -145,7 +145,7 @@ final class Build13ProofUITests: XCTestCase {
 
         // Undo still works after Save week, and says the week now differs.
         XCTAssertTrue(scrollTo(undo, in: planScroll(), startDirection: .towardStart, requireHittable: true), "Undo is missing after Save week")
-        tap(undo)
+        _ = tapUntilStatus(undo, status: status, contains: "Not saved yet")
         XCTAssertTrue(waitForLabel(status, contains: "Not saved yet"), "Undo after save did not say the week differs from the saved one")
         XCTAssertTrue(app.buttons["plan-save-week"].waitForExistence(timeout: 4), "Save week did not return after Undo")
         _ = scrollTo(status, in: planScroll(), startDirection: .towardStart)
@@ -182,7 +182,7 @@ final class Build13ProofUITests: XCTestCase {
         XCTAssertTrue(waitForLabel(app.staticTexts["plan-edit-status"], contains: "Not saved yet"))
         let undoAgain = app.buttons["plan-undo"]
         XCTAssertTrue(scrollTo(undoAgain, in: planScroll(), startDirection: .towardStart, requireHittable: true), "Undo is missing after the second Repeat")
-        tap(undoAgain)
+        _ = tapUntilStatus(undoAgain, status: app.staticTexts["plan-edit-status"], contains: "undone")
         let finalStatus = app.staticTexts["plan-edit-status"]
         XCTAssertTrue(waitForLabel(finalStatus, contains: "undone"), "Undo did not report")
         XCTAssertFalse(finalStatus.label.contains("Not saved yet"), "Undo back to the saved week still says Not saved yet")
@@ -309,6 +309,16 @@ final class Build13ProofUITests: XCTestCase {
         }
     }
 
+    /// Taps once, waits for the status to change, and taps one more time if the
+    /// first tap was swallowed.
+    @discardableResult
+    private func tapUntilStatus(_ button: XCUIElement, status: XCUIElement, contains needle: String, timeout: TimeInterval = 8) -> Bool {
+        tap(button)
+        if waitForLabel(status, contains: needle, timeout: 4) { return true }
+        if button.exists { tap(button) }
+        return waitForLabel(status, contains: needle, timeout: timeout)
+    }
+
     /// One short controlled drag. Slow press then drag, about 64 percent of the
     /// container height, so a small element cannot be jumped over.
     private func drag(_ container: XCUIElement, _ direction: ScrollDirection) {
@@ -325,9 +335,11 @@ final class Build13ProofUITests: XCTestCase {
     }
 
     /// Drags until the element is shown (and hittable only if the caller needs
-    /// to tap it). Keeps ONE direction, reverses at most once (when a drag
-    /// changes nothing), and stops at a hard cap so a
-    /// test cannot run for minutes.
+    /// to tap it). Once the element exists in the tree its frame decides the
+    /// direction, so every drag goes toward it. While it does not exist yet
+    /// (lazy content) it keeps the start direction, reverses at most once (when
+    /// a drag changes nothing, or after 6 towardStart drags), and stops at a
+    /// hard cap so a test cannot run for minutes.
     @discardableResult
     private func scrollTo(
         _ element: XCUIElement,
@@ -342,12 +354,29 @@ final class Build13ProofUITests: XCTestCase {
         }
         var direction = startDirection
         var reversed = false
+        var startDrags = 0
         for _ in 0..<maxSwipes {
             if ready() { return true }
+            let known = element.exists && !element.frame.isEmpty
+            if known {
+                let f = element.frame
+                let c = container.frame
+                if f.maxY <= c.minY + 4 || f.midY < c.minY {
+                    direction = .towardStart
+                } else if f.minY >= c.maxY - 4 || f.midY > c.maxY {
+                    direction = .towardEnd
+                } else {
+                    direction = f.minY < c.minY ? .towardStart : .towardEnd
+                }
+            } else if direction == .towardStart && !reversed && startDrags >= 6 {
+                reversed = true
+                direction = .towardEnd
+            }
+            startDrags = direction == .towardStart ? startDrags + 1 : 0
             let before = fingerprint(container)
             drag(container, direction)
             let moved = fingerprint(container) != before
-            if !moved {
+            if !moved && !element.exists {
                 if reversed { break } // both ends reached
                 reversed = true
                 direction = direction.reversed
