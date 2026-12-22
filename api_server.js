@@ -1944,6 +1944,7 @@ router.delete('/progress-logs/:id', authMiddleware, deleteOwnedLog('progress_log
 // deterministic coach tip if no provider is configured or the provider errors.
 const mealSafety = require('./lib/meal-safety');
 const aiClient = require('./lib/ai-client');
+const reasoningOffAi = require('./lib/meal-plan-ai');
 const aiUsage = require('./lib/ai-usage');
 const dietGuard = require('./lib/diet-guard');
 const workoutBuilder = require('./lib/workout-builder');
@@ -2533,6 +2534,13 @@ router.post('/ai/chat', authMiddleware, async (req, res) => {
 router.get('/ai/usage', authMiddleware, async (req, res) => {
   try {
     const userId = String(req.user.userId);
+    // A still-valid JWT for a deleted account gets 401. A lookup error is not a 401.
+    let usageUser = null;
+    let usageUserKnown = false;
+    if (!req.user.preview) {
+      try { usageUser = await getUserById(req.user.userId); usageUserKnown = true; } catch (_) {}
+      if (usageUserKnown && !usageUser) return res.status(401).json({ success: false, error: 'User not found.' });
+    }
     if (aiUsage.isSmokeAccount({ userId })) {
       const limit = aiUsage.smokeDailyCap();
       const used = await aiUsage.smokeUsedToday(userId);
@@ -2550,7 +2558,7 @@ router.get('/ai/usage', authMiddleware, async (req, res) => {
     const limit = aiUsage.freeMonthlyLimit();
     let tier = 'free';
     try {
-      const user = await getUserById(req.user.userId);
+      const user = usageUserKnown ? usageUser : await getUserById(req.user.userId);
       tier = effectiveTier(user);
     } catch (_) {}
     const isPaid = tier && tier !== 'free';
@@ -2714,7 +2722,7 @@ Each element of "workouts" is ONE exercise with a "day" number (1-${days}). Give
     try {
       // A chain budget and a per-provider cap, so a slow first provider fails over
       // and the whole route stays far under the 90s function limit.
-      r = await aiClient.chatJson({
+      r = await reasoningOffAi.chatJsonNoReasoning({
         messages: [{ role: 'user', content: prompt }],
         maxTokens: 4000,
         temperature: 0.6,
