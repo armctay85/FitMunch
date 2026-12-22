@@ -27,7 +27,7 @@
 :root{--leaf:#15803d;--leaf2:#166534;--mute2:#56655d}
 *,*::before,*::after{box-sizing:border-box;margin:0;padding:0}
 html,body{height:100%;overflow:hidden}
-body{font-family:'Literata','Literata Fallback',Georgia,serif;background:var(--paper);color:var(--ink);font-size:13px;-webkit-font-smoothing:antialiased;display:flex;flex-direction:column}
+body{font-family:'Literata','Literata Fallback',Georgia,serif;background:var(--paper);color:var(--ink);font-size:14px;-webkit-font-smoothing:antialiased;display:flex;flex-direction:column}
 .view-title,.logo-w,.modal-title,.ft-label,.plan-card-name,.meal-name,.empty-state .et,.btn,.sb-item,.nav-btn,.card-title,.metric-label{font-family:'Bricolage Grotesque','Bricolage Grotesque Fallback',system-ui,sans-serif}
 .metric-value,.food-cals,.sl-item-price,.billing-price,.c-stat-v,.shop-qty,.food-macro,.meal-macro,.mono-num{font-family:'IBM Plex Mono','IBM Plex Mono Fallback',ui-monospace,monospace;font-variant-numeric:tabular-nums}
 :focus-visible{outline:2px solid var(--leaf);outline-offset:2px}
@@ -46,7 +46,7 @@ body{font-family:'Literata','Literata Fallback',Georgia,serif;background:var(--p
 .nav-plan{font-size:.72rem;font-weight:700;padding:3px 10px;border-radius:4px;background:rgba(31,157,74,.1);color:var(--leaf2);border:1px solid rgba(31,157,74,.25);margin-right:4px;font-family:'Bricolage Grotesque','Bricolage Grotesque Fallback',system-ui,sans-serif}
 .nav-user{font-size:.82rem;font-weight:600;color:var(--mute);display:flex;align-items:center;gap:6px;font-family:'Bricolage Grotesque','Bricolage Grotesque Fallback',system-ui,sans-serif}
 .nav-av{width:28px;height:28px;border-radius:50%;background:var(--leaf);display:flex;align-items:center;justify-content:center;font-size:.65rem;font-weight:700;color:#fff;flex-shrink:0;box-shadow:0 0 0 2px #fff,0 0 0 3px rgba(31,157,74,.35)}
-.nav-btn{padding:5px 12px;border-radius:4px;font-size:.78rem;font-weight:600;cursor:pointer;border:none;transition:all .15s}
+.nav-btn{padding:5px 12px;border-radius:4px;font-size:.875rem;font-weight:600;cursor:pointer;border:none;transition:all .15s}
 .btn-logout{background:transparent;color:var(--mute2);min-height:44px;min-width:44px}
 .btn-logout:hover{color:var(--red)}
 .btn-upgrade{background:var(--leaf);color:#fff}
@@ -61,11 +61,12 @@ body{font-family:'Literata','Literata Fallback',Georgia,serif;background:var(--p
 .sb-section-label{font-size:.65rem;font-weight:700;text-transform:uppercase;letter-spacing:.08em;color:var(--mute2);padding:8px 8px 4px;margin-top:4px;font-family:'Bricolage Grotesque','Bricolage Grotesque Fallback',system-ui,sans-serif}
 .sb-item{
  display:flex;align-items:center;gap:9px;padding:7px 10px;
- border-radius:4px;cursor:pointer;font-size:.8rem;font-weight:500;
+ border-radius:4px;cursor:pointer;font-size:.875rem;font-weight:500;
  color:var(--mute);transition:all .15s;border:none;background:none;width:100%;text-align:left;
 }
 .sb-item:hover{background:var(--paper2);color:var(--ink)}
 .sb-item.active{background:rgba(31,157,74,.1);color:var(--leaf2);font-weight:700;box-shadow:inset 3px 0 0 var(--leaf)}
+.sb-item[hidden],.sb-section-label[hidden]{display:none!important}
 .sb-icon{display:inline-flex;align-items:center;justify-content:center;width:20px;height:20px;flex-shrink:0}
 .fm-ico{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:1.75;stroke-linecap:round;stroke-linejoin:round;flex-shrink:0;display:block}
 .sb-badge{margin-left:auto;background:var(--paper2);color:var(--mute2);font-size:.6rem;font-weight:700;padding:1px 5px;border-radius:3px;min-width:16px;text-align:center;font-family:'IBM Plex Mono',monospace}
@@ -83,11 +84,11 @@ body{font-family:'Literata','Literata Fallback',Georgia,serif;background:var(--p
 .scroll-body::-webkit-scrollbar{width:4px}
 .scroll-body::-webkit-scrollbar-thumb{background:var(--border2);border-radius:4px}
 
-.btn{display:inline-flex;align-items:center;gap:5px;padding:7px 14px;border-radius:4px;font-size:.78rem;font-weight:700;cursor:pointer;border:none;transition:background-color .15s,color .15s,border-color .15s}
+.btn{display:inline-flex;align-items:center;gap:5px;padding:7px 14px;border-radius:4px;font-size:.875rem;font-weight:700;cursor:pointer;border:none;transition:background-color .15s,color .15s,border-color .15s}
 .btn-green{background:var(--leaf);color:#fff}.btn-green:hover{background:var(--leaf2)}
 .btn-ghost2{background:transparent;color:var(--mute);border:1px solid var(--line)}.btn-ghost2:hover{color:var(--ink);border-color:var(--mute2)}
 .btn-red{background:rgba(194,59,59,.08);color:var(--red);border:1px solid rgba(194,59,59,.2)}.btn-red:hover{background:rgba(194,59,59,.15)}
-.btn-sm{padding:4px 10px;font-size:.72rem}
+.btn-sm{padding:4px 10px;font-size:.875rem}
 
 .card{background:var(--surface);border:1px solid var(--line);border-radius:var(--radius);overflow:hidden;box-shadow:none;transition:border-color .2s}
 .card:hover{box-shadow:none;border-color:var(--border2)}
@@ -111,12 +112,18 @@ body{font-family:'Literata','Literata Fallback',Georgia,serif;background:var(--p
 .client-row:last-child{border:none}
 .client-row:hover{background:var(--paper)}
 .c-av{width:36px;height:36px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:.72rem;font-weight:700;color:#fff;flex-shrink:0}
-.c-name{font-size:.85rem;font-weight:700;color:var(--ink);margin-bottom:2px;font-family:'Bricolage Grotesque','Bricolage Grotesque Fallback',system-ui,sans-serif}
-.c-meta{font-size:.72rem;color:var(--mute2)}
+.c-main{flex:1;min-width:0}
+.c-name{min-width:0;overflow-wrap:anywhere;font-size:.85rem;font-weight:700;color:var(--ink);margin-bottom:2px;font-family:'Bricolage Grotesque','Bricolage Grotesque Fallback',system-ui,sans-serif}
+.c-meta{min-width:0;overflow-wrap:anywhere;font-size:.72rem;color:var(--mute2)}
 .c-stats{display:flex;gap:14px;margin-left:auto;align-items:center}
 .c-stat{text-align:center}
 .c-stat-v{font-size:.85rem;font-weight:600;color:var(--ink);line-height:1}
 .c-stat-l{font-size:.6rem;color:var(--mute2)}
+@media (max-width: 480px) {
+ .client-row{flex-wrap:wrap}
+ .client-row .c-stats{flex:1 1 100%;margin-left:0;justify-content:flex-start;padding-left:68px}
+ .client-row .c-stat{text-align:left}
+}
 .compliance-dot{width:8px;height:8px;border-radius:50%;flex-shrink:0}
 .comp-high{background:var(--green)}.comp-mid{background:var(--amber)}.comp-low{background:var(--red)}
 .phase-chip{font-size:.62rem;font-weight:700;padding:2px 7px;border-radius:3px;text-transform:uppercase;letter-spacing:.04em;font-family:'Bricolage Grotesque','Bricolage Grotesque Fallback',system-ui,sans-serif}
@@ -161,6 +168,8 @@ body{font-family:'Literata','Literata Fallback',Georgia,serif;background:var(--p
 .form-input:focus{border-color:var(--leaf)}
 /* Meal plan generator at 320px: goal and days stack so "7 days (full week)" isn't cut off (EQA #135 r5 L3). */
 @media(max-width:360px){#mp-generator .mp-gen-grid{grid-template-columns:1fr!important}#mp-generator .form-select{width:100%;min-width:0}}
+/* Phones up to 480px: goal and days stack so the 16px "7 days (full week)" text is not cut off. */
+@media(min-width:361px) and (max-width:480px){#mp-generator .mp-gen-grid{grid-template-columns:1fr!important}#mp-generator .form-select{width:100%;min-width:0;padding-right:28px;text-overflow:clip}}
 .form-select{background:var(--paper);border:1px solid var(--line);border-radius:4px;padding:7px 10px;font-size:.82rem;color:var(--ink);outline:none;font-family:inherit}
 
 .meal-section{margin-bottom:16px}
@@ -263,13 +272,13 @@ body{font-family:'Literata','Literata Fallback',Georgia,serif;background:var(--p
 
 .mobile-nav{display:none;position:fixed;bottom:0;left:0;right:0;background:var(--surface);border-top:1px solid var(--line);z-index:100;padding:0 4px env(safe-area-inset-bottom,0)}
 .mob-nav-items{display:flex;justify-content:space-around;align-items:stretch}
-.mob-nav-btn{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;padding:8px 2px 10px;border:none;background:none;cursor:pointer;color:var(--mute2);font-size:.58rem;font-weight:600;gap:3px;min-height:56px;-webkit-tap-highlight-color:transparent;border-radius:0;font-family:'Bricolage Grotesque','Bricolage Grotesque Fallback',system-ui,sans-serif}
+.mob-nav-btn{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;padding:8px 0 10px;border:none;background:none;cursor:pointer;color:var(--mute2);font-size:.875rem;font-weight:600;letter-spacing:-.02em;white-space:nowrap;gap:3px;min-height:56px;-webkit-tap-highlight-color:transparent;border-radius:0;font-family:'Bricolage Grotesque','Bricolage Grotesque Fallback',system-ui,sans-serif}
 .mob-nav-btn .mn-icon{display:inline-flex;width:20px;height:20px;line-height:1}
 .mob-more-btn .fm-ico{width:20px;height:20px}
 .mob-nav-btn.active{color:var(--leaf2)}
 .mob-nav-more{position:fixed;bottom:56px;left:0;right:0;background:var(--surface);border-top:1px solid var(--line);padding:10px 16px 12px;z-index:99;display:none;flex-wrap:wrap;gap:8px}
 .mob-nav-more.open{display:flex}
-.mob-more-btn{display:flex;align-items:center;gap:8px;padding:10px 14px;border-radius:4px;border:1px solid var(--line);background:var(--surface);cursor:pointer;font-size:.8rem;font-weight:600;color:var(--ink);flex:1;min-width:140px;-webkit-tap-highlight-color:transparent;font-family:'Bricolage Grotesque','Bricolage Grotesque Fallback',system-ui,sans-serif}
+.mob-more-btn{display:flex;align-items:center;gap:8px;padding:10px 14px;border-radius:4px;border:1px solid var(--line);background:var(--surface);cursor:pointer;font-size:.875rem;font-weight:600;color:var(--ink);flex:1;min-width:140px;-webkit-tap-highlight-color:transparent;font-family:'Bricolage Grotesque','Bricolage Grotesque Fallback',system-ui,sans-serif}
 
 .empty-state{text-align:center;padding:36px 20px;color:var(--mute2);background:var(--surface);border:1px dashed var(--line);border-radius:var(--radius)}
 .empty-state .ei{font-size:32px;margin-bottom:10px;line-height:1}
@@ -370,6 +379,8 @@ body{font-family:'Literata','Literata Fallback',Georgia,serif;background:var(--p
  .quick-actions{grid-template-columns:repeat(2,1fr)}
 }
 @media (max-width: 767px) {
+ /* iOS Safari zooms on focus when a field is under 16px. */
+ input,select,textarea,.form-input,.form-select{font-size:16px!important}
  .mobile-nav{display:block}
  .shell{padding-bottom:56px}
  .scroll-body{padding:12px 14px 20px}
@@ -434,6 +445,8 @@ body{font-family:'Literata','Literata Fallback',Georgia,serif;background:var(--p
  .card-header > div:last-child,.card-header .btn{flex:1 1 100%}
  .view-actions .btn{flex:1 1 100%}
 }
+.pt-dash-head .card-title,.pt-dash-viewall{white-space:nowrap}
+.card-header .btn.pt-dash-viewall{flex:0 0 auto!important;flex-shrink:0}
 /* WEB-10: loading-state nav and banner stability (Train 5). The real mobile nav stays hidden until fm-authed;
    a same-size placeholder bar holds its place so nothing moves when it appears. */
 @media(max-width:767px){html.fm-pending:not(.fm-authed) .shell::after{content:'';position:fixed;left:0;right:0;bottom:0;height:calc(56px + env(safe-area-inset-bottom,0px));background:var(--surface);border-top:1px solid var(--line);z-index:100;pointer-events:none}}
@@ -473,6 +486,8 @@ html.fm-home-loading .account-status{display:none!important}
  #view-portal-progress #progress-empty-state{padding:32px 8px}
  #view-portal-progress .view-actions .btn{flex:1 1 100%}
  #portal-home-retry:not([hidden]),#portal-plan-load-error .btn{width:100%}
+@media (max-width: 767px) {
+ .pt-dash-grid{grid-template-columns:1fr!important}
 }
 .modal-overlay{visibility:hidden}
 .modal-overlay.open{visibility:visible}
@@ -580,6 +595,12 @@ html.fm-guest #app-gate{align-items:flex-start;min-height:100vh;padding:24px 16p
 .account-status:has(.trial-banner:not([hidden])){display:block;padding:12px 16px 0;flex:0 0 auto}
 .trial-banner{display:flex;align-items:center;justify-content:space-between;gap:12px 20px;margin:0 0 12px;padding:12px 14px;border:1px solid rgba(12,100,40,.45);border-radius:var(--radius);background:#e7f6ec;color:#0c1210}
 .trial-banner[hidden]{display:none !important}
+#mp-undo-btn[hidden],#mp-alt-panel[hidden]{display:none !important}
+#mp-customise .btn,#mp-customise .form-label,#mp-customise .meal-type-label{font-size:14px}
+#mp-customise .mp-alt-list{display:flex;flex-direction:column;gap:6px;margin:0;max-width:100%}
+#mp-customise .mp-alt-opt{display:block;width:100%;max-width:100%;box-sizing:border-box;min-height:44px;padding:10px 12px;text-align:left;font-family:inherit;font-size:16px;line-height:1.35;white-space:normal;overflow-wrap:anywhere;color:var(--ink);background:var(--paper);border:1px solid var(--line);border-radius:4px;cursor:pointer}
+#mp-customise .mp-alt-opt[aria-checked="true"]{border:2px solid #0c6428;padding:9px 11px;background:#e7f6ec;font-weight:700}
+#mp-customise .mp-alt-opt:focus-visible{outline:3px solid #0c6428;outline-offset:2px}
 .trial-banner .trial-banner-copy{min-width:0;flex:1}
 .trial-banner strong{display:block;margin:0;color:#0c1210;font-family:'Bricolage Grotesque','Bricolage Grotesque Fallback',system-ui,sans-serif;font-size:1rem;line-height:1.35}
 .trial-banner p{margin:4px 0 0;color:#0c1210;font-size:.92rem;line-height:1.45}
@@ -698,10 +719,10 @@ html.fm-guest #app-gate{align-items:flex-start;min-height:100vh;padding:24px 16p
  <div class="sb-section-label">More</div>
  <button class="sb-item" onclick="nav('favourites')" id="nav-favourites"><span class="sb-icon" aria-hidden="true"><svg class="fm-ico" width="20" height="20" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><use href="#fi-heart"/></svg></span>Favourites</button>
  <button class="sb-item" onclick="nav('billing')" id="nav-billing"><span class="sb-icon" aria-hidden="true"><svg class="fm-ico" width="20" height="20" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><use href="#fi-card"/></svg></span>Billing</button>
- <div class="sb-section-label">Trainer</div>
- <button class="sb-item" onclick="nav('dashboard')" id="nav-dashboard"><span class="sb-icon" aria-hidden="true"><svg class="fm-ico" width="20" height="20" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><use href="#fi-bolt"/></svg></span>Trainer Dashboard</button>
- <button class="sb-item" onclick="nav('clients')" id="nav-clients"><span class="sb-icon" aria-hidden="true"><svg class="fm-ico" width="20" height="20" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><use href="#fi-users"/></svg></span>Clients<span class="sb-badge" id="sb-clients">0</span></button>
- <button class="sb-item" onclick="location.href='/coach'" id="nav-coach"><span class="sb-icon" aria-hidden="true"><svg class="fm-ico" width="20" height="20" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><use href="#fi-clip"/></svg></span>Coach plans</button>
+ <div class="sb-section-label" id="sb-trainer-label" hidden>Trainer</div>
+ <button class="sb-item" onclick="nav('dashboard')" id="nav-dashboard" hidden><span class="sb-icon" aria-hidden="true"><svg class="fm-ico" width="20" height="20" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><use href="#fi-bolt"/></svg></span>Trainer Dashboard</button>
+ <button class="sb-item" onclick="nav('clients')" id="nav-clients" hidden><span class="sb-icon" aria-hidden="true"><svg class="fm-ico" width="20" height="20" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><use href="#fi-users"/></svg></span>Clients<span class="sb-badge" id="sb-clients">0</span></button>
+ <button class="sb-item" onclick="location.href='/coach'" id="nav-coach" hidden><span class="sb-icon" aria-hidden="true"><svg class="fm-ico" width="20" height="20" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><use href="#fi-clip"/></svg></span>Coach plans</button>
 </nav>
 
 <!-- SIDEBAR - CLIENT VIEW -->
@@ -806,12 +827,12 @@ html.fm-guest #app-gate{align-items:flex-start;min-height:100vh;padding:24px 16p
  </div>
 
  <!-- Two column: clients + invite CTA -->
- <div style="display:grid;grid-template-columns:2fr 1fr;gap:12px">
+ <div class="pt-dash-grid" style="display:grid;grid-template-columns:2fr 1fr;gap:12px">
  <div class="card">
- <div class="card-header"><span class="card-title">Client Activity</span><button class="btn btn-ghost2 btn-sm" onclick="nav('clients')">View all →</button></div>
+ <div class="card-header pt-dash-head"><span class="card-title">Client Activity</span><button class="btn btn-ghost2 btn-sm pt-dash-viewall" onclick="nav('clients')">View all →</button></div>
  <div id="dash-client-list"><div style="padding:20px;text-align:center"><div class="loader"></div></div></div>
  </div>
- <div class="card" style="background:linear-gradient(135deg,rgba(31,157,74,.08),rgba(31,157,74,.12));border-color:rgba(31,157,74,.28)">
+ <div class="card pt-dash-invite" style="background:linear-gradient(135deg,rgba(31,157,74,.08),rgba(31,157,74,.12));border-color:rgba(31,157,74,.28)">
  <div class="card-body" style="text-align:center;padding:20px">
  <div style="font-size:28px;margin-bottom:8px">🔗</div>
  <div style="font-size:.88rem;font-weight:800;color:#14532d;margin-bottom:6px">Invite your first client</div>
@@ -819,7 +840,7 @@ html.fm-guest #app-gate{align-items:flex-start;min-height:100vh;padding:24px 16p
  <button class="btn btn-green" style="width:100%" onclick="openInviteModal()">Generate Invite Link</button>
  <div style="margin-top:10px;border-top:1px solid rgba(31,157,74,.28);padding-top:10px">
  <div style="font-size:.7rem;font-weight:700;text-transform:uppercase;letter-spacing:.5px;color:#16a34a;margin-bottom:6px">Refer a PT - get 1 month free</div>
- <button class="btn btn-ghost2 btn-sm" style="width:100%;font-size:.72rem" onclick="loadReferralCode()">Get my referral link →</button>
+ <button class="btn btn-ghost2 btn-sm" style="width:100%" onclick="loadReferralCode()">Get my referral link →</button>
  <div id="referral-link-box" style="display:none;margin-top:8px;background:#fff;border:1px solid rgba(31,157,74,.28);border-radius:6px;padding:8px;font-size:.7rem;word-break:break-all;color:#166534"></div>
  </div>
  </div>
@@ -886,7 +907,7 @@ html.fm-guest #app-gate{align-items:flex-start;min-height:100vh;padding:24px 16p
  <span class="mp-gen-icon" style="font-size:28px;line-height:1;flex-shrink:0" aria-hidden="true">🤖</span>
  <div style="min-width:0">
  <div style="font-size:.95rem;font-weight:800;color:#14532d">Generate my weekly meal plan</div>
- <div style="font-size:.75rem;color:#166534">Takes up to about a minute · common Australian supermarket ingredients · diet and allergy filters use FitMunch's checked recipes</div>
+ <div style="font-size:.75rem;color:#166534">Takes up to 45 seconds · common Australian supermarket ingredients · diet and allergy filters use FitMunch's checked recipes</div>
  </div>
  </div>
  <div class="mp-gen-grid" style="display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-bottom:12px">
@@ -902,7 +923,7 @@ html.fm-guest #app-gate{align-items:flex-start;min-height:100vh;padding:24px 16p
  <div class="form-field">
  <label class="form-label" for="mp-days-sel">Days to plan</label>
  <select id="mp-days-sel" class="form-select">
- <option value="5">5 days (Mon–Fri)</option>
+ <option value="5">5 days (Mon to Fri)</option>
  <option value="7" selected>7 days (full week)</option>
  </select>
  </div>
@@ -951,7 +972,7 @@ html.fm-guest #app-gate{align-items:flex-start;min-height:100vh;padding:24px 16p
  <div id="mp-loading" style="display:none;text-align:center;padding:48px 20px">
  <div class="loader" style="width:28px;height:28px;border-width:3px;margin:0 auto 16px"></div>
  <div style="font-size:.9rem;font-weight:700;color:var(--text)">Your AI coach is writing your meal plan…</div>
- <div style="font-size:.78rem;color:var(--text3);margin-top:6px">Matching meals to your goals and targets. Usually 10–20 seconds.</div>
+ <div style="font-size:.78rem;color:var(--text3);margin-top:6px">Matching meals to your goals and targets. This can take up to 45 seconds.</div>
  </div>
 
  <!-- Plan output -->
@@ -970,6 +991,28 @@ html.fm-guest #app-gate{align-items:flex-start;min-height:100vh;padding:24px 16p
  <div class="metrics-row" style="margin-bottom:14px" id="mp-plan-metrics"></div>
  <!-- Day tabs -->
  <div id="mp-day-tabs" style="display:flex;gap:4px;overflow-x:auto;padding-bottom:4px;margin-bottom:12px;flex-wrap:nowrap"></div>
+ <!-- Customise the week: repeat a day, alternate two dinners, save to schedule -->
+ <div class="meal-card" id="mp-customise" style="box-sizing:border-box;max-width:100%">
+ <div class="meal-type-label">Customise your week</div>
+ <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:8px">
+ <button type="button" class="btn btn-ghost2" id="mp-repeat-day-btn" style="flex:1 1 200px;min-height:44px;justify-content:center" onclick="mpRepeatDayAllWeek()">Repeat this day all week</button>
+ <button type="button" class="btn btn-ghost2" id="mp-alt-open-btn" style="flex:1 1 200px;min-height:44px;justify-content:center" aria-expanded="false" aria-controls="mp-alt-panel" onclick="mpToggleAltPanel()">Alternate two dinners</button>
+ </div>
+ <div id="mp-alt-panel" hidden style="margin-top:10px">
+ <div class="form-label" id="mp-alt-a-label">Dinner A (odd days)</div>
+ <input type="hidden" id="mp-alt-a" value="">
+ <div class="mp-alt-list" id="mp-alt-a-list" role="radiogroup" aria-labelledby="mp-alt-a-label"></div>
+ <div class="form-label" id="mp-alt-b-label" style="margin-top:12px">Dinner B (even days)</div>
+ <input type="hidden" id="mp-alt-b" value="">
+ <div class="mp-alt-list" id="mp-alt-b-list" role="radiogroup" aria-labelledby="mp-alt-b-label"></div>
+ <button type="button" class="btn btn-green" id="mp-alt-apply-btn" style="margin-top:10px;width:100%;min-height:44px;justify-content:center" onclick="mpAlternateDinners()">Alternate these two dinners</button>
+ </div>
+ <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:10px">
+ <button type="button" class="btn btn-green" id="mp-save-sched-btn" style="flex:1 1 200px;min-height:44px;justify-content:center" onclick="mpSaveToSchedule()">Save to my schedule</button>
+ <button type="button" class="btn btn-ghost2" id="mp-undo-btn" hidden style="flex:1 1 120px;min-height:44px;justify-content:center" onclick="mpUndoEdit()">Undo last change</button>
+ </div>
+ <div id="mp-save-status" role="status" aria-live="polite" style="font-size:14px;font-weight:700;margin-top:8px;overflow-wrap:anywhere"></div>
+ </div>
  <!-- Day content -->
  <div id="mp-day-content"></div>
  </div>
@@ -1071,7 +1114,7 @@ html.fm-guest #app-gate{align-items:flex-start;min-height:100vh;padding:24px 16p
  <div id="wpg-loading" style="display:none;text-align:center;padding:48px 20px">
  <div class="loader" style="width:28px;height:28px;border-width:3px;margin:0 auto 16px"></div>
  <div style="font-size:.9rem;font-weight:700;color:var(--text)">Your AI coach is building your program…</div>
- <div style="font-size:.78rem;color:var(--text3);margin-top:6px">Usually 10–20 seconds.</div>
+ <div style="font-size:.78rem;color:var(--text3);margin-top:6px">Usually 10 to 20 seconds.</div>
  </div>
 
  <!-- Generated plan preview -->
@@ -1243,7 +1286,7 @@ html.fm-guest #app-gate{align-items:flex-start;min-height:100vh;padding:24px 16p
  <div class="card-header"><span class="card-title">My Meal Plan</span><button class="btn btn-ghost2 btn-sm" id="home-mealplan-btn" onclick="nav('meal-plans')">Generate</button></div>
  <div class="card-body" id="home-mealplan">
  <div class="home-plan-empty" id="home-plan-empty" hidden>
- <p>No plan yet. Generate an Aussie supermarket week in up to about a minute.</p>
+ <p>No plan yet. Generate an Aussie supermarket week in up to 45 seconds.</p>
  <button type="button" class="btn btn-green btn-sm" onclick="nav('meal-plans')">Generate meal plan →</button>
  </div>
  </div>
@@ -1665,7 +1708,7 @@ html.fm-guest #app-gate{align-items:flex-start;min-height:100vh;padding:24px 16p
  <div style="margin-top:14px;border-top:1px solid var(--border);padding-top:12px">
  <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:10px">
  <span style="font-size:.82rem;font-weight:700;color:var(--text2)">Meals <span style="font-weight:400;color:var(--text3)">(optional - or use AI generate after)</span></span>
- <button class="btn btn-sm" style="background:var(--surface2);font-size:.75rem;padding:4px 10px" onclick="mpAddMealItem()">+ Add Food</button>
+ <button class="btn btn-sm" style="background:var(--surface2);padding:4px 10px" onclick="mpAddMealItem()">+ Add Food</button>
  </div>
  <div id="mp-meal-list" style="display:flex;flex-direction:column;gap:8px;max-height:200px;overflow-y:auto"></div>
  </div>
@@ -1681,7 +1724,7 @@ html.fm-guest #app-gate{align-items:flex-start;min-height:100vh;padding:24px 16p
  <div class="modal" style="max-width:540px;width:95vw">
  <div class="modal-title" id="edit-mp-title">Edit Meals<button class="modal-close" onclick="closeModal('modal-edit-meal-plan')">✕</button></div>
  <div id="edit-mp-meals" style="display:flex;flex-direction:column;gap:8px;max-height:340px;overflow-y:auto;margin-bottom:12px"></div>
- <button class="btn btn-sm" style="background:var(--surface2);font-size:.75rem;padding:4px 10px;margin-bottom:14px" onclick="editMpAddMealItem()">+ Add Food</button>
+ <button class="btn btn-sm" style="background:var(--surface2);padding:4px 10px;margin-bottom:14px" onclick="editMpAddMealItem()">+ Add Food</button>
  <div class="modal-actions">
  <button class="btn btn-ghost2" onclick="closeModal('modal-edit-meal-plan')">Cancel</button>
  <button class="btn btn-green" onclick="saveEditedMealPlan()">Save Changes</button>
@@ -1703,7 +1746,7 @@ html.fm-guest #app-gate{align-items:flex-start;min-height:100vh;padding:24px 16p
  <div style="margin-top:14px;border-top:1px solid var(--border);padding-top:12px">
  <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:10px">
  <span style="font-size:.82rem;font-weight:700;color:var(--text2)">Exercises</span>
- <button class="btn btn-sm" style="background:var(--surface2);font-size:.75rem;padding:4px 10px" onclick="wpAddExercise()">+ Add Exercise</button>
+ <button class="btn btn-sm" style="background:var(--surface2);padding:4px 10px" onclick="wpAddExercise()">+ Add Exercise</button>
  </div>
  <div id="wp-exercise-list" style="display:flex;flex-direction:column;gap:8px;max-height:220px;overflow-y:auto"></div>
  </div>
@@ -1719,7 +1762,7 @@ html.fm-guest #app-gate{align-items:flex-start;min-height:100vh;padding:24px 16p
  <div class="modal" style="max-width:540px;width:95vw">
  <div class="modal-title" id="edit-wp-title">Edit Exercises<button class="modal-close" onclick="closeModal('modal-edit-workout-plan')">✕</button></div>
  <div id="edit-wp-exercises" style="display:flex;flex-direction:column;gap:8px;max-height:340px;overflow-y:auto;margin-bottom:12px"></div>
- <button class="btn btn-sm" style="background:var(--surface2);font-size:.75rem;padding:4px 10px;margin-bottom:14px" onclick="editWpAddExercise()">+ Add Exercise</button>
+ <button class="btn btn-sm" style="background:var(--surface2);padding:4px 10px;margin-bottom:14px" onclick="editWpAddExercise()">+ Add Exercise</button>
  <div class="modal-actions">
  <button class="btn btn-ghost2" onclick="closeModal('modal-edit-workout-plan')">Cancel</button>
  <button class="btn btn-green" onclick="saveEditedWorkoutPlan()">Save Changes</button>
@@ -2392,6 +2435,7 @@ async function boot() {
  setupClientPortal();
  } else {
  document.getElementById('sidebar-pt').style.display = 'flex';
+ applyTrainerNav(S.role === 'pt');
  setupPT();
  }
  // Deep link: /app.html#shopping opens the shopping list.
@@ -2410,6 +2454,17 @@ function logout() {
 
 // ── NAV ──────────────────────────────────────────────────────────────────────
 let currentView = '';
+const VIEW_TITLES = {
+ 'portal-home':'Home','dashboard':'Trainer Dashboard','clients':'Clients','meal-plans':'Meal Planner',
+ 'workout-plans':'Workout Planner','shopping-lists':'Shopping Lists','receipt-scanner':'Receipt Scanner',
+ 'favourites':'Favourites','portal-favourites':'Favourites','billing':'Billing','ai-coach':'AI Coach',
+ 'portal-meals':'Log Meals','portal-workouts':'Log Workout','portal-progress':'Progress',
+ 'portal-plan':'My Plan','portal-shopping':'Shopping','client-detail':'Client Detail'
+};
+function setDocTitle(id) {
+ const t = VIEW_TITLES[id];
+ document.title = t ? t + ' | FitMunch' : 'FitMunch - Your AI Health Partner';
+}
 function nav(id) {
  try {
  document.querySelectorAll('.view').forEach(v => v.classList.remove('active'));
@@ -2426,6 +2481,7 @@ function nav(id) {
  const mobBtn = document.getElementById('mob-nav-'+id);
  if (mobBtn) mobBtn.classList.add('active');
  currentView = id;
+ setDocTitle(id);
  // Lazy load
  if (id === 'clients' && !S.clients.length) loadClients();
  if (id === 'dashboard' && !S.clients.length) loadClients();
@@ -2509,8 +2565,10 @@ function setupMobileNav(role) {
  {id:'portal-favourites',icon:'heart', label:'Favourites'},
  {id:'receipt-scanner', icon:'camera', label:'Receipt'},
  ];
+ const coachOnly = ['dashboard', 'clients', 'coach-plans'];
+ const ptMoreShown = S.role === 'pt' ? ptMore : ptMore.filter(i => !coachOnly.includes(i.id));
  const mainItems = role === 'client' ? clientMain : ptMain;
- const moreItems = role === 'client' ? clientMore : ptMore;
+ const moreItems = role === 'client' ? clientMore : ptMoreShown;
  const itemsEl = document.getElementById('mob-nav-items');
  const moreEl = document.getElementById('mob-nav-more');
  itemsEl.innerHTML = mainItems.map(item => {
@@ -2544,6 +2602,14 @@ function mobNav(id) {
  if (activeBtn) activeBtn.classList.add('active');
  // Navigate
  nav(id);
+}
+
+// Trainer tools are for coach accounts only (role 'pt'). Hidden, not removed.
+function applyTrainerNav(isCoach) {
+ ['sb-trainer-label','nav-dashboard','nav-clients','nav-coach'].forEach(i => {
+ const el = document.getElementById(i);
+ if (el) el.hidden = !isCoach;
+ });
 }
 
 async function setupPT() {
@@ -2603,7 +2669,7 @@ function renderClientList(clients, targetId) {
  return `<div class="client-row" onclick="openClient(${escapeHtml(JSON.stringify(String(c.id)))})">
  <div class="compliance-dot ${compClass}"></div>
  <div class="c-av" style="background:${clientColor(c.name)}">${escapeHtml(initials(c.name))}</div>
- <div style="flex:1">
+ <div class="c-main">
  <div class="c-name">${escapeHtml(c.name)}</div>
  <div class="c-meta">${escapeHtml(c.email)} · <span class="phase-chip phase-${escapeHtml(phase)}">${escapeHtml(phase)}</span></div>
  </div>
@@ -4635,7 +4701,7 @@ async function onboardBuildWeek() {
  const NOTE_BUILDER = 'Your first week is ready. Seven days, built on your targets from everyday foods.';
  const local = async () => {
  const b = await API('/meal-plan/generate', { method:'POST', body: JSON.stringify({ builderOnly: true, goal: fitnessGoal, days: 7, calories: r.calories, protein: r.protein, dietary: diet }) });
- if (b && b.success && b.plan) { const note = [NOTE_BUILDER, b.notice, ...(b.plan.notes || [])].filter(s => s && String(s).trim()).join(' '); S_activePlan = b.plan; onboardRenderWeek(b.plan, note, r); await onboardSaveWeek(b.plan, fitnessGoal); }
+ if (b && b.success && b.plan) { const note = [NOTE_BUILDER, b.notice, ...(b.plan.notes || [])].filter(s => s && String(s).trim()).join(' '); S_activePlan = b.plan; mpResetEdits(); onboardRenderWeek(b.plan, note, r); await onboardSaveWeek(b.plan, fitnessGoal); }
  else document.getElementById('ob-week-note').textContent = 'Could not build your week right now. Try Meal Plans in a minute.';
  };
  // AI plan only with consent. Without it (or if AI is off/unavailable) use the deterministic week.
@@ -4644,7 +4710,7 @@ async function onboardBuildWeek() {
  try {
  if (!consented) { await local(); return; }
  const g = await API('/meal-plan/generate', { method:'POST', body: JSON.stringify({ goal: fitnessGoal, days: 7, calories: r.calories, protein: r.protein, dietary: diet }) });
- if (g && g.success && g.plan && Array.isArray(g.plan.days)) { S_activePlan = g.plan; onboardRenderWeek(g.plan, [g.notice || 'Your week, planned to your targets.', ...(g.plan.notes || [])].join(' '), r); await onboardSaveWeek(g.plan, fitnessGoal); }
+ if (g && g.success && g.plan && Array.isArray(g.plan.days)) { S_activePlan = g.plan; mpResetEdits(); onboardRenderWeek(g.plan, [g.notice || 'Your week, planned to your targets.', ...(g.plan.notes || [])].join(' '), r); await onboardSaveWeek(g.plan, fitnessGoal); }
  else await local();
  } catch (_) { try { await local(); } catch (_) { /* note already shown */ } }
  finally {
@@ -5053,7 +5119,7 @@ function renderGoalTargets() {
  <div style="flex:1;min-width:120px;background:#fff;border:1px solid var(--border);border-radius:10px;padding:12px 14px;text-align:center">
  <div style="font-size:.65rem;color:var(--text3);font-weight:700;text-transform:uppercase;letter-spacing:.5px;margin-bottom:4px">Goal</div>
  <div style="font-size:.88rem;font-weight:800;color:var(--text)">${({lose_weight:'Cut',muscle_gain:'Bulk',maintain:'Maintain',general_fitness:'Fitness'})[g.fitnessGoal]||' - '}</div>
- <button class="btn btn-ghost2 btn-sm" style="margin-top:6px;font-size:.65rem" onclick="openModal('modal-goals')">Edit</button>
+ <button class="btn btn-ghost2 btn-sm" style="margin-top:6px" onclick="openModal('modal-goals')">Edit</button>
  </div>
  </div>`;
  el.style.display = '';
@@ -5275,6 +5341,7 @@ async function generateMealPlan() {
  }
  S_activePlan = r.plan;
  S_activePlan.notice = r.notice || '';
+ mpResetEdits();
  renderMealPlan(r.plan);
  // The notice explains a checked-recipe plan; no toast over it on small screens.
  if (!r.notice) toast('Meal plan ready! 🎉');
@@ -5287,7 +5354,8 @@ async function generateMealPlan() {
  }
 }
 
-function renderMealPlan(plan) {
+function renderMealPlan(plan, viewIdx) {
+ const vi = Math.max(0, Math.min(Number(viewIdx) || 0, plan.days.length - 1));
  document.getElementById('mp-plan-name').textContent = plan.planName || '7-Day Meal Plan';
  document.getElementById('mp-plan-summary').textContent = plan.summary || '';
  // Say so when the plan came from the food database rather than the AI, and
@@ -5315,11 +5383,12 @@ function renderMealPlan(plan) {
  // Day tabs
  const tabsEl = document.getElementById('mp-day-tabs');
  tabsEl.innerHTML = plan.days.map((d,i) =>
- `<button class="mp-day-tab${i===0?' active':''}" onclick="showPlanDay(${i},this)">${escapeHtml(String(d.day||'').substring(0,3))}</button>`
+ `<button class="mp-day-tab${i===vi?' active':''}" onclick="showPlanDay(${i},this)">${escapeHtml(String(d.day||'').substring(0,3))}</button>`
  ).join('');
 
- // Show first day
- renderPlanDay(plan.days[0]);
+ // Show the requested day (first by default); S_mpDayIdx is owned by showPlanDay/mpResetEdits
+ renderPlanDay(plan.days[vi]);
+ if (typeof mpFillAltSelects === 'function') mpFillAltSelects();
 
  document.getElementById('mp-plan-output').style.display = '';
  document.getElementById('mp-saved-section').style.display = '';
@@ -5328,6 +5397,7 @@ function renderMealPlan(plan) {
 function showPlanDay(idx, btn) {
  document.querySelectorAll('.mp-day-tab').forEach(t => t.classList.remove('active'));
  btn.classList.add('active');
+ S_mpDayIdx = idx;
  if (S_activePlan?.days[idx]) renderPlanDay(S_activePlan.days[idx]);
 }
 
@@ -5365,18 +5435,197 @@ function renderPlanDay(day) {
  el.innerHTML = html;
 }
 
+// ── Customise the generated week: repeat a day, alternate two dinners, save to schedule ──
+let S_mpDayIdx = 0;
+let S_mpSavedId = null;
+let S_mpUndo = null;
+const MP_DAY_NAMES = ['Monday','Tuesday','Wednesday','Thursday','Friday','Saturday','Sunday'];
+function mpClone(v) { return JSON.parse(JSON.stringify(v)); }
+function mpTotals(meals) {
+ const t = { calories: 0, protein: 0, carbs: 0, fat: 0 };
+ Object.values(meals || {}).forEach(m => { if (m) Object.keys(t).forEach(k => { t[k] += Number(m[k]) || 0; }); });
+ Object.keys(t).forEach(k => { t[k] = Math.round(t[k]); });
+ return t;
+}
+// A copy of a day (meals keep their own allergenWarning / unchecked flags) under a new day name.
+function mpCloneDay(day, name) {
+ const c = mpClone(day);
+ c.day = name;
+ c.dailyTotals = mpTotals(c.meals);
+ return c;
+}
+function mpRecalc(plan) {
+ const n = plan.days.length || 1;
+ plan.avgDailyCalories = Math.round(plan.days.reduce((s, d) => s + (Number(d.dailyTotals && d.dailyTotals.calories) || 0), 0) / n);
+ plan.avgDailyProtein = Math.round(plan.days.reduce((s, d) => s + (Number(d.dailyTotals && d.dailyTotals.protein) || 0), 0) / n);
+}
+function mpDayName(plan, i) { return (plan.days[i] && plan.days[i].day) || MP_DAY_NAMES[i % 7]; }
+// kind: '' normal, 'warn' amber, 'error' red. The Customise card reports here instead of raising toasts.
+function mpStatus(msg, kind) { const el = document.getElementById('mp-save-status'); if (el) { el.textContent = msg || ''; el.style.color = kind === 'error' ? '#991b1b' : kind === 'warn' ? '#92400e' : ''; } }
+function mpResetEdits() {
+ S_mpDayIdx = 0; S_mpSavedId = null; S_mpUndo = null;
+ mpStatus('');
+ const u = document.getElementById('mp-undo-btn'); if (u) u.hidden = true;
+ const p = document.getElementById('mp-alt-panel'); if (p) p.hidden = true;
+}
+// Apply a new list of days, keep one step of undo, redraw the metrics, tabs and the viewed day.
+function mpCommit(newDays, message) {
+ const plan = S_activePlan;
+ S_mpUndo = { days: mpClone(plan.days), avgDailyCalories: plan.avgDailyCalories, avgDailyProtein: plan.avgDailyProtein };
+ plan.days = newDays;
+ mpRecalc(plan);
+ mpRedraw();
+ const u = document.getElementById('mp-undo-btn'); if (u) u.hidden = false;
+ mpStatus(message + ' Not saved yet. Tap Save to my schedule.');
+}
+function mpRedraw() {
+ S_mpDayIdx = Math.max(0, Math.min(S_mpDayIdx, S_activePlan.days.length - 1));
+ renderMealPlan(S_activePlan, S_mpDayIdx);
+}
+function mpUndoEdit() {
+ if (!S_activePlan || !S_mpUndo) return;
+ S_activePlan.days = S_mpUndo.days;
+ S_activePlan.avgDailyCalories = S_mpUndo.avgDailyCalories;
+ S_activePlan.avgDailyProtein = S_mpUndo.avgDailyProtein;
+ S_mpUndo = null;
+ mpRedraw();
+ const u = document.getElementById('mp-undo-btn'); if (u) u.hidden = true;
+ mpStatus('Last change undone. Not saved yet. Tap Save to my schedule.');
+}
+function mpRepeatDayAllWeek() {
+ const plan = S_activePlan;
+ if (!plan || !Array.isArray(plan.days) || !plan.days[S_mpDayIdx]) return;
+ const src = plan.days[S_mpDayIdx];
+ const n = plan.days.length;
+ const out = [];
+ for (let i = 0; i < n; i++) out.push(mpCloneDay(src, mpDayName(plan, i)));
+ mpCommit(out, mpDayName(plan, S_mpDayIdx) + ' repeated across all ' + n + ' days.');
+}
+function mpToggleAltPanel() {
+ const p = document.getElementById('mp-alt-panel');
+ const b = document.getElementById('mp-alt-open-btn');
+ if (!p) return;
+ p.hidden = !p.hidden;
+ if (b) b.setAttribute('aria-expanded', p.hidden ? 'false' : 'true');
+ if (!p.hidden) mpFillAltSelects();
+}
+// Every dinner in the plan is a choice, labelled with its day.
+function mpFillAltSelects() {
+ const a = document.getElementById('mp-alt-a');
+ const b = document.getElementById('mp-alt-b');
+ if (!a || !b || !S_activePlan || !Array.isArray(S_activePlan.days)) return;
+ const prevA = a.value === '' ? null : Number(a.value);
+ const prevB = b.value === '' ? null : Number(b.value);
+ const days = S_activePlan.days;
+ const withDinner = [];
+ days.forEach((d, i) => { if (d && d.meals && d.meals.dinner) withDinner.push(i); });
+ [a, b].forEach(inp => {
+  const list = document.getElementById(inp.id + '-list');
+  if (!list) return;
+  list.textContent = '';
+  withDinner.forEach(i => {
+   const o = document.createElement('button');
+   o.setAttribute('type', 'button');
+   o.setAttribute('role', 'radio');
+   o.mpIdx = i;
+   o.className = 'mp-alt-opt';
+   o.textContent = String(mpDayName(S_activePlan, i)).substring(0, 3) + ': ' + String(days[i].meals.dinner.name || 'Dinner');
+   o.onclick = () => mpAltPick(inp, i, false);
+   o.onkeydown = ev => {
+    const k = ev && ev.key;
+    const step = (k === 'ArrowDown' || k === 'ArrowRight') ? 1 : (k === 'ArrowUp' || k === 'ArrowLeft') ? -1 : 0;
+    if (!step) return;
+    if (ev.preventDefault) ev.preventDefault();
+    const at = withDinner.indexOf(i);
+    mpAltPick(inp, withDinner[(at + step + withDinner.length) % withDinner.length], true);
+   };
+   list.appendChild(o);
+  });
+ });
+ if (!withDinner.length) return;
+ const first = withDinner.indexOf(S_mpDayIdx) >= 0 ? S_mpDayIdx : withDinner[0];
+ const nameOf = i => String(days[i].meals.dinner.name || '');
+ const other = withDinner.find(i => nameOf(i) !== nameOf(first));
+ // Keep the customer's current picks across redraws while those days still have dinners.
+ const keep = v => v != null && withDinner.indexOf(v) >= 0;
+ mpAltPick(a, keep(prevA) ? prevA : first, false);
+ mpAltPick(b, keep(prevB) ? prevB : (other != null ? other : first), false);
+}
+// The hidden input holds the chosen day index (so .value keeps working); the buttons show it.
+function mpAltPick(inp, idx, focus) {
+ inp.value = String(idx);
+ const list = document.getElementById(inp.id + '-list');
+ if (!list || !list.children) return;
+ Array.from(list.children).forEach(o => {
+  const on = o.mpIdx === idx;
+  o.setAttribute('aria-checked', on ? 'true' : 'false');
+  o.setAttribute('tabindex', on ? '0' : '-1');
+  if (on && focus && o.focus) o.focus();
+ });
+}
+function mpAlternateDinners() {
+ const plan = S_activePlan;
+ const a = document.getElementById('mp-alt-a');
+ const b = document.getElementById('mp-alt-b');
+ if (!plan || !a || !b) return;
+ const dA = plan.days[Number(a.value)] && plan.days[Number(a.value)].meals && plan.days[Number(a.value)].meals.dinner;
+ const dB = plan.days[Number(b.value)] && plan.days[Number(b.value)].meals && plan.days[Number(b.value)].meals.dinner;
+ if (!dA || !dB) { mpStatus('Pick two dinners from the plan.', 'warn'); return; }
+ if (a.value === b.value || String(dA.name) === String(dB.name)) { mpStatus('Pick two different dinners to alternate.', 'warn'); return; }
+ const A = mpClone(dA), B = mpClone(dB);
+ const n = plan.days.length;
+ const out = [];
+ for (let i = 0; i < n; i++) {
+  const base = plan.days[i] || plan.days[i % plan.days.length];
+  const d = mpCloneDay(base, mpDayName(plan, i));
+  d.meals.dinner = mpClone(i % 2 === 0 ? A : B);
+  d.dailyTotals = mpTotals(d.meals);
+  out.push(d);
+ }
+ mpCommit(out, 'Dinners alternate: ' + (A.name || 'A') + ' and ' + (B.name || 'B') + '.');
+}
+// One save path for the generated plan. The first save creates the row, later saves update the same row.
+async function mpPersistActivePlan() {
+ const a = S_activePlan;
+ const body = {
+  name: a.planName,
+  description: a.summary,
+  goalType: a.goal || 'general_fitness',
+  totalCalories: a.avgDailyCalories || 0,
+  totalProtein: a.avgDailyProtein || 0,
+  meals: a.days,
+ };
+ if (S_mpSavedId != null) {
+  const u = await API('/meal-plans/' + S_mpSavedId, { method:'PUT', body: JSON.stringify({ ...body, userEdited: true }) });
+  if (u && u.success) return u;
+  if (!(u && /not found/i.test(String(u.error || '')))) return u;
+  S_mpSavedId = null; // the row was deleted elsewhere: save it again as a new plan
+ }
+ const r = await API('/meal-plans', { method:'POST', body: JSON.stringify(body) });
+ if (r && r.success && r.plan && r.plan.id != null) S_mpSavedId = r.plan.id;
+ return r;
+}
+async function mpSaveToSchedule() {
+ if (!S_activePlan) return;
+ const btn = document.getElementById('mp-save-sched-btn');
+ if (btn) btn.disabled = true;
+ try {
+  const r = await mpPersistActivePlan();
+  if (!r || !r.success) { mpStatus('Could not save: ' + ((r && r.error) || 'try again'), 'error'); return; }
+  const flagged = (Array.isArray(r.allergenWarnings) ? r.allergenWarnings : []).filter(w => w && Array.isArray(w.contains) && w.contains.length);
+  mpStatus('Saved to your schedule. Home now shows this week.' + (flagged.length ? ' Check the flagged meals before you cook.' : ''), flagged.length ? 'warn' : undefined);
+  try { loadMealPlans(); } catch (_) { /* the saved list refreshes next visit */ }
+ } catch (e) {
+  mpStatus('Could not save: ' + e.message, 'error');
+ } finally { if (btn) btn.disabled = false; }
+}
+
 async function savePlanAndBuildList() {
  if (!S_activePlan) return;
  document.getElementById('mp-gen-btn').disabled = true;
  try {
- // Save plan to DB
- const saved = await API('/meal-plans', { method:'POST', body: JSON.stringify({
- name: S_activePlan.planName,
- description: S_activePlan.summary,
- goalType: S_activePlan.goal || 'general_fitness',
- totalCalories: S_activePlan.avgDailyCalories || 0,
- meals: S_activePlan.days,
- })});
+ // Save plan to DB (updates the same row if this plan was already saved)
+ const saved = await mpPersistActivePlan();
  if (saved.success) toast('Plan saved ✓');
  // Build shopping list
  await buildAiShoppingList(S_activePlan);

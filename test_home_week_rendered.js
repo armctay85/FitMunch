@@ -951,7 +951,7 @@ maybe('Save and build my week -> Home shows the week, the targets and a one-tap 
       await p.evaluate(() => loadHomeWeek());
       await p.waitForSelector('#home-plan-empty:not([hidden])');
       expect(await p.locator('#home-plan-empty').isVisible()).toBe(true);
-      expect(await p.textContent('#home-plan-empty')).toMatch(/No plan yet\. Generate an Aussie supermarket week in up to about a minute/);
+      expect(await p.textContent('#home-plan-empty')).toMatch(/No plan yet\. Generate an Aussie supermarket week in up to 45 seconds/);
       const contrast = await startHereContrast(p);
       expect(contrast.fontSize).toBeGreaterThanOrEqual(12);
       expect(contrast.ratio).toBeGreaterThanOrEqual(4.5);
