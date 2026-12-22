@@ -89,4 +89,14 @@ describe('Train 3 mobile and UX polish (static)', () => {
     expect(m).not.toBeNull();
     expect(m[2] === 'rem' ? parseFloat(m[1]) * 16 : parseFloat(m[1])).toBeGreaterThanOrEqual(14);
   });
+
+  test('7: Client Activity rows do not overlap on phones', () => {
+    expect(app).toMatch(/<div class="client-row"[\s\S]{0,400}<div class="c-main">\s*<div class="c-name">/);
+    expect(app).toMatch(/\.c-main\{[^}]*flex:1[^}]*min-width:0/);
+    expect(app).toMatch(/\.c-meta\{[^}]*min-width:0;[^}]*overflow-wrap:anywhere/);
+    expect(app).toMatch(/\.c-name\{[^}]*min-width:0/);
+    const mq = app.match(/@media \(max-width: 480px\) \{\s*\.client-row\{flex-wrap:wrap\}[^@]*?\}\n\}/);
+    expect(mq).not.toBeNull();
+    expect(mq[0]).toMatch(/\.client-row \.c-stats\{[^}]*flex:1 1 100%[^}]*margin-left:0/);
+  });
 });
