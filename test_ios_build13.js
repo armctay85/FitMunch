@@ -333,6 +333,25 @@ describe('iOS build 13: rendered proof (M1)', () => {
     expect(wf).toContain('artifacts/build13-proof/');
     expect(wf).toContain('name: fitmunch-ios-plan-proof');
     expect(wf).toMatch(/if: always\(\)/);
+    expect(wf).toContain('!**/DerivedData/**');
+  });
+
+  it('the workflow runs both devices after a failure and still fails the job', () => {
+    expect(wf).toContain('set +e');
+    expect(wf).toContain('PIPESTATUS');
+    expect(wf).toContain('if [[ "$rc" -ne 0 ]]; then status=1; fi');
+    expect(wf).toContain('exit "$status"');
+    // copy of PNGs happens inside the loop, before the exit
+    expect(wf.indexOf('/tmp/fitmunch-build13-proof/$device')).toBeGreaterThan(wf.indexOf('for device in iphone ipad'));
+    expect(wf.indexOf('/tmp/fitmunch-build13-proof/$device')).toBeLessThan(wf.indexOf('exit "$status"'));
+  });
+
+  it('proof mode seeds Home meals without ScreenshotLaunch, and the scroll helper does not flip direction', () => {
+    expect(read('FitMunch/Utilities/ScreenshotLaunch.swift')).toContain('guard isActive || Build13ProofLaunch.isActive');
+    expect(test).toContain('startDirection');
+    expect(test).toContain('press(forDuration: 0.05, thenDragTo:');
+    expect(test).toContain('scrollToTop(');
+    expect(test).toContain('containing(.button, identifier: "today-set-targets")');
   });
 });
 

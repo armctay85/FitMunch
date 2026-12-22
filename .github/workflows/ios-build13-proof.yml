@@ -52,6 +52,7 @@ jobs:
 
       - name: Run Build 13 proof on an iPhone and an iPad simulator
         run: |
+          set +e
           set -uo pipefail
           echo "Available simulators:"
           xcrun simctl list devices available
@@ -75,6 +76,10 @@ jobs:
             exit 1
           fi
 
+          # GitHub runs this step with bash -e. A failing simulator must not stop
+          # the other one, or the copy of PNGs, xcresult and log. Both devices
+          # always run; the step still exits non-zero at the end if either failed.
+          set +e
           status=0
           for device in iphone ipad; do
             if [[ "$device" == "iphone" ]]; then udid="$IPHONE_UDID"; else udid="$IPAD_UDID"; fi
@@ -99,11 +104,22 @@ jobs:
             echo "$device exit code: $rc"
             if [[ "$rc" -ne 0 ]]; then status=1; fi
 
-            if [[ -d /tmp/fitmunch-build13-proof ]]; then
-              cp -R /tmp/fitmunch-build13-proof "$out/"
+            # Copy evidence regardless of the test result.
+            if [[ -d "/tmp/fitmunch-build13-proof/$device" ]]; then
+              mkdir -p "$out/png"
+              cp -R "/tmp/fitmunch-build13-proof/$device/." "$out/png/" || true
+            fi
+            # Failure screenshots from the xcresult (best effort).
+            if [[ "$rc" -ne 0 && -d "$out/Test.xcresult" ]]; then
+              mkdir -p "$out/failure-attachments"
+              xcrun xcresulttool export attachments \
+                --path "$out/Test.xcresult" \
+                --output-path "$out/failure-attachments" \
+                --only-failures >/dev/null 2>&1 || true
             fi
             xcrun simctl shutdown "$udid" >/dev/null 2>&1 || true
           done
+          echo "Overall status: $status"
           exit "$status"
 
       - name: Upload Build 13 proof
