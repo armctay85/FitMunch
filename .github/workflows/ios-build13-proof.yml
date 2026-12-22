@@ -1,0 +1,134 @@
+name: iOS Build 13 rendered proof
+
+# Runs the Debug-only -Build13Proof UI tests on an iPhone and an iPad simulator
+# and uploads the screenshots and xcresult bundles. It does not upload to ASC
+# or review, and it makes no network calls from the app under test.
+
+on:
+  workflow_dispatch:
+  pull_request:
+    paths:
+      - "FitMunch/**"
+      - "FitMunchUITests/**"
+      - "project.yml"
+      - ".github/workflows/ios-build13-proof.yml"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.head_ref || github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  proof:
+    runs-on: macos-26
+    timeout-minutes: 60
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+
+      - name: Select Xcode
+        run: |
+          sudo xcode-select -s "$(ls -d /Applications/Xcode*.app | sort -V | tail -1)/Contents/Developer"
+          xcodebuild -version
+
+      - name: Install XcodeGen
+        run: brew install xcodegen
+
+      - name: Download RevenueCat XCFramework
+        run: |
+          curl -L -o RevenueCat.xcframework.zip \
+            https://github.com/RevenueCat/purchases-ios/releases/download/5.84.0/RevenueCat.xcframework.zip
+          unzip -q RevenueCat.xcframework.zip -d rc_tmp
+          XCFW=$(find rc_tmp -maxdepth 3 -name "RevenueCat.xcframework" -type d | head -1)
+          mv "$XCFW" ./RevenueCat.xcframework
+          rm -rf rc_tmp
+          xattr -cr RevenueCat.xcframework || true
+
+      - name: Generate Xcode project
+        run: xcodegen generate
+
+      - name: Run Build 13 proof on an iPhone and an iPad simulator
+        run: |
+          set +e
+          set -uo pipefail
+          echo "Available simulators:"
+          xcrun simctl list devices available
+
+          first_udid() {
+            # $1 = grep pattern for the device name. Prefers Pro models.
+            local list
+            list="$(xcrun simctl list devices available | grep -E "^[[:space:]]+$1" || true)"
+            local pick
+            pick="$(echo "$list" | grep -E "Pro" | head -1)"
+            if [[ -z "$pick" ]]; then pick="$(echo "$list" | head -1)"; fi
+            echo "$pick" | grep -oE '[0-9A-F]{8}(-[0-9A-F]{4}){3}-[0-9A-F]{12}' | head -1
+          }
+
+          IPHONE_UDID="$(first_udid 'iPhone ')"
+          IPAD_UDID="$(first_udid 'iPad ')"
+          echo "iPhone simulator: ${IPHONE_UDID:-none}"
+          echo "iPad simulator: ${IPAD_UDID:-none}"
+          if [[ -z "$IPHONE_UDID" || -z "$IPAD_UDID" ]]; then
+            echo "Need one available iPhone and one available iPad simulator."
+            exit 1
+          fi
+
+          # GitHub runs this step with bash -e. A failing simulator must not stop
+          # the other one, or the copy of PNGs, xcresult and log. Both devices
+          # always run; the step still exits non-zero at the end if either failed.
+          set +e
+          status=0
+          for device in iphone ipad; do
+            if [[ "$device" == "iphone" ]]; then udid="$IPHONE_UDID"; else udid="$IPAD_UDID"; fi
+            out="artifacts/build13-proof/$device"
+            mkdir -p "$out"
+            rm -rf /tmp/fitmunch-build13-proof "$out/Test.xcresult"
+            xcrun simctl boot "$udid" >/dev/null 2>&1 || true
+            xcrun simctl bootstatus "$udid" -b
+
+            xcodebuild test \
+              -project FitMunch.xcodeproj \
+              -scheme FitMunch \
+              -destination "platform=iOS Simulator,id=$udid" \
+              -only-testing:FitMunchUITests/Build13ProofUITests \
+              -derivedDataPath build/DerivedData \
+              -resultBundlePath "$out/Test.xcresult" \
+              CODE_SIGNING_ALLOWED=NO \
+              CODE_SIGNING_REQUIRED=NO \
+              CODE_SIGN_IDENTITY=- \
+              2>&1 | tee "$out/xcodebuild.log"
+            rc=${PIPESTATUS[0]}
+            echo "$device exit code: $rc"
+            if [[ "$rc" -ne 0 ]]; then status=1; fi
+
+            # Copy evidence regardless of the test result.
+            if [[ -d "/tmp/fitmunch-build13-proof/$device" ]]; then
+              mkdir -p "$out/png"
+              cp -R "/tmp/fitmunch-build13-proof/$device/." "$out/png/" || true
+            fi
+            # Failure screenshots from the xcresult (best effort).
+            if [[ "$rc" -ne 0 && -d "$out/Test.xcresult" ]]; then
+              mkdir -p "$out/failure-attachments"
+              xcrun xcresulttool export attachments \
+                --path "$out/Test.xcresult" \
+                --output-path "$out/failure-attachments" \
+                --only-failures >/dev/null 2>&1 || true
+            fi
+            xcrun simctl shutdown "$udid" >/dev/null 2>&1 || true
+          done
+          echo "Overall status: $status"
+          exit "$status"
+
+      - name: Upload Build 13 proof
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: fitmunch-ios-plan-proof
+          path: |
+            artifacts/build13-proof/
+            !**/DerivedData/**
+          if-no-files-found: error
+          retention-days: 14

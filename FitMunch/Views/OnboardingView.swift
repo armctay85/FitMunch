@@ -70,9 +70,12 @@ struct OnboardingView: View {
         let plan = viewModel.currentStep == 2
         VStack(spacing: plan ? 6 : 12) {
             if !plan {
-                Image(systemName: "fork.knife.circle.fill")
-                    .font(.system(size: 44))
-                    .foregroundColor(Theme.brandGreen)
+                Image("LaunchLogo")
+                    .resizable()
+                    .scaledToFit()
+                    .frame(width: 56, height: 56)
+                    .clipShape(RoundedRectangle(cornerRadius: 13, style: .continuous))
+                    .accessibilityHidden(true)
             }
 
             Text(viewModel.currentStepTitle)

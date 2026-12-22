@@ -155,8 +155,11 @@ enum ScreenshotLaunch {
     }
 
     /// Sample meals so Home looks like the app in use (Guideline 2.3.3).
+    /// Also used by the Debug-only Build 13 proof mode so Home shows its
+    /// progress section (Build13ProofLaunch.isActive is false in Release).
+    /// Only seeds when today has no meals, so a relaunch never duplicates them.
     static func seedMealsIfNeeded(into context: ModelContext) {
-        guard isActive else { return }
+        guard isActive || Build13ProofLaunch.isActive else { return }
         let start = Calendar.current.startOfDay(for: Date())
         let end = Calendar.current.date(byAdding: .day, value: 1, to: start) ?? start
         let descriptor = FetchDescriptor<Meal>(

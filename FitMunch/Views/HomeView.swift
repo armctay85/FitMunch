@@ -25,6 +25,12 @@ struct HomeView: View {
     @State private var didLogSummaryHeights = false
     @State private var homeScrolled = false
     @State private var todayVisible = false
+    @State private var showTargets = false
+    /// Observing the saved targets re-renders the rings and Remaining card after a save or reset.
+    @AppStorage(Constants.UserDefaultsKeys.dailyCalorieGoal) private var savedCalorieGoal = 0
+    @AppStorage(Constants.UserDefaultsKeys.dailyProteinGoal) private var savedProteinGoal = 0
+    @AppStorage(Constants.UserDefaultsKeys.dailyCarbGoal) private var savedCarbGoal = 0
+    @AppStorage(Constants.UserDefaultsKeys.dailyFatGoal) private var savedFatGoal = 0
 
     init(modelContext: ModelContext) {
         _viewModel = StateObject(wrappedValue: HomeViewModel(modelContext: modelContext))
@@ -84,6 +90,9 @@ struct HomeView: View {
             }
             .background(Theme.surface)
             .navigationTitle("Today")
+            .sheet(isPresented: $showTargets) {
+                DailyTargetsSheet()
+            }
             // The date row scrolls under this bar once Dinner sits on the tab
             // bar. An opaque bar hides that date. iOS 26 glass still shows it
             // through toolbarBackground, so the live bar is set opaque too.
@@ -309,26 +318,45 @@ private struct WindowHeightReader: UIViewRepresentable {
         .sensoryFeedback(.selection, trigger: viewModel.selectedDate)
     }
 
+    private var targetsSaved: Bool {
+        savedCalorieGoal > 0 || savedProteinGoal > 0 || savedCarbGoal > 0 || savedFatGoal > 0
+    }
+
     private var progressSection: some View {
-        VStack(alignment: .leading, spacing: Theme.Spacing.two) {
-            Text("Daily Progress")
-                .font(.title2)
-                .fontWeight(.semibold)
+        // Each goal(for:) is a SwiftData fetch, so read each one once per render.
+        let caloriesGoal = viewModel.goal(for: .calories)
+        let proteinGoal = viewModel.goal(for: .protein)
+        let carbsGoal = viewModel.goal(for: .carbs)
+        let fatsGoal = viewModel.goal(for: .fats)
+        return VStack(alignment: .leading, spacing: Theme.Spacing.two) {
+            HStack(alignment: .firstTextBaseline) {
+                Text("Daily Progress")
+                    .font(.title2)
+                    .fontWeight(.semibold)
+                Spacer()
+                Button(targetsSaved ? "Edit targets" : "Set targets") {
+                    showTargets = true
+                }
+                .font(.subheadline)
+                .frame(minHeight: 44)
+                .contentShape(Rectangle())
+                .accessibilityIdentifier("today-set-targets")
+            }
 
             LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: Theme.Spacing.two), count: 4), spacing: Theme.Spacing.two) {
                 ProgressRing(
                     title: "Calories",
                     value: viewModel.totalCalories,
-                    goal: Constants.DefaultGoals.dailyCalories,
-                    progress: viewModel.progress(for: .calories, goal: Constants.DefaultGoals.dailyCalories),
+                    goal: caloriesGoal,
+                    progress: viewModel.progress(for: .calories, goal: caloriesGoal),
                     color: Theme.fmBrand
                 )
 
                 ProgressRing(
                     title: "Protein",
                     value: viewModel.totalProtein,
-                    goal: Constants.DefaultGoals.dailyProtein,
-                    progress: viewModel.progress(for: .protein, goal: Constants.DefaultGoals.dailyProtein),
+                    goal: proteinGoal,
+                    progress: viewModel.progress(for: .protein, goal: proteinGoal),
                     color: Color(red: 47.0 / 255, green: 111.0 / 255, blue: 222.0 / 255),
                     unit: "g"
                 )
@@ -336,8 +364,8 @@ private struct WindowHeightReader: UIViewRepresentable {
                 ProgressRing(
                     title: "Carbs",
                     value: viewModel.totalCarbs,
-                    goal: Constants.DefaultGoals.dailyCarbs,
-                    progress: viewModel.progress(for: .carbs, goal: Constants.DefaultGoals.dailyCarbs),
+                    goal: carbsGoal,
+                    progress: viewModel.progress(for: .carbs, goal: carbsGoal),
                     color: Color(red: 224.0 / 255, green: 138.0 / 255, blue: 0),
                     unit: "g"
                 )
@@ -345,8 +373,8 @@ private struct WindowHeightReader: UIViewRepresentable {
                 ProgressRing(
                     title: "Fats",
                     value: viewModel.totalFats,
-                    goal: Constants.DefaultGoals.dailyFats,
-                    progress: viewModel.progress(for: .fats, goal: Constants.DefaultGoals.dailyFats),
+                    goal: fatsGoal,
+                    progress: viewModel.progress(for: .fats, goal: fatsGoal),
                     color: Color(red: 194.0 / 255, green: 65.0 / 255, blue: 122.0 / 255),
                     unit: "g"
                 )
@@ -459,7 +487,9 @@ private struct WindowHeightReader: UIViewRepresentable {
     }
 
     private func summaryBody(compact: Bool, publishHeights: Bool) -> some View {
-        VStack(alignment: .leading, spacing: compact ? Theme.Spacing.two : Theme.Spacing.four) {
+        let caloriesGoal = viewModel.goal(for: .calories)
+        let remainingCalories = max(0, caloriesGoal - viewModel.totalCalories)
+        return VStack(alignment: .leading, spacing: compact ? Theme.Spacing.two : Theme.Spacing.four) {
             Text("Daily Summary")
                 .font(.title2)
                 .fontWeight(.semibold)
@@ -482,7 +512,7 @@ private struct WindowHeightReader: UIViewRepresentable {
                 )
                 SummaryCard(
                     title: "Remaining",
-                    value: max(0, Constants.DefaultGoals.dailyCalories - viewModel.totalCalories),
+                    value: remainingCalories,
                     icon: "target",
                     color: Theme.brandGreen,
                     compact: compact
@@ -797,6 +827,21 @@ private struct MealCard: View {
     }
 }
 
+private extension Color {
+    /// Darker text for the small macro chips in light mode. Dark mode keeps
+    /// the base colour, which already reads on the dark chip.
+    var chipText: Color {
+        let base = UIColor(self)
+        return Color(uiColor: UIColor { traits in
+            if traits.userInterfaceStyle == .dark { return base }
+            var hue: CGFloat = 0, saturation: CGFloat = 0, brightness: CGFloat = 0, alpha: CGFloat = 0
+            let resolved = base.resolvedColor(with: traits)
+            guard resolved.getHue(&hue, saturation: &saturation, brightness: &brightness, alpha: &alpha) else { return resolved }
+            return UIColor(hue: hue, saturation: min(saturation * 1.1, 1), brightness: brightness * 0.62, alpha: alpha)
+        })
+    }
+}
+
 /// Nutrition badge for meal cards.
 private struct NutritionBadge: View {
     let value: Int
@@ -811,12 +856,12 @@ private struct NutritionBadge: View {
                 .fontWeight(.semibold)
             Text(unit)
                 .font(.caption2)
-                .foregroundStyle(.secondary)
+                .foregroundStyle(Theme.fmSecondary)
         }
         .padding(.horizontal, Theme.Spacing.two)
         .padding(.vertical, Theme.Spacing.one)
-        .background(color.opacity(0.1))
-        .foregroundStyle(color)
+        .background(color.opacity(0.18))
+        .foregroundStyle(color.chipText)
         .cornerRadius(Theme.Spacing.one)
         .accessibilityElement(children: .ignore)
         .accessibilityLabel("\(value)")

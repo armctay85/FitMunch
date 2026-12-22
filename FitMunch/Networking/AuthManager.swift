@@ -37,6 +37,17 @@ final class AuthManager: ObservableObject {
             )
             isAuthenticated = true
             isRestoring = false
+        } else if Build13ProofLaunch.isActive {
+            Build13ProofLaunch.prepareSession()
+            user = APIUser(
+                id: Build13ProofLaunch.userId,
+                name: Build13ProofLaunch.personaName,
+                email: Build13ProofLaunch.personaEmail,
+                subscriptionTier: "premium",
+                role: "client"
+            )
+            isAuthenticated = true
+            isRestoring = false
         } else if ReviewLaunch.isActive {
             ReviewLaunch.prepareSession()
             user = APIUser(
@@ -84,7 +95,7 @@ final class AuthManager: ObservableObject {
             }
             return
         }
-        if ScreenshotLaunch.isActive || ReviewLaunch.isActive || AuditLaunch.isOnboarding || AuditLaunch.isConsentPrompt {
+        if ScreenshotLaunch.isActive || Build13ProofLaunch.isActive || ReviewLaunch.isActive || AuditLaunch.isOnboarding || AuditLaunch.isConsentPrompt {
             isRestoring = false
             if AuditLaunch.isFlowQA && user == nil && !isAuthenticated {
                 return

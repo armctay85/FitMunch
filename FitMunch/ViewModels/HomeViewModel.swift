@@ -81,6 +81,31 @@ class HomeViewModel: ObservableObject {
         return premiumManager.isFeatureAvailableInFreeTier(feature: .mealLogging(count: meals.count))
     }
     
+    /// The user's own daily target for a nutrient. Reads the stored profile
+    /// first, then UserDefaults, and falls back to Constants.DefaultGoals only
+    /// when a target is missing or zero.
+    func goal(for nutrient: NutrientType) -> Int {
+        let profile = (try? modelContext.fetch(FetchDescriptor<UserProfile>()))?.first
+        let defaults = UserDefaults.standard
+        let stored: Int
+        let fallback: Int
+        switch nutrient {
+        case .calories:
+            stored = profile?.dailyCalorieGoal ?? defaults.integer(forKey: Constants.UserDefaultsKeys.dailyCalorieGoal)
+            fallback = Constants.DefaultGoals.dailyCalories
+        case .protein:
+            stored = profile?.dailyProteinGoal ?? defaults.integer(forKey: Constants.UserDefaultsKeys.dailyProteinGoal)
+            fallback = Constants.DefaultGoals.dailyProtein
+        case .carbs:
+            stored = profile?.dailyCarbGoal ?? defaults.integer(forKey: Constants.UserDefaultsKeys.dailyCarbGoal)
+            fallback = Constants.DefaultGoals.dailyCarbs
+        case .fats:
+            stored = profile?.dailyFatGoal ?? defaults.integer(forKey: Constants.UserDefaultsKeys.dailyFatGoal)
+            fallback = Constants.DefaultGoals.dailyFats
+        }
+        return stored > 0 ? stored : fallback
+    }
+
     /// Get progress for a specific nutrient
     func progress(for nutrient: NutrientType, goal: Int) -> Double {
         let currentValue: Int

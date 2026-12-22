@@ -20,10 +20,12 @@ struct AuthView: View {
             ScrollView {
                 VStack(spacing: 22) {
                     VStack(spacing: 10) {
-                        Image(systemName: "leaf.circle.fill")
-                            .font(.system(size: 56))
-                            .symbolRenderingMode(.hierarchical)
-                            .foregroundStyle(Theme.brandGreen)
+                        Image("LaunchLogo")
+                            .resizable()
+                            .scaledToFit()
+                            .frame(width: 72, height: 72)
+                            .clipShape(RoundedRectangle(cornerRadius: 16, style: .continuous))
+                            .accessibilityHidden(true)
                         HStack(spacing: 0) {
                             Text("Fit").foregroundStyle(.primary)
                             Text("Munch").foregroundStyle(Theme.brandGreen)

@@ -144,44 +144,193 @@ struct MealPlanGenerateResponse: Decodable {
     let upgrade: Bool?
     let error: String?
     let plan: MealPlanPayload?
+    /// "ai" or "ai_retry" for a model plan. "builder" or "fixed" means the
+    /// food-database plan was served instead and `notice` says why.
+    let source: String?
+    let notice: String?
 }
 
-struct MealPlanPayload: Decodable {
+struct MealPlanPayload: Decodable, Encodable {
     let planName: String?
     let summary: String?
-    let days: [MealPlanDay]?
+    var days: [MealPlanDay]?
     let weeklyBudgetEst: Int?
-    let avgDailyCalories: Int?
-    let avgDailyProtein: Int?
+    var avgDailyCalories: Int?
+    var avgDailyProtein: Int?
+    /// Extra plan-level notes the server may attach (for example allergy checks).
+    var notes: [String]? = nil
 }
 
-struct MealPlanDay: Decodable {
+struct MealPlanDay: Decodable, Encodable {
     let day: String?
     let meals: MealPlanMeals?
     let dailyTotals: MealPlanTotals?
 }
 
-struct MealPlanMeals: Decodable {
+struct MealPlanMeals: Decodable, Encodable {
     let breakfast: MealPlanMeal?
     let lunch: MealPlanMeal?
     let dinner: MealPlanMeal?
     let snack: MealPlanMeal?
 }
 
-struct MealPlanMeal: Decodable {
+/// One ingredient line on a meal: a name and a quantity string such as "150g".
+struct MealPlanIngredient: Equatable, Encodable {
+    let name: String
+    let qty: String
+}
+
+struct MealPlanMeal: Decodable, Encodable {
     let name: String?
     let calories: Int?
     let protein: Int?
     let carbs: Int?
     let fat: Int?
     let prepMins: Int?
+    /// Empty when the server sent none or sent a shape we do not know.
+    var ingredients: [MealPlanIngredient] = []
+
+    enum CodingKeys: String, CodingKey {
+        case name, calories, protein, carbs, fat, prepMins, ingredients
+    }
 }
 
-struct MealPlanTotals: Decodable {
+extension MealPlanMeal {
+    /// Tolerant decode: numbers may arrive as Int, Double or String, and
+    /// ingredients may be objects, plain strings or an item-to-quantity map.
+    /// Nothing here throws on a missing or odd key.
+    init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        name = try? c.decodeIfPresent(String.self, forKey: .name)
+        calories = c.looseInt(.calories)
+        protein = c.looseInt(.protein)
+        carbs = c.looseInt(.carbs)
+        fat = c.looseInt(.fat)
+        prepMins = c.looseInt(.prepMins)
+        if let list = try? c.decodeIfPresent([LooseIngredient].self, forKey: .ingredients) {
+            ingredients = list.compactMap { $0.asIngredient }
+        } else if let map = try? c.decodeIfPresent([String: LooseScalar].self, forKey: .ingredients) {
+            ingredients = map.keys.sorted().compactMap { key in
+                let item = key.trimmingCharacters(in: .whitespacesAndNewlines)
+                return item.isEmpty ? nil : MealPlanIngredient(name: item, qty: map[key]?.text ?? "")
+            }
+        } else {
+            ingredients = []
+        }
+    }
+}
+
+private extension KeyedDecodingContainer {
+    func looseInt(_ key: Key) -> Int? {
+        if let value = try? decodeIfPresent(Int.self, forKey: key) { return value }
+        if let value = try? decodeIfPresent(Double.self, forKey: key) { return Int(value.rounded()) }
+        if let text = try? decodeIfPresent(String.self, forKey: key), let value = Double(text) {
+            return Int(value.rounded())
+        }
+        return nil
+    }
+}
+
+private struct LooseKey: CodingKey {
+    var stringValue: String
+    var intValue: Int? { return nil }
+    init?(stringValue: String) { self.stringValue = stringValue }
+    init?(intValue: Int) { return nil }
+}
+
+/// A string, number or bool read as display text. Anything else is empty.
+private struct LooseScalar: Decodable {
+    let text: String
+    init(from decoder: Decoder) throws {
+        guard let single = try? decoder.singleValueContainer() else { text = ""; return }
+        if let value = try? single.decode(String.self) {
+            text = value.trimmingCharacters(in: .whitespacesAndNewlines)
+        } else if let value = try? single.decode(Int.self) {
+            text = String(value)
+        } else if let value = try? single.decode(Double.self) {
+            let rounded = (value * 10).rounded() / 10
+            text = rounded == rounded.rounded() ? String(Int(rounded)) : String(rounded)
+        } else {
+            text = ""
+        }
+    }
+}
+
+private func looseText(_ container: KeyedDecodingContainer<LooseKey>, _ keys: [String]) -> String {
+    for raw in keys {
+        guard let key = LooseKey(stringValue: raw) else { continue }
+        if let value = try? container.decodeIfPresent(LooseScalar.self, forKey: key), !value.text.isEmpty {
+            return value.text
+        }
+    }
+    return ""
+}
+
+/// One ingredient as the server may send it: {item, qty}, {name, quantity,
+/// unit}, or a bare string.
+private struct LooseIngredient: Decodable {
+    let name: String
+    let qty: String
+
+    init(from decoder: Decoder) throws {
+        if let single = try? decoder.singleValueContainer(), let text = try? single.decode(String.self) {
+            name = text.trimmingCharacters(in: .whitespacesAndNewlines)
+            qty = ""
+            return
+        }
+        guard let c = try? decoder.container(keyedBy: LooseKey.self) else {
+            name = ""
+            qty = ""
+            return
+        }
+        let itemText = looseText(c, ["item", "name", "ingredient", "food"])
+        var amount = looseText(c, ["qty", "quantity", "amount"])
+        let unit = looseText(c, ["unit"])
+        if !unit.isEmpty && !amount.isEmpty && !amount.lowercased().hasSuffix(unit.lowercased()) {
+            amount += " " + unit
+        }
+        name = itemText
+        qty = amount
+    }
+
+    var asIngredient: MealPlanIngredient? {
+        name.isEmpty ? nil : MealPlanIngredient(name: name, qty: qty)
+    }
+}
+
+struct MealPlanTotals: Decodable, Encodable {
     let calories: Int?
     let protein: Int?
     let carbs: Int?
     let fat: Int?
+}
+
+/// Reply from POST /meal-plans and PUT /meal-plans/:id. A missing row is a
+/// 404 with only `error`, so every field is optional. The row id may be a
+/// number or a string.
+struct MealPlanSaveResponse: Decodable {
+    struct Row: Decodable {
+        let id: String?
+
+        enum CodingKeys: String, CodingKey { case id }
+
+        init(from decoder: Decoder) throws {
+            let c = try decoder.container(keyedBy: CodingKeys.self)
+            if let text = try? c.decodeIfPresent(String.self, forKey: .id), !text.isEmpty {
+                id = text
+            } else if let number = try? c.decodeIfPresent(Int.self, forKey: .id) {
+                id = String(number)
+            } else if let number = try? c.decodeIfPresent(Double.self, forKey: .id) {
+                id = String(Int(number))
+            } else {
+                id = nil
+            }
+        }
+    }
+
+    let success: Bool?
+    let plan: Row?
+    let error: String?
 }
 
 struct ChatResponse: Decodable {
