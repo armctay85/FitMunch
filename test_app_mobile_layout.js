@@ -84,7 +84,7 @@ describe('signed-in app at 390px (no horizontal overflow)', () => {
   it('gives phone tap targets 44px and moves Sign out into the More sheet', () => {
     expect(phone).toMatch(/\.topnav \.btn-logout\{display:none\}/);
     expect(phone).toMatch(/\.nav-btn,\.diet-tag,\.metric-cta,[^{]*\{min-height:44px;min-width:44px\}/);
-    expect(html).toMatch(/onclick="logout\(\)">🚪 Sign Out<\/button>/);
+    expect(html).toMatch(/onclick="logout\(\)">\$\{fmIco\('out'\)\} Sign Out<\/button>/);
   });
 
   it('uses AA-contrast brand greens and visible focus styles', () => {
