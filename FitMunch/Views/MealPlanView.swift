@@ -861,24 +861,47 @@ struct MealPlanView: View {
                 .padding(.top, 4)
                 .accessibilityIdentifier("plan-ingredients-empty")
         } else {
-            DisclosureGroup {
-                VStack(alignment: .leading, spacing: 4) {
-                    ForEach(Array(meal.ingredients.enumerated()), id: \.offset) { _, ingredient in
+            PlanIngredientsToggle(ingredients: meal.ingredients)
+                .padding(.top, 2)
+        }
+    }
+
+    /// Own expand state and a plain Button toggle, so the control and every
+    /// ingredient line carry their own leaf identifiers (no container ids).
+    private struct PlanIngredientsToggle: View {
+        let ingredients: [MealPlanIngredient]
+        @State private var isExpanded = false
+
+        var body: some View {
+            VStack(alignment: .leading, spacing: 4) {
+                Button {
+                    isExpanded.toggle()
+                } label: {
+                    HStack(spacing: 6) {
+                        Text("Ingredients (\(ingredients.count))")
+                            .font(.footnote.weight(.semibold))
+                        Image(systemName: isExpanded ? "chevron.up" : "chevron.down")
+                            .font(.caption.weight(.semibold))
+                        Spacer(minLength: 0)
+                    }
+                    .foregroundStyle(Theme.brandGreen)
+                    .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
+                    .contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+                .accessibilityValue(isExpanded ? "expanded" : "collapsed")
+                .accessibilityIdentifier("plan-ingredients-toggle")
+
+                if isExpanded {
+                    ForEach(Array(ingredients.enumerated()), id: \.offset) { index, ingredient in
                         Text(ingredient.qty.isEmpty ? ingredient.name : "\(ingredient.name) · \(ingredient.qty)")
                             .font(.footnote)
                             .fixedSize(horizontal: false, vertical: true)
                             .frame(maxWidth: .infinity, alignment: .leading)
+                            .accessibilityIdentifier("plan-ingredient-line-\(index)")
                     }
                 }
-                .padding(.top, 4)
-            } label: {
-                Text("Ingredients (\(meal.ingredients.count))")
-                    .font(.footnote.weight(.semibold))
-                    .foregroundStyle(Theme.brandGreen)
-                    .frame(minHeight: 44, alignment: .leading)
             }
-            .padding(.top, 2)
-            .accessibilityIdentifier("plan-ingredients")
         }
     }
 

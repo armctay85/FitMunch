@@ -35,6 +35,19 @@ final class Build13ProofUITests: XCTestCase {
         }
     }
 
+    /// On failure, print and attach the start of the accessibility hierarchy so
+    /// the next failure is readable from the log alone.
+    override func tearDownWithError() throws {
+        if let run = testRun, !run.hasSucceeded, let app = app {
+            let tree = String(app.debugDescription.prefix(12000))
+            print("failure-hierarchy:\n\(tree)")
+            let attachment = XCTAttachment(string: tree)
+            attachment.name = "failure-hierarchy"
+            attachment.lifetime = .keepAlways
+            add(attachment)
+        }
+    }
+
     // MARK: - (a) ingredients and (b) shopping ticks, with relaunch
 
     func testPlanIngredientsAndShoppingTicksSurviveRelaunch() throws {
@@ -43,24 +56,17 @@ final class Build13ProofUITests: XCTestCase {
 
         // (a) per-meal ingredients with quantities
         // The Plan view auto-scrolls to Monday dinner, so go to the top first.
-        // Monday breakfast's disclosure is the first in tree order.
+        // Monday breakfast's toggle is the first in tree order.
         scrollToTop(planScroll())
-        let first = ingredientsDisclosure()
-        XCTAssertTrue(scrollTo(first, in: planScroll(), startDirection: .towardStart), "Ingredients disclosure never became visible")
+        let toggle = app.buttons.matching(identifier: "plan-ingredients-toggle").firstMatch
+        XCTAssertTrue(toggle.waitForExistence(timeout: 8), "Ingredients toggle is missing")
+        XCTAssertTrue(scrollTo(toggle, in: planScroll(), startDirection: .towardStart, requireHittable: true), "Ingredients toggle never became visible")
         XCTAssertFalse(app.staticTexts["plan-ingredients-empty"].exists, "A seeded meal says it has no ingredients")
-        let line = app.staticTexts["Greek yoghurt · 200g"].firstMatch
-        // Tap the container first. If that does not expand, tap the label text,
-        // then the button. Each attempt only runs if the line is still hidden.
-        let attempts: [XCUIElement] = [
-            first,
-            app.staticTexts.matching(NSPredicate(format: "label BEGINSWITH %@", "Ingredients (")).firstMatch,
-            app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", "Ingredients (")).firstMatch,
-        ]
-        for target in attempts where !line.exists {
-            if target.exists && target.isHittable { target.tap() }
-            if line.waitForExistence(timeout: 3) { break }
-        }
-        XCTAssertTrue(line.exists, "Expanded ingredients do not show a quantity")
+        tap(toggle)
+        let line = app.descendants(matching: .any)["plan-ingredient-line-0"].firstMatch
+        XCTAssertTrue(line.waitForExistence(timeout: 6), "Expanded ingredients show no line")
+        let lineText = "\(line.label) \(line.value as? String ?? "")"
+        XCTAssertTrue(lineText.contains("Greek yoghurt") && lineText.contains("200g"), "Expanded ingredients do not show a quantity: \(lineText)")
         _ = scrollTo(line, in: planScroll(), startDirection: .towardEnd)
         savePNG(named: "a-plan-ingredients-quantities")
 
@@ -70,8 +76,8 @@ final class Build13ProofUITests: XCTestCase {
         XCTAssertEqual(item0.value as? String, "Not ticked", "Ticks leaked in from another plan")
         for index in 0..<3 {
             let item = app.buttons["plan-shopping-item-\(index)"]
-            XCTAssertTrue(scrollTo(item, in: planScroll()), "Shopping item \(index) not reachable")
-            item.tap()
+            XCTAssertTrue(scrollTo(item, in: planScroll(), requireHittable: true), "Shopping item \(index) not reachable")
+            tap(item)
             XCTAssertTrue(waitForValue(item, equals: "Ticked"), "Shopping item \(index) did not tick")
         }
         _ = scrollTo(item0, in: planScroll())
@@ -97,29 +103,29 @@ final class Build13ProofUITests: XCTestCase {
         scrollToTop(planScroll())
 
         let repeatButton = app.buttons["plan-repeat-day"]
-        XCTAssertTrue(scrollTo(repeatButton, in: planScroll(), startDirection: .towardStart), "Repeat control never became visible")
+        XCTAssertTrue(scrollTo(repeatButton, in: planScroll(), startDirection: .towardStart, requireHittable: true), "Repeat control never became visible")
         savePNG(named: "c-customise-card")
 
         // Repeat, then undo so two different dinners remain for Alternate.
-        repeatButton.tap()
+        tap(repeatButton)
         let status = app.staticTexts["plan-edit-status"]
         XCTAssertTrue(waitForLabel(status, contains: "Not saved yet"), "Repeat did not say the week is unsaved")
         _ = scrollTo(status, in: planScroll(), startDirection: .towardStart)
         savePNG(named: "c-after-repeat")
 
         let undo = app.buttons["plan-undo"]
-        XCTAssertTrue(scrollTo(undo, in: planScroll(), startDirection: .towardStart), "Undo is missing after Repeat")
-        undo.tap()
+        XCTAssertTrue(scrollTo(undo, in: planScroll(), startDirection: .towardStart, requireHittable: true), "Undo is missing after Repeat")
+        tap(undo)
         XCTAssertTrue(waitForLabel(status, contains: "undone"), "Undo did not report")
 
         // Alternate the first two different dinners.
         let altOpen = app.buttons["plan-alt-open"]
-        XCTAssertTrue(scrollTo(altOpen, in: planScroll(), startDirection: .towardStart), "Alternate control missing")
-        altOpen.tap()
+        XCTAssertTrue(scrollTo(altOpen, in: planScroll(), startDirection: .towardStart, requireHittable: true), "Alternate control missing")
+        tap(altOpen)
         let apply = app.buttons["plan-alt-apply"]
-        XCTAssertTrue(scrollTo(apply, in: planScroll(), startDirection: .towardStart), "Alternate apply button missing")
+        XCTAssertTrue(scrollTo(apply, in: planScroll(), startDirection: .towardStart, requireHittable: true), "Alternate apply button missing")
         savePNG(named: "c-alternate-panel")
-        apply.tap()
+        tap(apply)
         XCTAssertTrue(waitForLabel(status, contains: "Dinners alternate"), "Alternate did not apply")
         XCTAssertTrue(waitForLabel(status, contains: "Not saved yet"), "Alternate did not say the week is unsaved")
         _ = scrollTo(status, in: planScroll(), startDirection: .towardStart)
@@ -127,8 +133,8 @@ final class Build13ProofUITests: XCTestCase {
 
         // Save week.
         let save = app.buttons["plan-save-week"]
-        XCTAssertTrue(scrollTo(save, in: planScroll(), startDirection: .towardStart), "Save week button is missing after an edit")
-        save.tap()
+        XCTAssertTrue(scrollTo(save, in: planScroll(), startDirection: .towardStart, requireHittable: true), "Save week button is missing after an edit")
+        tap(save)
         XCTAssertTrue(waitForLabelNot(status, contains: "Not saved yet"), "Status still says Not saved yet after Save week")
         XCTAssertTrue(waitForLabel(status, contains: "Saved"), "Status does not confirm the save: \(status.label)")
         XCTAssertFalse(app.buttons["plan-save-week"].exists, "Save week is still offered with nothing unsaved")
@@ -136,8 +142,8 @@ final class Build13ProofUITests: XCTestCase {
         savePNG(named: "c-after-save")
 
         // Undo still works after Save week, and says the week now differs.
-        XCTAssertTrue(scrollTo(undo, in: planScroll(), startDirection: .towardStart), "Undo is missing after Save week")
-        undo.tap()
+        XCTAssertTrue(scrollTo(undo, in: planScroll(), startDirection: .towardStart, requireHittable: true), "Undo is missing after Save week")
+        tap(undo)
         XCTAssertTrue(waitForLabel(status, contains: "Not saved yet"), "Undo after save did not say the week differs from the saved one")
         XCTAssertTrue(app.buttons["plan-save-week"].waitForExistence(timeout: 4), "Save week did not return after Undo")
         _ = scrollTo(status, in: planScroll(), startDirection: .towardStart)
@@ -153,19 +159,27 @@ final class Build13ProofUITests: XCTestCase {
         XCTAssertTrue(scrollTo(thursday, in: planScroll()), "Thursday dinner missing after relaunch")
         XCTAssertEqual(thursday.label, "Beef mince and rice", "Restored week is not the saved alternating week")
         let restoredStatus = app.staticTexts["plan-edit-status"]
-        XCTAssertTrue(scrollTo(restoredStatus, in: planScroll(), startDirection: .towardStart), "Status line missing after relaunch")
+        // The iPad layout can place the status far from the dinners: go to the
+        // top first, then toward the end. Each leg is bounded.
+        scrollToTop(planScroll())
+        var statusShown = scrollTo(restoredStatus, in: planScroll(), startDirection: .towardEnd, maxSwipes: 14)
+        if !statusShown {
+            scrollToTop(planScroll())
+            statusShown = scrollTo(restoredStatus, in: planScroll(), startDirection: .towardEnd, maxSwipes: 14)
+        }
+        XCTAssertTrue(statusShown, "Status line missing after relaunch")
         XCTAssertFalse(restoredStatus.label.contains("Not saved yet"), "Restored week claims to be unsaved")
         XCTAssertFalse(app.buttons["plan-save-week"].exists, "Restored week offers Save week")
         savePNG(named: "c-saved-week-restored")
 
         // Edit, then undo back to the saved week: no "Not saved yet".
         let again = app.buttons["plan-repeat-day"]
-        XCTAssertTrue(scrollTo(again, in: planScroll(), startDirection: .towardStart), "Repeat control missing after relaunch")
-        again.tap()
+        XCTAssertTrue(scrollTo(again, in: planScroll(), startDirection: .towardStart, requireHittable: true), "Repeat control missing after relaunch")
+        tap(again)
         XCTAssertTrue(waitForLabel(app.staticTexts["plan-edit-status"], contains: "Not saved yet"))
         let undoAgain = app.buttons["plan-undo"]
-        XCTAssertTrue(scrollTo(undoAgain, in: planScroll(), startDirection: .towardStart), "Undo is missing after the second Repeat")
-        undoAgain.tap()
+        XCTAssertTrue(scrollTo(undoAgain, in: planScroll(), startDirection: .towardStart, requireHittable: true), "Undo is missing after the second Repeat")
+        tap(undoAgain)
         let finalStatus = app.staticTexts["plan-edit-status"]
         XCTAssertTrue(waitForLabel(finalStatus, contains: "undone"), "Undo did not report")
         XCTAssertFalse(finalStatus.label.contains("Not saved yet"), "Undo back to the saved week still says Not saved yet")
@@ -195,34 +209,31 @@ final class Build13ProofUITests: XCTestCase {
         let homeScroll = app.scrollViews.containing(.button, identifier: "today-set-targets").firstMatch
         let entry = app.buttons["today-set-targets"]
         XCTAssertTrue(entry.waitForExistence(timeout: 15), "Set targets entry is missing on Home")
-        XCTAssertTrue(scrollTo(entry, in: homeScroll), "Set targets entry never became visible")
+        XCTAssertTrue(scrollTo(entry, in: homeScroll, requireHittable: true), "Set targets entry never became visible")
         XCTAssertEqual(entry.label, "Set targets", "Reset launch should start without saved targets")
         savePNG(named: "e-home-before-targets")
 
-        entry.tap()
+        tap(entry)
         let sheet = app.descendants(matching: .any)["targets-sheet"].firstMatch
         XCTAssertTrue(sheet.waitForExistence(timeout: 10), "Daily targets sheet did not open")
         savePNG(named: "e-targets-sheet")
 
         fill("targets-age", with: "30")
+        dismissKeyboard()
         fill("targets-height", with: "175")
+        dismissKeyboard()
         fill("targets-weight", with: "75")
         let save = app.buttons["targets-save"]
         let sheetForms = [sheet.collectionViews.firstMatch, sheet.tables.firstMatch, sheet.scrollViews.firstMatch,
                           app.collectionViews.firstMatch, app.tables.firstMatch]
         let form = sheetForms.first(where: { $0.exists }) ?? sheet
-        // Dismiss the keyboard so it never covers Save.
-        // Tap the keyboard's Done button. Never swipe the sheet: a swipe down
-        // at the top can drag or dismiss the sheet itself.
-        if app.keyboards.firstMatch.exists {
-            let done = app.buttons["targets-keyboard-done"]
-            if done.waitForExistence(timeout: 4) { done.tap() }
-            _ = app.keyboards.firstMatch.waitForNonExistence(timeout: 4)
-        }
-        XCTAssertTrue(scrollTo(save, in: form), "Save targets never became visible")
+        // Dismiss the keyboard so it never covers Save. Never swipe the sheet:
+        // a swipe down at the top can drag or dismiss the sheet itself.
+        dismissKeyboard()
+        XCTAssertTrue(scrollTo(save, in: form, requireHittable: true), "Save targets never became visible")
         savePNG(named: "e-targets-sheet-filled")
         XCTAssertTrue(save.isEnabled, "Save targets is disabled with valid details")
-        save.tap()
+        tap(save)
 
         XCTAssertTrue(sheet.waitForNonExistence(timeout: 10), "Targets sheet did not close after Save targets")
         let rings = app.descendants(matching: .any)["today-rings"].firstMatch
@@ -234,18 +245,6 @@ final class Build13ProofUITests: XCTestCase {
     }
 
     // MARK: - Helpers
-
-    /// The first hittable ingredients disclosure, whatever element type SwiftUI
-    /// exposes it as. Falls back to the "plan-ingredients" identifier.
-    /// Monday breakfast's disclosure: the first in tree order (a plain VStack,
-    /// so it exists even when the view has auto-scrolled down to Monday dinner).
-    private func ingredientsDisclosure() -> XCUIElement {
-        let byLabel = app.descendants(matching: .any)
-            .matching(NSPredicate(format: "label BEGINSWITH %@", "Ingredients ("))
-        if byLabel.firstMatch.waitForExistence(timeout: 6) { return byLabel.element(boundBy: 0) }
-        let byId = app.descendants(matching: .any).matching(identifier: "plan-ingredients")
-        return byId.firstMatch
-    }
 
     private func launch(flags: [String]) {
         app = XCUIApplication()
@@ -288,13 +287,22 @@ final class Build13ProofUITests: XCTestCase {
         var reversed: ScrollDirection { self == .towardStart ? .towardEnd : .towardStart }
     }
 
-    /// Visible means it exists, is hittable (so a tap lands) and its frame
-    /// overlaps the container. A frame alone is never trusted: an element
-    /// scrolled out of a SwiftUI ScrollView can still report a stale frame.
-    private func isVisible(_ element: XCUIElement, in container: XCUIElement) -> Bool {
-        guard element.exists, container.exists, element.isHittable else { return false }
+    /// Shown means it exists and its frame is non-empty and overlaps the
+    /// container. No isHittable requirement: a combined accessibility element
+    /// can report not hittable while fully on screen.
+    private func isShown(_ element: XCUIElement, in container: XCUIElement) -> Bool {
+        guard element.exists, container.exists else { return false }
         let f = element.frame
-        return f.height > 0 && f.intersects(container.frame)
+        return !f.isEmpty && f.intersects(container.frame)
+    }
+
+    /// Taps normally when hittable, else taps the centre of the frame.
+    private func tap(_ element: XCUIElement) {
+        if element.isHittable {
+            element.tap()
+        } else {
+            element.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).tap()
+        }
     }
 
     /// One short controlled drag. Slow press then drag, about 40 percent of the
@@ -312,21 +320,26 @@ final class Build13ProofUITests: XCTestCase {
         container.screenshot().pngRepresentation
     }
 
-    /// Drags until the element is visible and hittable. Keeps ONE direction,
-    /// reverses at most once (when a drag changes nothing, or at half the
-    /// budget), and stops at a hard cap so a test cannot run for minutes.
+    /// Drags until the element is shown (and hittable only if the caller needs
+    /// to tap it). Keeps ONE direction, reverses at most once (when a drag
+    /// changes nothing, or at half the budget), and stops at a hard cap so a
+    /// test cannot run for minutes.
     @discardableResult
     private func scrollTo(
         _ element: XCUIElement,
         in container: XCUIElement,
         startDirection: ScrollDirection = .towardEnd,
-        maxSwipes: Int = 24
+        maxSwipes: Int = 14,
+        requireHittable: Bool = false
     ) -> Bool {
         guard container.waitForExistence(timeout: 10) else { return false }
+        func ready() -> Bool {
+            isShown(element, in: container) && (!requireHittable || element.isHittable)
+        }
         var direction = startDirection
         var reversed = false
         for step in 0..<maxSwipes {
-            if isVisible(element, in: container) { return true }
+            if ready() { return true }
             let before = fingerprint(container)
             drag(container, direction)
             let moved = fingerprint(container) != before
@@ -338,7 +351,7 @@ final class Build13ProofUITests: XCTestCase {
                 }
             }
         }
-        return isVisible(element, in: container)
+        return ready()
     }
 
     /// Drags toward the top until the content stops moving. Capped.
@@ -351,14 +364,37 @@ final class Build13ProofUITests: XCTestCase {
         }
     }
 
+    /// Taps the keyboard Done button if the keyboard is up, so the next tap
+    /// starts from a known state.
+    private func dismissKeyboard() {
+        guard app.keyboards.firstMatch.exists else { return }
+        let done = app.buttons["targets-keyboard-done"]
+        if done.waitForExistence(timeout: 3) { done.tap() }
+        _ = app.keyboards.firstMatch.waitForNonExistence(timeout: 4)
+    }
+
     private func fill(_ identifier: String, with text: String) {
         let field = app.textFields[identifier]
         XCTAssertTrue(field.waitForExistence(timeout: 6), "\(identifier) is missing")
-        if !field.isHittable {
+        dismissKeyboard()
+        // Scroll the form (never the sheet header) until the field can be tapped.
+        for _ in 0..<4 where !field.isHittable {
             app.collectionViews.firstMatch.swipeUp(velocity: .slow)
         }
-        field.tap()
-        field.typeText(text)
+        XCTAssertTrue(field.isHittable, "\(identifier) is not hittable")
+        var typed = false
+        for attempt in 0..<3 where !typed {
+            field.tap()
+            if app.keyboards.firstMatch.waitForExistence(timeout: 3) {
+                field.typeText(text)
+                typed = true
+            } else if attempt < 2 {
+                Thread.sleep(forTimeInterval: 0.5)
+            }
+        }
+        XCTAssertTrue(typed, "\(identifier) never got keyboard focus")
+        let value = field.value as? String ?? ""
+        XCTAssertTrue(value.contains(text), "\(identifier) did not accept the text, value: \(value)")
     }
 
     private func waitForLabel(_ element: XCUIElement, contains text: String, timeout: TimeInterval = 8) -> Bool {
