@@ -115,8 +115,9 @@ body{font-family:'Literata','Literata Fallback',Georgia,serif;background:var(--p
 .c-main{flex:1;min-width:0}
 .c-name{min-width:0;overflow-wrap:anywhere;font-size:.85rem;font-weight:700;color:var(--ink);margin-bottom:2px;font-family:'Bricolage Grotesque','Bricolage Grotesque Fallback',system-ui,sans-serif}
 .c-meta{min-width:0;overflow-wrap:anywhere;font-size:.72rem;color:var(--mute2)}
-.c-stats{display:flex;gap:14px;margin-left:auto;align-items:center}
-.c-stat{text-align:center}
+.c-stats{display:flex;flex-wrap:wrap;gap:8px 14px;margin-left:auto;align-items:center;justify-content:flex-end;max-width:100%}
+.c-stat{text-align:center;min-width:0;overflow-wrap:anywhere}
+.c-stat-s{font-size:.62rem;color:var(--mute2);margin-top:2px}
 .c-stat-v{font-size:.85rem;font-weight:600;color:var(--ink);line-height:1}
 .c-stat-l{font-size:.6rem;color:var(--mute2)}
 @media (max-width: 480px) {
@@ -2659,6 +2660,26 @@ function timeAgo(ts) {
 }
 
 function renderClientList(clients, targetId) {
+ // Helpers live inside so this function runs standalone (tests extract its source).
+ const rosterDate = (ts) => {
+ if (!ts) return 'No data';
+ const d = new Date(ts);
+ if (Number.isNaN(d.getTime())) return 'No data';
+ // Meal dates are stored as the local calendar day at T00:00:00Z, so UTC gives that same day.
+ return escapeHtml(d.toLocaleDateString('en-AU', { day: 'numeric', month: 'short', timeZone: 'UTC' }));
+ };
+ const rosterMacroText = (c) => {
+ if (c.macro_compliance_7d != null) return escapeHtml(String(c.macro_compliance_7d)) + '% on target';
+ if (c.avg_kcal_7d != null) return escapeHtml(String(c.avg_kcal_7d)) + ' kcal avg';
+ return 'No data';
+ };
+ const rosterMacroSub = (c) => {
+ const words = { up: 'Trending up', down: 'Trending down', flat: 'Steady' };
+ const parts = [];
+ if (c.avg_kcal_7d != null && c.target_calories != null) parts.push(escapeHtml(String(c.avg_kcal_7d)) + ' / ' + escapeHtml(String(c.target_calories)) + ' kcal');
+ if (words[c.kcal_trend]) parts.push(words[c.kcal_trend]);
+ return parts.length ? '<div class="c-stat-s">' + parts.join(' · ') + '</div>' : '';
+ };
  const el = document.getElementById(targetId);
  if (!clients.length) {
  el.innerHTML = `<div class="empty-state"><div class="ei">👥</div><div class="et">No clients yet</div><div class="es">Invite your first client to get started.</div></div>`;
@@ -2678,7 +2699,10 @@ function renderClientList(clients, targetId) {
  <div class="c-stats">
  <div class="c-stat"><div class="c-stat-v">${c.meals_7d||0}</div><div class="c-stat-l">Meals/7d</div></div>
  <div class="c-stat"><div class="c-stat-v">${c.workouts_7d||0}</div><div class="c-stat-l">Sessions</div></div>
- <div class="c-stat"><div class="c-stat-v">${timeAgo(c.last_logged)}</div><div class="c-stat-l">Last logged</div></div>
+ <div class="c-stat c-compliance"><div class="c-stat-v">${c.compliance_7d == null ? '-' : escapeHtml(String(c.compliance_7d)) + '%'}</div><div class="c-stat-l">Compliance</div></div>
+ <div class="c-stat c-streak"><div class="c-stat-v">${c.log_streak == null ? '-' : escapeHtml(String(c.log_streak)) + (Number(c.log_streak) === 1 ? ' day' : ' days')}</div><div class="c-stat-l">Log streak</div></div>
+ <div class="c-stat c-macro"><div class="c-stat-v">${rosterMacroText(c)}</div><div class="c-stat-l">Macro trend</div>${rosterMacroSub(c)}</div>
+ <div class="c-stat c-last"><div class="c-stat-v">${rosterDate(c.last_logged)}</div><div class="c-stat-l">Last logged</div><div class="c-stat-s">${timeAgo(c.last_logged)}</div></div>
  </div>
  </div>`;
  }).join('');
@@ -3934,6 +3958,8 @@ async function logWorkoutEntry() {
 
 // ── PROGRESS LOG ──────────────────────────────────────────────────────────────
 async function loadProgressLog() {
+ // Fetch the coach link for the share card without touching Home state; failure is ignored.
+ loadProgressCoach();
  const r = await API('/progress/history/' + S.user.id);
  const allProg = r.progressLogs || r.history || [];
  window._lastProgressData = allProg;
@@ -4070,9 +4096,28 @@ async function logProgressEntry() {
  else toast('Failed to save measurement', 'error');
 }
 
-function downloadProgressCard() {
+let progressCoachPromise = null;
+// Resolves once the coach link is known. Skips the call when Home data is already loaded.
+// Kept in S.progressPt so Home's own refresh/loading state is left alone.
+function loadProgressCoach() {
+ if (S.portalData || S.progressPt !== undefined) return Promise.resolve();
+ if (progressCoachPromise) return progressCoachPromise;
+ progressCoachPromise = Promise.resolve().then(() => API('/portal/me')).then((r) => {
+  if (r && r.success === true) S.progressPt = r.pt || null;
+ }).catch(() => {}).then(() => { progressCoachPromise = null; });
+ return progressCoachPromise;
+}
+
+function progressCardCoachName() {
+ const pt = S && ((S.portalData && S.portalData.pt) || S.progressPt);
+ const n = pt && typeof pt.name === 'string' ? pt.name.replace(/\s+/g, ' ').trim() : '';
+ return n;
+}
+
+async function downloadProgressCard() {
  const prog = (window._lastProgressData||[]).filter(p=>p.weight&&parseFloat(p.weight)>0);
  if (!prog.length) { toast('Log a measurement first','warn'); return; }
+ if (!S.portalData && S.progressPt === undefined) { try { await loadProgressCoach(); } catch (_) {} }
  const sorted = [...prog].sort((a,b)=>new Date(a.date)-new Date(b.date));
  const startW = parseFloat(sorted[0].weight), currW = parseFloat(sorted[sorted.length-1].weight);
  const delta = +(currW-startW).toFixed(1);
@@ -4120,6 +4165,24 @@ function downloadProgressCard() {
  ctx.fillText(name+"'s Journey · fitmunch.com.au",540,910);
  ctx.fillStyle='rgba(255,255,255,.25)';ctx.font='26px system-ui';
  ctx.fillText('#FitMunch #Transformation #FitnessAustralia',540,970);
+
+ // Coach credit, only when the client is linked to a coach (S.portalData may not be loaded).
+ const coachName = progressCardCoachName();
+ if (coachName) {
+ const line = 'Coached by ' + coachName;
+ let size = 32;
+ ctx.fillStyle='#86efac'; ctx.textAlign='center';
+ ctx.font='600 '+size+'px system-ui';
+ while (size > 16 && ctx.measureText(line).width > 920) { size -= 2; ctx.font='600 '+size+'px system-ui'; }
+ let shown = line;
+ if (ctx.measureText(line).width > 920) {
+ // Measure with the ellipsis included so the final drawn string fits.
+ let base = line;
+ while (base.length > 14 && ctx.measureText(base.replace(/\s+$/, '') + '...').width > 920) base = base.slice(0, -1);
+ shown = base.replace(/\s+$/, '') + '...';
+ }
+ ctx.fillText(shown, 540, 1030);
+ }
 
  const link=document.createElement('a');
  link.download='fitmunch-progress.png';
