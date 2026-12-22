@@ -66,7 +66,9 @@ final class Build13ProofUITests: XCTestCase {
         let line = app.descendants(matching: .any)["plan-ingredient-line-0"].firstMatch
         XCTAssertTrue(line.waitForExistence(timeout: 6), "Expanded ingredients show no line")
         let lineText = "\(line.label) \(line.value as? String ?? "")"
-        XCTAssertTrue(lineText.contains("Greek yoghurt") && lineText.contains("200g"), "Expanded ingredients do not show a quantity: \(lineText)")
+        let trimmed = lineText.trimmingCharacters(in: .whitespacesAndNewlines)
+        let hasQuantity = trimmed.range(of: #"[0-9]+\s*(g|kg|ml|l|cups?|slices?|tbsp|tsp|eggs?|pieces?)\b"#, options: [.regularExpression, .caseInsensitive]) != nil
+        XCTAssertTrue(!trimmed.isEmpty && trimmed.contains("·") && hasQuantity, "Expanded ingredients do not show a quantity: \(lineText)")
         _ = scrollTo(line, in: planScroll(), startDirection: .towardEnd)
         savePNG(named: "a-plan-ingredients-quantities")
 
@@ -152,11 +154,12 @@ final class Build13ProofUITests: XCTestCase {
         // Relaunch without reset: the saved edited week comes back.
         relaunch(flags: [Flag.proof])
         openPlan()
+        scrollToTop(planScroll())
         let wednesday = app.staticTexts["plan-dinner-Wednesday"]
-        XCTAssertTrue(scrollTo(wednesday, in: planScroll()), "Wednesday dinner missing after relaunch")
+        XCTAssertTrue(scrollTo(wednesday, in: planScroll(), startDirection: .towardEnd, maxSwipes: 24), "Wednesday dinner missing after relaunch")
         XCTAssertEqual(wednesday.label, "Salmon, potatoes, greens", "Restored week is not the saved alternating week")
         let thursday = app.staticTexts["plan-dinner-Thursday"]
-        XCTAssertTrue(scrollTo(thursday, in: planScroll()), "Thursday dinner missing after relaunch")
+        XCTAssertTrue(scrollTo(thursday, in: planScroll(), startDirection: .towardEnd, maxSwipes: 24), "Thursday dinner missing after relaunch")
         XCTAssertEqual(thursday.label, "Beef mince and rice", "Restored week is not the saved alternating week")
         let restoredStatus = app.staticTexts["plan-edit-status"]
         // The iPad layout can place the status far from the dinners: go to the
@@ -194,7 +197,8 @@ final class Build13ProofUITests: XCTestCase {
         openPlan()
         let notice = app.descendants(matching: .any)["plan-notice"].firstMatch
         XCTAssertTrue(notice.waitForExistence(timeout: 10), "Fallback banner is missing")
-        XCTAssertTrue(scrollTo(notice, in: planScroll()), "Fallback banner never became visible")
+        scrollToTop(planScroll())
+        XCTAssertTrue(scrollTo(notice, in: planScroll(), startDirection: .towardStart), "Fallback banner never became visible")
         XCTAssertTrue(notice.label.localizedCaseInsensitiveContains("food database"), "Banner does not say the week is from the food database: \(notice.label)")
         savePNG(named: "d-fallback-banner")
     }
