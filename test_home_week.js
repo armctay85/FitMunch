@@ -213,11 +213,11 @@ describe('app wiring', () => {
     expect(paint).toContain('empty.hidden = true');
     expect(paint).toContain('empty.remove()');
     expect(paint.indexOf('empty.hidden = false')).toBeGreaterThan(paint.indexOf("kind === 'error'"));
-    expect(paint).not.toContain('No plan yet. Generate an Aussie supermarket week in up to about a minute.');
+    expect(paint).not.toContain('No plan yet. Generate an Aussie supermarket week in up to 45 seconds.');
     const mealCard = html.slice(html.indexOf('id="home-mealplan"'), html.indexOf('My Workout Plan'));
     expect(mealCard).toMatch(/id="home-plan-empty"[^>]*\bhidden\b/);
     expect(html).toMatch(/\.home-plan-empty\[hidden\]\{display:none!important\}/);
-    expect(mealCard).toContain('No plan yet. Generate an Aussie supermarket week in up to about a minute.');
+    expect(mealCard).toContain('No plan yet. Generate an Aussie supermarket week in up to 45 seconds.');
     expect(fn('renderPortalPlan')).toContain('FMHomeWeek.pickListedPlan');
     expect(fn('renderPortalPlan')).toContain('readMealPlans');
     const portal = fn('renderPortalPlan');
