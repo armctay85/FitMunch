@@ -620,6 +620,8 @@ private struct SettingsRow: View {
 
 /// Sheet that turns a few body and activity details into daily targets.
 struct DailyTargetsSheet: View {
+    private enum Field: Hashable { case age, height, weight }
+    @FocusState private var focusedField: Field?
     @Environment(\.dismiss) private var dismiss
     @State private var goal: DailyTargets.Goal = .maintain
     @State private var sex: DailyTargets.Sex = .male
@@ -660,6 +662,7 @@ struct DailyTargetsSheet: View {
                             .keyboardType(.numberPad)
                             .multilineTextAlignment(.trailing)
                             .accessibilityIdentifier("targets-age")
+                            .focused($focusedField, equals: .age)
                     }
                     .frame(minHeight: 44)
                     HStack {
@@ -669,6 +672,7 @@ struct DailyTargetsSheet: View {
                             .keyboardType(.decimalPad)
                             .multilineTextAlignment(.trailing)
                             .accessibilityIdentifier("targets-height")
+                            .focused($focusedField, equals: .height)
                     }
                     .frame(minHeight: 44)
                     HStack {
@@ -678,6 +682,7 @@ struct DailyTargetsSheet: View {
                             .keyboardType(.decimalPad)
                             .multilineTextAlignment(.trailing)
                             .accessibilityIdentifier("targets-weight")
+                            .focused($focusedField, equals: .weight)
                     }
                     .frame(minHeight: 44)
                 }
@@ -730,6 +735,11 @@ struct DailyTargetsSheet: View {
                 ToolbarItem(placement: .cancellationAction) {
                     Button("Cancel") { dismiss() }
                         .frame(minHeight: 44)
+                }
+                ToolbarItemGroup(placement: .keyboard) {
+                    Spacer()
+                    Button("Done") { focusedField = nil }
+                        .accessibilityIdentifier("targets-keyboard-done")
                 }
             }
         }

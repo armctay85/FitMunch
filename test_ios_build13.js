@@ -179,3 +179,178 @@ describe('iOS build 13: daily targets', () => {
     expect(consts).toContain('case .other: return 1350');
   });
 });
+
+describe('iOS build 13: save week (M2)', () => {
+  const plan = read('FitMunch/Views/MealPlanView.swift');
+  const store = read('FitMunch/Utilities/SavedWeekStore.swift');
+  const api = read('FitMunch/Networking/APIClient.swift');
+
+  it('has a Save week button with its identifier and a 44pt, 14pt+ style', () => {
+    expect(plan).toContain('Save week');
+    expect(plan).toContain('plan-save-week');
+    expect(plan).toContain('plan-edit-status');
+    expect(plan).toContain('plan-undo');
+    expect(plan).toMatch(/minHeight: 44/);
+    expect(plan).toContain('.font(.subheadline.weight(.semibold))');
+  });
+
+  it('the saved week store writes and reads UserDefaults scoped by user', () => {
+    expect(store).toContain('defaults.set(data, forKey: storageKey(userId: userId))');
+    expect(store).toContain('defaults.data(forKey: storageKey(userId: userId))');
+    expect(store).toContain('keyPrefix + scope(userId)');
+    expect(store).toContain('"local"');
+    expect(plan).toContain('SavedWeekStore.save(');
+    expect(plan).toContain('SavedWeekStore.load(userId: auth.user?.id)');
+  });
+
+  it('restores the saved week on appear and keeps it until the user saves again', () => {
+    expect(plan).toMatch(/\.onAppear \{[\s\S]*restoreSavedWeek\(\)/);
+    expect(plan).not.toContain('SavedWeekStore.clear');
+  });
+
+  it('syncs like the web: POST /meal-plans first, PUT the same row after, POST again on not found', () => {
+    expect(plan).toContain('"/meal-plans"');
+    expect(plan).toContain('"/meal-plans/\\(rowId)"');
+    expect(plan).toContain('method: "POST"');
+    expect(plan).toContain('method: "PUT"');
+    expect(plan).toContain('not found');
+    expect(plan).toContain('KeychainStore.token != nil');
+    expect(plan).toContain('NetworkMonitor.shared.isOnline');
+    expect(store).toContain('"goalType"');
+    expect(store).toContain('"totalCalories"');
+    expect(store).toContain('"totalProtein"');
+    expect(store).toContain('"meals"');
+    expect(store).toContain('"userEdited"');
+    expect(plan).toContain('"Saved on this device."');
+    expect(plan).not.toContain('It will sync when you are online');
+    expect(plan).toContain('Saved to your schedule.');
+    expect(api).toContain('struct MealPlanSaveResponse');
+  });
+
+  it('retries a pending sync (needsSync) on appear, after save, and when back online', () => {
+    expect(store).toContain('var needsSync: Bool');
+    expect(plan).toContain('needsSync: true');
+    expect(plan).toContain('func syncPendingWeek()');
+    expect(plan).toContain('week.needsSync');
+    expect(plan).toContain('latest.needsSync = false');
+    expect(plan).toContain('rowId: week.rowId');
+    expect(plan).toContain('!Build13ProofLaunch.isActive');
+    expect(plan).toMatch(/\.onAppear \{[\s\S]*syncPendingWeek\(\)/);
+    expect(plan).toMatch(/\.onChange\(of: network\.isOnline\)[\s\S]*syncPendingWeek\(\)/);
+  });
+
+  it('restores the saved week once, never over a notice-only result', () => {
+    expect(plan).toContain('didRestore');
+    expect(plan).toContain('!didRestore && planNotice == nil');
+  });
+
+  it('plan models are encodable and the ingredients still decode as before', () => {
+    for (const t of ['MealPlanPayload', 'MealPlanDay', 'MealPlanMeals', 'MealPlanMeal', 'MealPlanTotals']) {
+      expect(api).toMatch(new RegExp('struct ' + t + ': Decodable, Encodable'));
+    }
+    expect(api).toContain('struct MealPlanIngredient: Equatable, Encodable');
+    expect(api).toContain('ingredients = list.compactMap { $0.asIngredient }');
+  });
+
+  it('undo only says Not saved yet when the week differs from the saved one', () => {
+    expect(plan).toContain('"Last change undone. Not saved yet." : "Last change undone."');
+  });
+});
+
+describe('iOS build 13: shopping ticks are per plan', () => {
+  const plan = read('FitMunch/Views/MealPlanView.swift');
+  it('the ticks key includes the plan key and old global ticks are not migrated', () => {
+    expect(plan).toContain('"planShoppingTicks." + SavedWeekStore.scope(userId) + "." + planKey');
+    expect(plan).toContain('userId: auth.user?.id, planKey:');
+    expect(plan).not.toContain('"planShoppingTicks.items"');
+    expect(plan).toContain('planOrigin ?? PlanShoppingAggregator.planKey');
+  });
+});
+
+describe('iOS build 13: rendered proof (M1)', () => {
+  const launch = read('FitMunch/Utilities/Build13ProofLaunch.swift');
+  const auth = read('FitMunch/Networking/AuthManager.swift');
+  const test = read('FitMunchUITests/Build13ProofUITests.swift');
+  const wf = read('.github/workflows/ios-build13-proof.yml');
+
+  it('the launch mode is Debug only and does not set ScreenshotLaunch', () => {
+    expect(launch).toContain('"-Build13Proof"');
+    expect(launch).toContain('"-Build13ProofFallback"');
+    expect(launch).toContain('"-Build13ProofReset"');
+    expect(launch).toMatch(/#if DEBUG[\s\S]*ProcessInfo\.processInfo\.arguments\.contains\(name\)[\s\S]*#else\s+return false/);
+    expect(launch).not.toContain('ScreenshotLaunch.isActive');
+    expect(auth).toContain('Build13ProofLaunch.isActive');
+  });
+
+  it('proof mode never syncs to the backend', () => {
+    expect(read('FitMunch/Views/MealPlanView.swift')).toContain('!Build13ProofLaunch.isActive');
+  });
+
+  it('the UI test captures the named surfaces on both device families', () => {
+    for (const s of [
+      'a-plan-ingredients-quantities',
+      'b-shopping-list-ticked',
+      'b-shopping-list-ticked-after-relaunch',
+      'c-after-repeat',
+      'c-after-alternate',
+      'c-after-save',
+      'c-saved-week-restored',
+      'c-undo-after-save',
+      'd-fallback-banner',
+      'e-targets-sheet',
+      'e-home-rings-after-targets',
+    ]) {
+      expect(test).toContain('"' + s + '"');
+    }
+    for (const id of [
+      'plan-repeat-day', 'plan-alt-open', 'plan-alt-apply', 'plan-save-week', 'plan-undo',
+      'plan-edit-status', 'plan-notice', 'plan-shopping-item-', 'today-set-targets',
+      'targets-sheet', 'targets-save', 'today-rings',
+    ]) {
+      expect(test).toContain(id);
+    }
+    expect(test).toContain('Ticked');
+    expect(test).toContain('Not saved yet');
+    expect(test).toContain('/tmp/fitmunch-build13-proof/');
+    expect(test).toContain('SCREENSHOT_DIR');
+    expect(test).toContain('.keepAlways');
+    expect(test).toContain('"iphone"');
+    expect(test).toContain('"ipad"');
+    expect(test).toContain('terminate()');
+  });
+
+  it('the workflow runs an iPhone and an iPad and uploads the artifact', () => {
+    expect(wf).toContain('runs-on: macos-26');
+    expect(wf).toContain('pull_request:');
+    expect(wf).toContain('workflow_dispatch:');
+    expect(wf).toContain('contents: read');
+    expect(wf).toContain('xcodegen generate');
+    expect(wf).toContain("'iPhone '");
+    expect(wf).toContain("'iPad '");
+    expect(wf).toContain('for device in iphone ipad');
+    expect(wf).toContain('-only-testing:FitMunchUITests/Build13ProofUITests');
+    expect(wf).toContain('CODE_SIGNING_ALLOWED=NO');
+    expect(wf).toContain('artifacts/build13-proof/');
+    expect(wf).toContain('name: fitmunch-ios-plan-proof');
+    expect(wf).toMatch(/if: always\(\)/);
+  });
+});
+
+describe('iOS build 13: guards on the files added in this round', () => {
+  const added = [
+    'FitMunch/Utilities/SavedWeekStore.swift',
+    'FitMunch/Utilities/Build13ProofLaunch.swift',
+    'FitMunchUITests/Build13ProofUITests.swift',
+    '.github/workflows/ios-build13-proof.yml',
+    'FitMunch/Views/MealPlanView.swift',
+  ];
+  const dashes = new RegExp('[' + String.fromCharCode(0x2013, 0x2014) + ']');
+  for (const file of added) {
+    it(file + ' has no em or en dash, no offerings.current, no banned words', () => {
+      const text = read(file);
+      expect(text).not.toMatch(dashes);
+      expect(text).not.toMatch(/offerings\s*\.\s*current/);
+      expect(text).not.toMatch(/Pty Ltd|inc\. GST|Grok|Gemini/);
+    });
+  }
+});

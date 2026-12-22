@@ -827,6 +827,21 @@ private struct MealCard: View {
     }
 }
 
+private extension Color {
+    /// Darker text for the small macro chips in light mode. Dark mode keeps
+    /// the base colour, which already reads on the dark chip.
+    var chipText: Color {
+        let base = UIColor(self)
+        return Color(uiColor: UIColor { traits in
+            if traits.userInterfaceStyle == .dark { return base }
+            var hue: CGFloat = 0, saturation: CGFloat = 0, brightness: CGFloat = 0, alpha: CGFloat = 0
+            let resolved = base.resolvedColor(with: traits)
+            guard resolved.getHue(&hue, saturation: &saturation, brightness: &brightness, alpha: &alpha) else { return resolved }
+            return UIColor(hue: hue, saturation: min(saturation * 1.1, 1), brightness: brightness * 0.62, alpha: alpha)
+        })
+    }
+}
+
 /// Nutrition badge for meal cards.
 private struct NutritionBadge: View {
     let value: Int
@@ -841,12 +856,12 @@ private struct NutritionBadge: View {
                 .fontWeight(.semibold)
             Text(unit)
                 .font(.caption2)
-                .foregroundStyle(.secondary)
+                .foregroundStyle(Theme.fmSecondary)
         }
         .padding(.horizontal, Theme.Spacing.two)
         .padding(.vertical, Theme.Spacing.one)
-        .background(color.opacity(0.1))
-        .foregroundStyle(color)
+        .background(color.opacity(0.18))
+        .foregroundStyle(color.chipText)
         .cornerRadius(Theme.Spacing.one)
         .accessibilityElement(children: .ignore)
         .accessibilityLabel("\(value)")

@@ -26,7 +26,21 @@ struct MealPlanView: View {
     @State private var repeatDayIndex = 0
     @State private var altDinnerA = 0
     @State private var altDinnerB = 0
+    /// Plan key of the week as first generated or restored. Edits keep it, so
+    /// shopping ticks stay with the same week.
+    @State private var planOrigin: String?
+    /// Backend row for the week on screen. Nil until a sync succeeds.
+    @State private var savedRowId: String?
+    /// Fingerprint of the last week saved on this device. Nil if none.
+    @State private var lastSavedFingerprint: String?
+    @State private var hasUnsaved = false
+    @State private var isSaving = false
+    @State private var isSyncing = false
+    /// Restore the saved week once per view lifetime, so it never lands over a
+    /// notice-only generate result.
+    @State private var didRestore = false
     @EnvironmentObject private var auth: AuthManager
+    @ObservedObject private var network = NetworkMonitor.shared
     @ObservedObject private var consent = AIDataConsent.shared
 
     private let goals: [(id: String, label: String)] = [
@@ -80,10 +94,20 @@ struct MealPlanView: View {
         .onAppear {
             if ScreenshotLaunch.isActive && plan == nil {
                 plan = ScreenshotLaunch.mealPlan()
+            } else if plan == nil && !didRestore && planNotice == nil && !AuditLaunch.isAnyAudit {
+                didRestore = true
+                restoreSavedWeek()
+                if plan == nil, let seed = Build13ProofLaunch.seedWeek() {
+                    adopt(seed.plan, notice: seed.notice, source: seed.source)
+                }
             }
             if AuditLaunch.isPlanLoading {
                 isLoading = true
             }
+            if !AuditLaunch.isAnyAudit { Task { await syncPendingWeek() } }
+        }
+        .onChange(of: network.isOnline) { _, online in
+            if online { Task { await syncPendingWeek() } }
         }
     }
 
@@ -320,7 +344,7 @@ struct MealPlanView: View {
                         .font(.headline)
                     mealRow("Breakfast", day.meals?.breakfast, showIngredients: true)
                     mealRow("Lunch", day.meals?.lunch, showIngredients: true)
-                    mealRow("Dinner", day.meals?.dinner, identifier: day.day == "Monday" ? "plan-monday-dinner" : nil, showIngredients: true)
+                    mealRow("Dinner", day.meals?.dinner, identifier: day.day == "Monday" ? "plan-monday-dinner" : "plan-dinner-\(day.day ?? "day")", showIngredients: true)
                     mealRow("Snack", day.meals?.snack, showIngredients: true)
                     if let totals = day.dailyTotals {
                         Text("Day total · \(totals.calories ?? 0) kcal · \(totals.protein ?? 0)g protein")
@@ -336,7 +360,7 @@ struct MealPlanView: View {
                 .id(day.day == "Monday" ? "plan-monday-bottom" : nil)
             }
 
-            PlanShoppingListSection(items: shopping, planKey: PlanShoppingAggregator.planKey(for: shopping))
+            PlanShoppingListSection(items: shopping, userId: auth.user?.id, planKey: planOrigin ?? PlanShoppingAggregator.planKey(for: shopping))
         }
     }
 
@@ -447,8 +471,134 @@ struct MealPlanView: View {
         altDinnerB = 0
     }
 
+    private static let savedLocalCopy = "Saved on this device."
+    private static let savedSyncedCopy = "Saved to your schedule."
+
+    private func fingerprint(_ plan: MealPlanPayload?) -> String? {
+        guard let plan else { return nil }
+        return SavedWeekStore.fingerprint(plan)
+    }
+
+    private func refreshUnsaved() {
+        hasUnsaved = plan != nil && fingerprint(plan) != lastSavedFingerprint
+    }
+
+    /// Puts a new week on screen. It counts as unsaved until the user saves it.
+    /// The previous saved week stays on disk until then.
+    private func adopt(_ newPlan: MealPlanPayload, notice: String?, source: String?) {
+        plan = newPlan
+        planNotice = notice
+        planSource = source
+        savedRowId = nil
+        planOrigin = PlanShoppingAggregator.planKey(for: PlanShoppingAggregator.items(from: newPlan.days ?? []))
+        resetEdits()
+        refreshUnsaved()
+    }
+
+    /// Shows this account's saved week, if one exists.
+    private func restoreSavedWeek() {
+        guard let week = SavedWeekStore.load(userId: auth.user?.id) else { return }
+        plan = week.plan
+        planNotice = week.notice
+        planSource = week.source
+        savedRowId = week.rowId
+        planOrigin = week.originKey
+        if let saved = week.goal, goals.contains(where: { $0.id == saved }) { goal = saved }
+        lastSavedFingerprint = SavedWeekStore.fingerprint(week.plan)
+        resetEdits()
+        editStatus = "Restored your saved week."
+        refreshUnsaved()
+    }
+
+    /// Local save first, always. Then the backend, like the web "Save to my
+    /// schedule": POST the first time, PUT the same row afterwards, POST again
+    /// if the row is gone. Any failure keeps the local save.
+    private func saveWeek() async {
+        guard let current = plan, !isSaving else { return }
+        isSaving = true
+        defer { isSaving = false }
+        let userId = auth.user?.id
+        let saved = fingerprint(current)
+        let week = SavedWeek(
+            plan: current,
+            notice: planNotice,
+            source: planSource,
+            rowId: savedRowId,
+            originKey: planOrigin,
+            goal: goal,
+            needsSync: true
+        )
+        SavedWeekStore.save(week, userId: userId)
+        lastSavedFingerprint = saved
+        refreshUnsaved()
+        editStatus = MealPlanView.savedLocalCopy
+        isSaving = false
+        await syncPendingWeek()
+    }
+
+    /// Sends a saved week that has not reached /meal-plans yet. Runs when the
+    /// Plan view appears, after a save, and when the device comes online. Keeps
+    /// using the stored row id (PUT) so it never creates a duplicate row.
+    private func syncPendingWeek() async {
+        // Proof runs never touch the network.
+        guard !isSyncing, !Build13ProofLaunch.isActive,
+              KeychainStore.token != nil,
+              NetworkMonitor.shared.isOnline else { return }
+        let userId = auth.user?.id
+        guard !(userId ?? "").isEmpty else { return }
+        isSyncing = true
+        defer { isSyncing = false }
+        // A save during a sync leaves needsSync set, so go round again.
+        for _ in 0..<3 {
+            guard let week = SavedWeekStore.load(userId: userId), week.needsSync else { return }
+            let sent = SavedWeekStore.fingerprint(week.plan)
+            do {
+                let id = try await syncWeek(week.plan, rowId: week.rowId, goal: week.goal ?? goal)
+                guard var latest = SavedWeekStore.load(userId: userId) else { return }
+                latest.rowId = id ?? week.rowId
+                let unchanged = SavedWeekStore.fingerprint(latest.plan) == sent
+                if unchanged { latest.needsSync = false }
+                SavedWeekStore.save(latest, userId: userId)
+                if auth.user?.id == userId {
+                    if unchanged, fingerprint(plan) == sent {
+                        savedRowId = latest.rowId
+                        editStatus = MealPlanView.savedSyncedCopy
+                    } else if unchanged == false, fingerprint(plan) == SavedWeekStore.fingerprint(latest.plan) {
+                        savedRowId = latest.rowId
+                    }
+                }
+                if unchanged { return }
+            } catch {
+                return
+            }
+        }
+    }
+
+    private func syncWeek(_ week: MealPlanPayload, rowId: String?, goal: String) async throws -> String? {
+        if let rowId {
+            let response = try await APIClient.request(
+                "/meal-plans/\(rowId)",
+                method: "PUT",
+                body: SavedWeekStore.syncBody(plan: week, goal: goal, userEdited: true),
+                as: MealPlanSaveResponse.self
+            )
+            if response.success == true { return response.plan?.id ?? rowId }
+            let missing = (response.error ?? "").lowercased().contains("not found")
+            if !missing { throw APIError.server(response.error ?? "Could not save.") }
+        }
+        let response = try await APIClient.request(
+            "/meal-plans",
+            method: "POST",
+            body: SavedWeekStore.syncBody(plan: week, goal: goal, userEdited: false),
+            as: MealPlanSaveResponse.self
+        )
+        guard response.success == true else { throw APIError.server(response.error ?? "Could not save.") }
+        return response.plan?.id
+    }
+
     /// Keeps one undo step, swaps in the new days, and recomputes averages.
-    /// The change lives in memory only, so the status line says so.
+    /// The change is not saved until the user taps Save week, so the status
+    /// line says so.
     private func commit(_ newDays: [MealPlanDay], message: String) {
         guard var current = plan else { return }
         undoSnapshot = current
@@ -460,6 +610,7 @@ struct MealPlanView: View {
         current.avgDailyProtein = Int((Double(proSum) / Double(count)).rounded())
         plan = current
         editStatus = message + " Not saved yet."
+        refreshUnsaved()
     }
 
     private func repeatDay() {
@@ -509,7 +660,8 @@ struct MealPlanView: View {
         altDinnerA = min(max(altDinnerA, 0), maxIndex)
         altDinnerB = min(max(altDinnerB, 0), maxIndex)
         undoSnapshot = nil
-        editStatus = "Last change undone. Not saved yet."
+        refreshUnsaved()
+        editStatus = hasUnsaved ? "Last change undone. Not saved yet." : "Last change undone."
     }
 
     @ViewBuilder
@@ -586,6 +738,17 @@ struct MealPlanView: View {
                     .buttonStyle(PlanControlButtonStyle(prominent: true))
                     .accessibilityIdentifier("plan-alt-apply")
                 }
+            }
+
+            if hasUnsaved {
+                Button {
+                    Task { await saveWeek() }
+                } label: {
+                    Text(isSaving ? "Save week..." : "Save week")
+                }
+                .buttonStyle(PlanControlButtonStyle(prominent: true))
+                .disabled(isSaving)
+                .accessibilityIdentifier("plan-save-week")
             }
 
             if undoSnapshot != nil {
@@ -782,14 +945,12 @@ struct MealPlanView: View {
                     planNotice = note
                     planSource = response.source
                     resetEdits()
+                    refreshUnsaved()
                     return
                 }
                 throw APIError.server(response.error ?? "Could not generate plan.")
             }
-            self.plan = newPlan
-            planNotice = response.notice
-            planSource = response.source
-            resetEdits()
+            adopt(newPlan, notice: response.notice, source: response.source)
             plansGenerated += 1
         } catch {
             errorMessage = error.localizedDescription
@@ -1011,16 +1172,19 @@ private enum PlanShoppingAggregator {
 }
 
 /// The 7-day shopping list with check-off. Ticks persist in UserDefaults
-/// per normalised ingredient name, so they survive relaunch and plan edits.
+/// per plan and normalised ingredient name, so they survive relaunch and
+/// edits of the same week but never carry to a different plan.
 private struct PlanShoppingListSection: View {
     let items: [PlanShoppingItem]
+    let userId: String?
     let planKey: String
 
     @State private var ticked: Set<String> = []
 
-    /// One key for all items, keyed by normalised ingredient name (item.id),
-    /// so ticks survive Repeat/Alternate plan edits. planKey only triggers reloads.
-    private var storageKey: String { "planShoppingTicks.items" }
+    /// One key per plan, holding normalised ingredient names (item.id). The
+    /// caller passes the plan's original key, so Repeat and Alternate edits of
+    /// the same week keep their ticks and a different plan starts clean.
+    private var storageKey: String { "planShoppingTicks." + SavedWeekStore.scope(userId) + "." + planKey }
 
     var body: some View {
         VStack(alignment: .leading, spacing: Theme.Spacing.two) {
@@ -1061,6 +1225,8 @@ private struct PlanShoppingListSection: View {
         .accessibilityIdentifier("plan-shopping-list")
         .onAppear { loadTicks() }
         .onChange(of: planKey) { _, _ in loadTicks() }
+        .onChange(of: userId) { _, _ in loadTicks() }
+        .onChange(of: items) { _, _ in loadTicks() }
     }
 
     private func row(index: Int, item: PlanShoppingItem) -> some View {

@@ -150,7 +150,7 @@ struct MealPlanGenerateResponse: Decodable {
     let notice: String?
 }
 
-struct MealPlanPayload: Decodable {
+struct MealPlanPayload: Decodable, Encodable {
     let planName: String?
     let summary: String?
     var days: [MealPlanDay]?
@@ -161,13 +161,13 @@ struct MealPlanPayload: Decodable {
     var notes: [String]? = nil
 }
 
-struct MealPlanDay: Decodable {
+struct MealPlanDay: Decodable, Encodable {
     let day: String?
     let meals: MealPlanMeals?
     let dailyTotals: MealPlanTotals?
 }
 
-struct MealPlanMeals: Decodable {
+struct MealPlanMeals: Decodable, Encodable {
     let breakfast: MealPlanMeal?
     let lunch: MealPlanMeal?
     let dinner: MealPlanMeal?
@@ -175,12 +175,12 @@ struct MealPlanMeals: Decodable {
 }
 
 /// One ingredient line on a meal: a name and a quantity string such as "150g".
-struct MealPlanIngredient: Equatable {
+struct MealPlanIngredient: Equatable, Encodable {
     let name: String
     let qty: String
 }
 
-struct MealPlanMeal: Decodable {
+struct MealPlanMeal: Decodable, Encodable {
     let name: String?
     let calories: Int?
     let protein: Int?
@@ -298,11 +298,39 @@ private struct LooseIngredient: Decodable {
     }
 }
 
-struct MealPlanTotals: Decodable {
+struct MealPlanTotals: Decodable, Encodable {
     let calories: Int?
     let protein: Int?
     let carbs: Int?
     let fat: Int?
+}
+
+/// Reply from POST /meal-plans and PUT /meal-plans/:id. A missing row is a
+/// 404 with only `error`, so every field is optional. The row id may be a
+/// number or a string.
+struct MealPlanSaveResponse: Decodable {
+    struct Row: Decodable {
+        let id: String?
+
+        enum CodingKeys: String, CodingKey { case id }
+
+        init(from decoder: Decoder) throws {
+            let c = try decoder.container(keyedBy: CodingKeys.self)
+            if let text = try? c.decodeIfPresent(String.self, forKey: .id), !text.isEmpty {
+                id = text
+            } else if let number = try? c.decodeIfPresent(Int.self, forKey: .id) {
+                id = String(number)
+            } else if let number = try? c.decodeIfPresent(Double.self, forKey: .id) {
+                id = String(Int(number))
+            } else {
+                id = nil
+            }
+        }
+    }
+
+    let success: Bool?
+    let plan: Row?
+    let error: String?
 }
 
 struct ChatResponse: Decodable {
