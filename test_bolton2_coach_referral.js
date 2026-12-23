@@ -110,7 +110,9 @@ describe('GET /coach-share', () => {
     practiceName = '<img src=x onerror=alert(1)>';
     const r = await request(app).get('/coach-share').query({ ref: share.makeShareRef(PT_ID) });
     expect(r.status).toBe(200);
-    expect(r.text).not.toContain('<img');
+    expect(r.text).not.toContain('<img src=x');
+    expect(r.text.match(/<img/gi)).toHaveLength(1);
+    expect(r.text).toContain('<img src="/assets/logo.svg"');
     expect(r.text).toContain('&lt;img src=x onerror=alert(1)&gt;');
   });
   test('generic page for missing, unknown, tampered, array-bad refs', async () => {
@@ -144,7 +146,7 @@ describe('GET /coach-share', () => {
     expect(html).toContain('<title>FitMunch Coach for personal trainers</title>');
     expect(html).not.toMatch(/<script/i);
     const hrefs = [...html.matchAll(/href="([^"]*)"/g)].map((m) => m[1]);
-    expect(hrefs.sort()).toEqual(['/', '/for-pts?utm_source=referral']);
+    expect(hrefs.sort()).toEqual(['/', '/', '/for-pts?utm_source=referral']); // brand lockup + "Track your own food"
     expect(html).toContain('VIC, Australia');
     expect(html).not.toContain(share.makeShareRef(PT_ID));
   });
@@ -177,7 +179,7 @@ describe('app.html progress card', () => {
     expect(refAt).toBeGreaterThan(branchStart);
     expect(refAt).toBeLessThan(branchEnd);
     expect(fn.match(/coach-share/g)).toHaveLength(1);
-    expect(fn).toContain('ctx.fillText(refLine, 540, 1062)');
+    expect(fn).toContain('ctx.fillText(refShown, 540, 1062)');
     expect(fn).toContain('ctx.fillText(shown, 540, 1030)');
   });
   test('canvas stays 1080x1080 and copy has no offer', () => {

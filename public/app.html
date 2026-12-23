@@ -4496,11 +4496,14 @@ async function downloadProgressCard() {
  // Referral line: plain link text only.
  const shareRef = progressCardCoachShareRef();
  const refLine = 'Coach tools: fitmunch.com.au/coach-share' + (shareRef ? '?ref=' + shareRef + '&utm_source=referral' : '?utm_source=referral');
- let refSize = 22;
- ctx.fillStyle='rgba(255,255,255,.45)'; ctx.textAlign='center';
+ let refSize = 30;
+ ctx.fillStyle='rgba(255,255,255,.75)'; ctx.textAlign='center';
  ctx.font=refSize+'px system-ui';
- while (refSize > 14 && ctx.measureText(refLine).width > 960) { refSize -= 1; ctx.font=refSize+'px system-ui'; }
- ctx.fillText(refLine, 540, 1062);
+ while (refSize > 22 && ctx.measureText(refLine).width > 960) { refSize -= 1; ctx.font=refSize+'px system-ui'; }
+ // At the minimum size a long signed link can still be too wide: drop the utm suffix rather than clip.
+ let refShown = refLine;
+ if (ctx.measureText(refShown).width > 960) refShown = refShown.replace('&utm_source=referral', '');
+ ctx.fillText(refShown, 540, 1062);
  }
 
  const link=document.createElement('a');
