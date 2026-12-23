@@ -338,6 +338,33 @@ router.post('/scan', requireAuth, receiptUpload, async (req, res) => {
       itemCount: payload.itemCount,
       userId: hashUserId(req.user?.userId || null),
     }));
+    // Best effort. Receipt prices are remembered for the signed-in user only; a failure never changes the scan.
+    try {
+      const uid = req.user && req.user.userId;
+      if (typeof uid === 'string' && /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(uid)) {
+        const priceMemory = require('./lib/price-memory');
+        // No ensureSchema here: the scan path skips migration on purpose. The tables come from
+        // boot or the pantry and price-memory routes; a missing table is logged and skipped.
+        // A slow database cannot hold the scan response past PRICE_MEMORY_WAIT_MS.
+        let timer;
+        try {
+          const write = priceMemory.recordReceiptItemPrices(require('./server/storage.js').__profileTx.pool, {
+              userId: uid,
+              lines: payload.items,
+              receiptDate: priceMemory.sydneyToday(),
+            });
+          write.catch(() => { /* a late failure after the wait is already logged or ignored */ });
+          await Promise.race([
+            write,
+            new Promise((_, reject) => { timer = setTimeout(() => reject(Object.assign(new Error('price memory write timed out'), { code: 'PRICE_MEMORY_TIMEOUT' })), priceMemory.PRICE_MEMORY_WAIT_MS); }),
+          ]);
+        } finally {
+          clearTimeout(timer);
+        }
+      }
+    } catch (e) {
+      console.warn('[price-memory] not stored:', (e && e.code) || (e && e.message));
+    }
     res.json(payload);
 
   } catch (err) {

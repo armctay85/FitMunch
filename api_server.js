@@ -1218,7 +1218,7 @@ router.get('/auth/me', async (req, res) => {
 // GET /api/auth/export — JSON download of the caller's own data.
 // Every table that holds the caller's data, scoped by the JWT user id only.
 // Rows are read in pages until done, so nothing is cut off.
-const EXPORT_TABLES = ['meal_logs', 'workout_logs', 'progress_logs', 'meal_plans', 'workout_plans', 'shopping_lists', 'favourites', 'achievements', 'analytics_events', 'activation_events'];
+const EXPORT_TABLES = ['meal_logs', 'workout_logs', 'progress_logs', 'meal_plans', 'workout_plans', 'shopping_lists', 'favourites', 'achievements', 'analytics_events', 'activation_events', 'user_item_prices', 'user_pantry'];
 const EXPORT_QUERIES = [
   ...EXPORT_TABLES.map((t) => ({ key: t, from: t, where: 'user_id=$1', order: 'id' })),
   { key: 'ai_usage', from: 'ai_usage_monthly', where: 'user_id=$1::text', order: 'month, feature' },

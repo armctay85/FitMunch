@@ -199,6 +199,7 @@ module.exports = {
     '**/test_train7_onboarding_emails.js',
     '**/test_train7_grocery_funnel.js',
     '**/test_bolton2_coach_brief.js',
+    '**/test_bolton5_price_memory.js',
   ],
   testPathIgnorePatterns: ['/node_modules/', '/dist/'],
   collectCoverage: true,
