@@ -424,6 +424,11 @@ app.use('/api', apiRouter);
 const receiptScanner = require('./receipt-scanner');
 app.use('/api/receipt', receiptScanner);
 
+// Receipt price memory and pantry (signed-in, store neutral)
+const priceMemory = require('./lib/price-memory');
+app.use('/api/pantry', priceMemory.pantryRouter);
+app.use('/api/price-memory', priceMemory.priceRouter);
+
 // AI Meal Planner
 const mealPlanner = require('./meal-planner');
 app.use('/api/meal-plan', mealPlanner);
