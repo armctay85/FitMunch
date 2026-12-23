@@ -444,6 +444,8 @@ app.use('/api/foods', foodDb);
 // Health check — used by Railway to verify the app is running
 // Clean URLs for SEO landing pages
 app.get('/for-pts', (req, res) => res.sendFile('for-pts.html', { root: 'public' }));
+// Bolt-On 2 PR B: progress-card coach referral share page.
+app.use(require('./lib/coach-referral-share').router);
 app.get('/for-trainers', (req, res) => res.redirect(301, '/for-pts'));
 app.get(['/best-pt-software-australia', '/best-pt-software-australia.html'], (req, res) => res.redirect(301, '/for-pts'));
 app.get('/best-personal-trainer-software-australia', (req, res) => res.redirect(301, '/for-pts'));

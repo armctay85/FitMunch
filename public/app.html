@@ -4413,6 +4413,12 @@ function loadProgressCoach() {
  return progressCoachPromise;
 }
 
+function progressCardCoachShareRef() {
+ const pt = S && ((S.portalData && S.portalData.pt) || S.progressPt);
+ const r = pt && typeof pt.shareRef === 'string' ? pt.shareRef : '';
+ return /^[A-Za-z0-9_-]{22}\.[A-Za-z0-9_-]{16}$/.test(r) ? r : '';
+}
+
 function progressCardCoachName() {
  const pt = S && ((S.portalData && S.portalData.pt) || S.progressPt);
  const n = pt && typeof pt.name === 'string' ? pt.name.replace(/\s+/g, ' ').trim() : '';
@@ -4487,6 +4493,14 @@ async function downloadProgressCard() {
  shown = base.replace(/\s+$/, '') + '...';
  }
  ctx.fillText(shown, 540, 1030);
+ // Referral line: plain link text only.
+ const shareRef = progressCardCoachShareRef();
+ const refLine = 'Coach tools: fitmunch.com.au/coach-share' + (shareRef ? '?ref=' + shareRef + '&utm_source=referral' : '?utm_source=referral');
+ let refSize = 22;
+ ctx.fillStyle='rgba(255,255,255,.45)'; ctx.textAlign='center';
+ ctx.font=refSize+'px system-ui';
+ while (refSize > 14 && ctx.measureText(refLine).width > 960) { refSize -= 1; ctx.font=refSize+'px system-ui'; }
+ ctx.fillText(refLine, 540, 1062);
  }
 
  const link=document.createElement('a');

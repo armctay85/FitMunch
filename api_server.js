@@ -3032,7 +3032,7 @@ router.get('/portal/me', authMiddleware, async (req, res) => {
       getRecentWorkouts(userId, 10),
       getProgressHistory(userId, 10),
       _pool.query('SELECT * FROM favourites WHERE user_id=$1 ORDER BY created_at DESC', [userId]),
-      _pool.query("SELECT u.name, u.email FROM pt_clients pc JOIN users u ON u.id=pc.pt_id WHERE pc.client_id=$1 AND COALESCE(pc.status,'active')='active' ORDER BY pc.joined_at DESC NULLS LAST LIMIT 1", [userId]),
+      _pool.query("SELECT u.name, u.email, pc.pt_id FROM pt_clients pc JOIN users u ON u.id=pc.pt_id WHERE pc.client_id=$1 AND COALESCE(pc.status,'active')='active' ORDER BY pc.joined_at DESC NULLS LAST LIMIT 1", [userId]),
     ]);
     if (!user) return res.status(401).json({ success: false, error: 'User not found.' });
     const mealAssignment = assigned.rows.find(r => r.plan_type === 'meal');
@@ -3050,7 +3050,13 @@ router.get('/portal/me', authMiddleware, async (req, res) => {
       recentWorkouts: workouts,
       progress,
       favourites: favs.rows,
-      pt: ptRow.rows[0] || null,
+      pt: (() => {
+        const row = ptRow.rows[0];
+        if (!row) return null;
+        const pt = { name: row.name, email: row.email };
+        try { pt.shareRef = require('./lib/coach-referral-share').makeShareRef(String(row.pt_id)); } catch (_) { /* omit shareRef */ }
+        return pt;
+      })(),
     });
   } catch (err) { sendApiError(res, err); }
 });

@@ -81,6 +81,8 @@ html,body{max-width:100%;overflow-x:hidden}
   color:var(--leaf);border:1px solid rgba(31,157,74,.4);border-radius:3px;
   padding:6px 12px;margin-bottom:20px;
 }
+#fm-referral-note[hidden]{display:none!important}
+#fm-referral-note{font-size:.82rem;color:var(--leaf);opacity:.85;margin:-8px 0 16px}
 .pt-hero p.trust{color:rgba(238,242,238,.6);font-size:.85rem;margin-top:2px}
 
 .pain-grid{display:grid;grid-template-columns:repeat(2,1fr);gap:1px;background:var(--line);border:1px solid var(--line);margin-top:8px}
@@ -153,6 +155,8 @@ a.coach-trial.fm-nav-cta:hover{background:#0f6e34;color:#fff !important}
   <div class="pt-hero-grid">
     <div class="pt-hero-copy">
       <div class="kicker">For Australian personal trainers</div>
+      <p id="fm-referral-note" hidden></p>
+      <script>(function(){try{var n=document.getElementById("fm-referral-note");if(n&&new URLSearchParams(location.search).get("utm_source")==="referral"){n.textContent="You came here from a client's shared progress card.";n.hidden=false;}}catch(e){}})();</script>
       <h1>Client meal plans with a shopping list, in your brand.</h1>
       <p>Set each client's targets. FitMunch Coach writes a 7-day plan, drafts a supermarket list, and gives you a PT-branded share link or PDF.</p>
       <div class="hero-ctas" style="display:flex;flex-wrap:wrap;gap:10px;margin-bottom:14px">
