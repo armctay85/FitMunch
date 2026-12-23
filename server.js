@@ -430,6 +430,13 @@ app.use('/api/pantry', priceMemory.pantryRouter);
 app.use('/api/price-memory', priceMemory.priceRouter);
 app.use('/api', priceMemory.spendRouter);
 
+// Coach weekly brief: brief-only opt-out setter (dry run only, never touches global unsubscribe).
+// Order-dependent: mounted before coachApi.api (/api/coach). If that gains a catch-all or auth middleware, re-check.
+app.use('/api/coach', require('./lib/coach-brief-prefs').createCoachBriefPrefsRouter({
+  requireAuthUser: (req) => requireAuthUser(req),
+  getPool: () => require('./server/storage.js').getPool(),
+}));
+
 // AI Meal Planner
 const mealPlanner = require('./meal-planner');
 app.use('/api/meal-plan', mealPlanner);
