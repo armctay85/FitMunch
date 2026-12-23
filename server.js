@@ -428,6 +428,7 @@ app.use('/api/receipt', receiptScanner);
 const priceMemory = require('./lib/price-memory');
 app.use('/api/pantry', priceMemory.pantryRouter);
 app.use('/api/price-memory', priceMemory.priceRouter);
+app.use('/api', priceMemory.spendRouter);
 
 // AI Meal Planner
 const mealPlanner = require('./meal-planner');

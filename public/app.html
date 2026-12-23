@@ -155,6 +155,27 @@ body{font-family:'Literata','Literata Fallback',Georgia,serif;background:var(--p
 .shop-cb.checked{background:var(--leaf);border-color:var(--leaf);color:#fff}
 .shop-name{flex:1;font-size:.82rem;font-weight:500;color:var(--ink)}
 .shop-qty{font-size:.75rem;color:var(--mute2)}
+.st-panel{border:1px solid var(--line);border-radius:var(--radius);background:var(--surface);padding:14px;margin-bottom:14px;min-width:0;overflow-wrap:anywhere}
+.st-panel h3{font-size:.9rem;font-weight:800;margin:0 0 8px}
+.st-row{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin-bottom:8px;min-width:0}
+.st-label{font-size:.75rem;font-weight:700;color:var(--ink);flex-basis:100%}
+.st-input{min-height:40px;box-sizing:border-box;flex:1 1 120px;min-width:0;max-width:200px;padding:0 10px;border:1px solid var(--border2);border-radius:6px;font-size:.9rem;background:var(--surface);color:var(--ink)}
+.st-btn{min-height:40px;box-sizing:border-box;padding:0 14px;border:1px solid var(--border2);border-radius:6px;background:var(--surface);color:var(--ink);font-size:.8rem;font-weight:700;cursor:pointer}
+.st-btn.st-main{background:var(--leaf);border-color:var(--leaf);color:#fff}
+.st-btn:focus-visible,.st-input:focus-visible{outline:2px solid var(--leaf);outline-offset:2px}
+.st-note{font-size:.78rem;color:var(--mute2);margin:4px 0}
+.st-status{font-size:.85rem;font-weight:700;margin:6px 0}
+.st-swap{display:flex;flex-wrap:wrap;align-items:center;gap:8px;padding:8px 0;border-top:1px dashed var(--line);font-size:.8rem;min-width:0}
+.st-swap>span{flex:1 1 200px;min-width:0}
+.st-strip{display:flex;flex-wrap:wrap;align-items:center;gap:8px;padding:6px 10px;margin-bottom:8px;border-radius:4px;background:var(--paper2);font-size:.78rem;min-width:0}
+.st-strip>span{flex:1 1 160px;min-width:0}
+.shop-item.in-pantry{opacity:.65}
+.shop-item{flex-wrap:wrap;min-width:0}
+.shop-name{flex:1 1 9em;min-width:9em;overflow-wrap:break-word}
+.shop-item .st-price,.shop-item .st-tag,.shop-item .st-swapnote{flex:0 1 auto}
+.st-swapnote{flex-basis:100%;font-size:.72rem;color:var(--mute2);padding-left:26px}
+.st-tag{font-size:.65rem;font-weight:700;padding:2px 6px;border-radius:10px;background:var(--paper2);color:var(--mute2)}
+.st-price{font-size:.72rem;color:var(--mute2)}
 
 .fav-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
 .fav-card{background:var(--surface);border:1px solid var(--line);border-radius:var(--radius);padding:12px;position:relative;transition:border-color .15s}
@@ -3548,6 +3569,209 @@ async function ggImportRetry() {
  else toast('Your grocery list is saved ✓');
 }
 
+// ── Receipt prices, pantry hiding and weekly spend target (signed in only) ─────
+const ST_DOLLAR = String.fromCharCode(36);
+function stMoney(cents) { return 'A' + ST_DOLLAR + (Number(cents || 0) / 100).toFixed(2); }
+function stText(s) { return String(s == null ? '' : s).replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&#96;/g, '`'); }
+function stScan(iso) {
+ const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(iso || '');
+ if (!m) return '';
+ const mon = ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'][+m[2] - 1];
+ return ', scan date ' + (+m[3]) + ' ' + mon + ' ' + m[1];
+}
+function stPriceText(cents, iso) { return stMoney(cents) + stScan(iso); }
+function stSig(name) {
+ let h = 5381;
+ const str = String(name == null ? '' : name);
+ for (let i = 0; i < str.length; i += 1) h = ((h * 33) ^ str.charCodeAt(i)) >>> 0;
+ return h.toString(36);
+}
+function stViewFor(list) {
+ if (!S.token || !S.receiptViews) return null;
+ const v = S.receiptViews[list.id];
+ return v && Array.isArray(v.items) ? v : null;
+}
+function stRerender() {
+ renderShoppingLists(S.shoppingLists || [], 'shopping-lists-body');
+ if (currentView === 'portal-shopping') renderShoppingLists(S.shoppingLists || [], 'portal-shopping-body');
+}
+let stBusy = false;
+let stAgain = false;
+async function stEnsureViews(lists, depth) {
+ if (!S.token) return;
+ if (stBusy) { stAgain = true; return; }
+ const ids = (lists || []).slice(0, 10).map(l => l.id);
+ const ver = S.stVer || 0;
+ const key = ids.join(',') + '|' + ver;
+ if (S.stKey === key) return;
+ stBusy = true;
+ stAgain = false;
+ S.stKey = key;
+ const first = ids.length ? ids[0] : null;
+ if (S.spendSwapList !== first) { S.spendSwaps = []; S.spendSwapList = first; }
+ let failed = false;
+ try {
+  const views = {};
+  if (ids.length) {
+   await Promise.all(ids.map(async (id) => {
+    const body = id === first ? { swaps: S.spendSwaps || [] } : {};
+    const r = await API('/shopping-list/' + id + '/receipt-view', { method: 'POST', body: JSON.stringify(body) });
+    if (r && r.success) views[id] = r;
+   }));
+  } else {
+   const r = await API('/shopping-view');
+   if (r && r.success) views.none = r;
+  }
+  S.receiptViews = views;
+ } catch (_) { S.receiptViews = {}; failed = true; }
+ finally { stBusy = false; }
+ stRerender();
+ // A change arrived while this fetch was in flight: fetch once more so the view is not stale.
+ const d = depth || 0;
+ if (!failed && !stBusy && (stAgain || (S.stVer || 0) !== ver) && d < 3) {
+  stAgain = false;
+  S.stKey = null;
+  stEnsureViews(S.shoppingLists || lists, d + 1);
+ }
+}
+function stBump() { S.stVer = (S.stVer || 0) + 1; stRerender(); }
+
+function stPanelHtml(targetId, lists) {
+ if (!S.token || !S.receiptViews) return '';
+ const v = lists.length ? S.receiptViews[lists[0].id] : S.receiptViews.none;
+ if (!v || !v.success) return '';
+ if (!v.hasPrices) {
+  return '<div class="st-panel" id="' + targetId + '-st"><h3>Weekly spend target</h3><div class="st-note">Scan a receipt while signed in to see your own prices here.</div>'
+   + '<div class="st-row"><button class="st-btn st-main" onclick="nav(\'receipt-scanner\')">Scan a receipt</button></div></div>';
+ }
+ const sp = v.spend || {};
+ const dollars = sp.targetCents ? (sp.targetCents / 100).toFixed(2) : '';
+ const inId = targetId + '-st-input';
+ let h = '<div class="st-panel" id="' + targetId + '-st"><h3>Weekly spend target</h3>'
+  + '<div class="st-row"><label class="st-label" for="' + inId + '">Weekly spend target (AUD)</label>'
+  + '<input class="st-input" id="' + inId + '" type="number" inputmode="decimal" min="0.01" max="10000" step="0.01" value="' + escapeHtml(dollars) + '">'
+  + '<button class="st-btn st-main" onclick="stSetTarget(\'' + inId + '\')">Set</button>'
+  + '<button class="st-btn" onclick="stClearTarget()">Clear</button></div>';
+ h += '<div class="st-note">Known total from your receipts (one receipt price for each item): ' + escapeHtml(stMoney(sp.knownTotalCents)) + ' (' + Number(sp.pricedCount || 0) + ' with a receipt price)</div>';
+ const n = Number(sp.unpricedCount || 0);
+ if (n) {
+  h += '<div class="st-note">' + n + (n === 1 ? ' item has' : ' items have') + ' no receipt price yet: ' + escapeHtml((sp.unpricedItems || []).map(stText).join(', ')) + '</div>';
+ }
+ let line = '';
+ if (sp.status === 'within_target') line = 'You are within your target.';
+ else if (sp.status === 'missing_prices') line = 'Known prices are within your target. Some items have no receipt price yet.';
+ else if (sp.status === 'swaps_suggested' || sp.status === 'over_target_no_swaps') line = 'Over target by ' + stMoney(sp.overByCents) + '.';
+ else line = 'Set a target to see how this list compares.';
+ h += '<div class="st-status" role="status">' + escapeHtml(line) + '</div>';
+ S.stSuggestions = sp.suggestions || [];
+ S.stSuggestions.forEach((x, k) => {
+  h += '<div class="st-swap"><span>Swap ' + escapeHtml(stText(x.from)) + ' (' + escapeHtml(stPriceText(x.fromPriceCents, x.fromScanDate)) + ') for '
+   + escapeHtml(stText(x.to)) + ' (' + escapeHtml(stPriceText(x.toPriceCents, x.toScanDate)) + '). Lowers your known total by ' + escapeHtml(stMoney(x.reductionCents)) + '.</span>'
+   + '<button class="st-btn" onclick="stUseSwap(' + k + ')">Use this swap</button></div>';
+ });
+ (v.appliedSwaps || []).forEach((a, k) => {
+  h += '<div class="st-swap"><span>Swapped ' + escapeHtml(stText(a.from)) + ' for ' + escapeHtml(stText(a.to)) + '.</span>'
+   + '<button class="st-btn" onclick="stUndoSwap(' + k + ')">Undo</button></div>';
+ });
+ h += '<div class="st-note">' + escapeHtml('Based on prices from your receipts. Check prices when you shop.') + '</div></div>';
+ return h;
+}
+
+async function stSetTarget(inputId) {
+ const el = document.getElementById(inputId);
+ const raw = el ? String(el.value).trim() : '';
+ if (!/^\d{1,5}(\.\d{1,2})?$/.test(raw) || !(Number(raw) > 0) || Number(raw) > 10000) { toast('Enter an amount above 0 and up to 10000, with at most 2 decimals.', 'error'); return; }
+ const cents = Math.round(Number(raw) * 100);
+ const r = await API('/spend-target', { method: 'PUT', body: JSON.stringify({ targetCents: cents }) });
+ if (!r || !r.success) { toast('Could not save your target. Try again.', 'error'); return; }
+ stBump();
+}
+async function stClearTarget() {
+ const r = await API('/spend-target', { method: 'PUT', body: JSON.stringify({ targetCents: null }) });
+ if (!r || !r.success) { toast('Could not clear your target. Try again.', 'error'); return; }
+ stBump();
+}
+function stUseSwap(k) {
+ const x = (S.stSuggestions || [])[k];
+ if (!x || x.index == null) return;
+ S.spendSwaps = (S.spendSwaps || []).filter(s => s.index !== x.index).concat([{ index: x.index, to: x.to }]);
+ stBump();
+}
+function stUndoSwap(k) {
+ const first = S.shoppingLists && S.shoppingLists[0];
+ const v = first && S.receiptViews ? S.receiptViews[first.id] : null;
+ const a = v && v.appliedSwaps ? v.appliedSwaps[k] : null;
+ if (!a) return;
+ S.spendSwaps = (S.spendSwaps || []).filter(s => s.index !== a.index);
+ stBump();
+}
+async function stPantry(listId, idx, flag) {
+ const list = (S.shoppingLists || []).find(l => l.id === listId);
+ const it = list && list.items ? list.items[idx] : null;
+ if (!it) return;
+ const r = await API('/pantry', { method: 'PUT', body: JSON.stringify({ itemName: stText(it.name), inPantry: !!flag }) });
+ if (!r || !r.success) { toast('Could not update your pantry. Try again.', 'error'); return; }
+ S.pantryUndo = flag ? { listId, name: stText(it.name) } : null;
+ stBump();
+}
+async function stPantryUndo() {
+ const u = S.pantryUndo;
+ S.pantryUndo = null;
+ if (!u) return;
+ const r = await API('/pantry', { method: 'PUT', body: JSON.stringify({ itemName: u.name, inPantry: false }) });
+ if (!r || !r.success) { toast('Could not update your pantry. Try again.', 'error'); S.pantryUndo = u; stRerender(); return; }
+ stBump();
+}
+function stToggleHidden(listId) {
+ S.pantryShown = S.pantryShown || {};
+ S.pantryShown[listId] = !S.pantryShown[listId];
+ stRerender();
+}
+function stRowHtml(list, r, pantryRow) {
+ const it = r.item;
+ const v = r.v;
+ const sw = v && v.swappedTo ? v : null;
+ const price = sw
+  ? (sw.swappedToPriceCents != null ? '<span class="st-price">' + escapeHtml(stPriceText(sw.swappedToPriceCents, sw.swappedToScanDate)) + '</span>' : '')
+  : (v && v.priceCents != null ? '<span class="st-price">' + escapeHtml(stPriceText(v.priceCents, v.scanDate)) + '</span>' : '');
+ const shownName = sw ? sw.swappedTo : it.name;
+ const btn = pantryRow
+  ? '<span class="st-tag">In pantry</span><button class="st-btn" aria-label="Remove ' + escapeHtml(stText(it.name)) + ' from pantry" onclick="stPantry(' + Number(list.id) + ',' + r.idx + ',false)">Remove from pantry</button>'
+  : '<button class="st-btn" aria-label="Add ' + escapeHtml(stText(it.name)) + ' to pantry" onclick="stPantry(' + Number(list.id) + ',' + r.idx + ',true)">Add to pantry</button>';
+ return '<div class="shop-item ' + (it.checked ? 'checked ' : '') + (pantryRow ? 'in-pantry' : '') + '">'
+  + '<div class="shop-cb ' + (it.checked ? 'checked' : '') + '" onclick="toggleShopItem(' + Number(list.id) + ',' + r.idx + ')">' + (it.checked ? '✓' : '') + '</div>'
+  + '<span class="shop-name">' + escapeHtml(stText(shownName)) + '</span>'
+  + '<span class="shop-qty">' + escapeHtml(stText(it.qty || '')) + ' ' + escapeHtml(stText(it.unit || '')) + '</span>'
+  + price + btn
+  + (sw ? '<span class="st-swapnote">Swapped for ' + escapeHtml(stText(it.name)) + '</span>' : '') + '</div>';
+}
+function stListHtml(list, view) {
+ const items = list.items || [];
+ const byIdx = {};
+ (view.items || []).forEach(v => { byIdx[v.index] = v; });
+ const rows = items.map((item, idx) => {
+  const v = byIdx[idx];
+  return { item, idx, v: v && v.sig === stSig(item.name) ? v : null };
+ });
+ const hidden = rows.filter(r => r.v && r.v.inPantry);
+ const visible = rows.filter(r => !(r.v && r.v.inPantry));
+ const shown = !!(S.pantryShown && S.pantryShown[list.id]);
+ let h = '';
+ if (hidden.length) {
+  h += '<div class="st-strip"><span>' + hidden.length + (hidden.length === 1 ? ' item is' : ' items are') + ' hidden because ' + (hidden.length === 1 ? 'it is' : 'they are') + ' in your pantry</span>'
+   + '<button class="st-btn" aria-expanded="' + shown + '" onclick="stToggleHidden(' + Number(list.id) + ')">' + (shown ? 'Hide' : 'Show') + '</button>'
+   + (S.pantryUndo && S.pantryUndo.listId === list.id ? '<button class="st-btn" onclick="stPantryUndo()">Undo</button>' : '') + '</div>';
+ }
+ const grouped = {};
+ visible.forEach(r => { const cat = r.item.category || 'other'; (grouped[cat] = grouped[cat] || []).push(r); });
+ h += Object.entries(grouped).map(([cat, rs]) => '<div class="shop-category"><div class="shop-cat-label">'
+  + escapeHtml(stText(cat).charAt(0).toUpperCase() + stText(cat).slice(1)) + '</div>' + rs.map(r => stRowHtml(list, r, false)).join('') + '</div>').join('');
+ if (shown && hidden.length) {
+  h += '<div class="shop-category"><div class="shop-cat-label">In your pantry</div>' + hidden.map(r => stRowHtml(list, r, true)).join('') + '</div>';
+ }
+ return h || '<div class="empty-state"><div class="es">Everything on this list is in your pantry.</div></div>';
+}
+
 // ── SHOPPING LISTS ────────────────────────────────────────────────────────────
 async function loadShoppingLists() {
  const r = await API('/shopping-list');
@@ -3563,6 +3787,8 @@ function renderShoppingList(list, targetId) {
  // Stored text keeps < > and backticks as entities; decode, then escape on the way out.
  const shopText = (s) => String(s == null ? '' : s).replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&#96;/g, '`');
  if (!items.length) { el.innerHTML = '<div class="empty-state"><div class="es">No items in this list.</div></div>'; return; }
+ const rv = typeof stViewFor === 'function' ? stViewFor(list) : null;
+ if (rv) { el.innerHTML = stListHtml(list, rv); return; }
  const grouped = {};
  items.forEach(item => {
  const cat = item.category || 'other';
@@ -3586,10 +3812,11 @@ function renderShoppingLists(lists, targetId) {
  if (!el) return;
  const notice = ggImportNotice();
  if (!lists.length) {
- el.innerHTML = notice + `<div class="empty-state"><div class="ei">🛒</div><div class="et">No shopping lists yet</div><div class="es">Generate a meal plan first - we'll build the ingredient list.</div><div style="display:flex;gap:8px;justify-content:center;flex-wrap:wrap"><button class="btn btn-green ea" onclick="nav('meal-plans')">Build meal plan →</button><button class="btn btn-ghost2 ea" onclick="openModal('modal-manual-list')">+ Manual list</button></div></div>`;
+ el.innerHTML = notice + stPanelHtml(targetId, lists) + `<div class="empty-state"><div class="ei">🛒</div><div class="et">No shopping lists yet</div><div class="es">Generate a meal plan first - we'll build the ingredient list.</div><div style="display:flex;gap:8px;justify-content:center;flex-wrap:wrap"><button class="btn btn-green ea" onclick="nav('meal-plans')">Build meal plan →</button><button class="btn btn-ghost2 ea" onclick="openModal('modal-manual-list')">+ Manual list</button></div></div>`;
+ stEnsureViews(lists);
  return;
  }
- el.innerHTML = notice + lists.map(list => `
+ el.innerHTML = notice + stPanelHtml(targetId, lists) + lists.map(list => `
  <div class="card" style="margin-bottom:14px">
  <div class="card-header">
  <span class="card-title">${escapeHtml(shopText(list.name))}</span>
@@ -3601,6 +3828,7 @@ function renderShoppingLists(lists, targetId) {
  <div class="card-body" id="${targetId}-sl-${list.id}"></div>
  </div>`).join('');
  lists.forEach(list => renderShoppingList(list, targetId+'-sl-'+list.id));
+ stEnsureViews(lists);
 }
 
 async function toggleShopItem(listId, itemIdx) {

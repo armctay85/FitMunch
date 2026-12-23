@@ -201,6 +201,7 @@ module.exports = {
     '**/test_bolton2_coach_brief.js',
     '**/test_bolton2_coach_polish.js',
     '**/test_bolton5_price_memory.js',
+    '**/test_bolton5_spend_target.js',
   ],
   testPathIgnorePatterns: ['/node_modules/', '/dist/'],
   collectCoverage: true,
