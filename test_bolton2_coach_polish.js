@@ -140,7 +140,14 @@ describe('PR 301 S2: share page lockup', () => {
     const lockup = '<a class="fm-brand" href="/" aria-label="FitMunch"><img src="/assets/logo.svg" alt="" width="32" height="32"/>Fit<span>Munch</span></a>';
     for (const html of [renderSharePage({ coachName: 'Sam Coach' }), renderSharePage({})]) {
       expect(html).toContain(lockup);
-      expect(html).toContain('.fm-brand{display:inline-flex;align-items:center;gap:10px');
+      expect(html).toContain('.fm-brand{display:inline-flex;align-items:center;gap:0;');
+      // EQA M-1: no flex gap between the "Fit" text and <span>Munch</span>; the logo carries the spacing.
+      const brandRule = (html.match(/\.fm-brand\{[^}]*\}/) || [''])[0];
+      const gap = (brandRule.match(/(?:^|[;{])gap:([^;}]*)/) || [])[1];
+      expect(gap === undefined || /^0[a-z%]*$/.test(gap.trim())).toBe(true);
+      expect(brandRule).not.toMatch(/column-gap:(?!0)/);
+      expect(html).toMatch(/\.fm-brand img\{[^}]*margin-right:10px/);
+      expect(html).toContain('/>Fit<span>Munch</span></a>');
       expect(html).toContain('#4ade80');
       expect(html).not.toMatch(/https?:\/\/[^"']*logo/);
     }
