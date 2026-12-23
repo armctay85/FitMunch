@@ -1136,6 +1136,7 @@ input{border-radius:12px;min-height:48px}
  let token = '';
  try { token = new URLSearchParams(window.location.search).get('invite') || ''; } catch (e) { token = ''; }
  if (!token || token.length > 200) return;
+ const startHash = window.location.hash || ''; // the verify fragment is stripped before the lookup returns
  fetch('/api/clients/invite/' + encodeURIComponent(token))
  .then(function (r) { return r.ok ? r.json() : null; })
  .then(function (j) {
@@ -1156,6 +1157,9 @@ input{border-radius:12px;min-height:48px}
   img.hidden = false;
  }
  wrap.hidden = false;
+ // A valid invite is almost always a new client: default to Create Account unless the
+ // user asked for sign in, forgot or reset, or a reset or verify fragment is active.
+ if (!resetToken && !/^#(login|forgot|reset|verify)(=|&|$)/.test(startHash)) showTab('register');
  })
  .catch(function () {});
  })();

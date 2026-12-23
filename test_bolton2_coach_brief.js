@@ -10,6 +10,8 @@ const request = require('supertest');
 const { Pool } = require('pg');
 
 process.env.DATABASE_URL = 'postgres://test:test@localhost:5432/test';
+// The brief fails closed without a signed unsubscribe URL, which needs JWT_SECRET.
+process.env.JWT_SECRET = process.env.JWT_SECRET || 'test-jwt-secret';
 
 const app = require('./server.js');
 const emailApi = require('./server/email.js');
@@ -152,7 +154,7 @@ describe('coach weekly brief', () => {
         { ...db.clients[1], ...m2 },
       ],
     });
-    expect(built.text).toContain(`Days logged, last 7: ${m1.compliance_7d}%`);
+    expect(built.text).toContain(`Days logged, last 7: ${Math.round(m1.compliance_7d * 7 / 100)} of 7 days`);
     expect(built.text).toContain(`Log streak: ${m1.log_streak} ${m1.log_streak === 1 ? 'day' : 'days'}`);
     expect(built.text).toContain('Calorie trend: No data');
     expect(built.text).toContain('Last logged: No logs yet');

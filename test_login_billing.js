@@ -7,9 +7,10 @@ const request = require('supertest');
 const app = require('./server');
 
 // public/login.html at main 8d486f9 (PR 270) plus the existing-account ?invite= login fix,
-// plus the Bolt-On 2 PR A branded invite header (?invite= practice name, accent and logo).
+// plus the Bolt-On 2 PR A branded invite header (?invite= practice name, accent and logo),
+// plus the Bolt-On 2 polish: a valid ?invite= opens the Create Account tab.
 // The card-update page is a separate file, so this one stays pinned to that.
-const MAIN_LOGIN_SHA = 'c0296ed39ab9681f7ab4d195f0824252dc7aeab4300945cd3821587441d3acd8';
+const MAIN_LOGIN_SHA = '9df8d7d2ecea92df5041b9602d51d51a29ea2ac57ee6e3b77db9ebf8d2446897';
 
 function sha256(buf) {
   return crypto.createHash('sha256').update(buf).digest('hex');
