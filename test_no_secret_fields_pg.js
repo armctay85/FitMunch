@@ -156,7 +156,15 @@ maybe('no secret fields in any /api response (real Postgres)', () => {
     expect(Object.keys(r.body.user).sort()).toEqual([...PUBLIC_USER_FIELDS, 'subscriptionTier'].sort());
     expect(r.body.user).toMatchObject({ id: CLIENT, name: 'Casey Client', email: 'client@example.test', subscriptionTier: 'pro' });
     expect(r.body.profile.targetCalories).toBe(2100);
-    expect(r.body.pt).toEqual({ name: 'Pat Trainer', email: 'pt@example.test' });
+    expect(r.body.pt).toEqual({
+      name: 'Pat Trainer',
+      email: 'pt@example.test',
+      shareRef: expect.stringMatching(/^[A-Za-z0-9_-]{22}\.[A-Za-z0-9_-]{16}$/),
+    });
+    // The share ref is opaque: no raw coach id, email or name.
+    expect(r.body.pt.shareRef).not.toMatch(/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/i);
+    expect(r.body.pt.shareRef).not.toContain('@');
+    expect(r.body.pt.shareRef.toLowerCase()).not.toContain(PT.replace(/-/g, ''));
   });
 
   it('clients/:clientId gives the trainer an allowlisted client', async () => {
