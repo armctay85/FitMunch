@@ -180,7 +180,7 @@ describe('price memory reads', () => {
     await pm.recordReceiptItemPrices(require('./server/storage.js').__profileTx.pool, { userId: USER_ID, lines, receiptDate: '2026-11-01' });
     await pm.recordReceiptItemPrices(require('./server/storage.js').__profileTx.pool, { userId: USER_ID, lines: [{ ...lines[0], price: 11 }], receiptDate: '2026-12-01' });
     const res = await request(app).get('/api/price-memory?items=Chicken%20breasts,%20nothing').set(auth).expect(200);
-    expect(res.body.prices).toEqual([{ itemKey: 'chicken breast', itemName: 'Chicken breast', priceCents: 1100, receiptDate: '2026-12-01' }]);
+    expect(res.body.prices).toEqual([{ itemKey: 'chicken breast', itemName: 'Chicken breast', priceCents: 1100, receiptDate: '2026-12-01', scanDate: '2026-12-01', scanDateLabel: 'Scan date: 1 Dec 2026' }]);
   });
 
   it('keeps a bad receiptDate from being stored as given', async () => {
