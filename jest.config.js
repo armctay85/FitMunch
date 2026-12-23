@@ -18,6 +18,7 @@ module.exports = {
     '**/test_receipt_lines.js',
     '**/test_app_store_copy.js',
 
+    '**/test_bolton2_coach_referral.js',
     '**/test_coach_context.js',
     '**/test_coach_filtered_ai.js',
 
