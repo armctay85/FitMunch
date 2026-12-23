@@ -219,6 +219,10 @@ describe('email content', () => {
     expect(build('day1', "Siobhan O'Brien").bodyText).toContain("Hi Siobhan,");
     expect(build('day1', "O'Brien Smith").bodyText).toContain("Hi O'Brien,");
     expect(build('day1', 'Sam Smith').bodyText).toContain('Hi Sam,');
+    expect(build('day1', "O'Brien").bodyText).toContain("Hi O'Brien,");
+    expect(build('day1', "'Sam'").bodyText).toContain("Hi 'Sam',");
+    expect(build('day1', '<script>alert(1)</script>').bodyText).toMatch(/^Hi,$/m);
+    expect(build('day1', "O'Brien").bodyHtml).toContain('O&#39;Brien');
     const long = 'A'.repeat(60);
     const b = build('day1', `${long} Smith`);
     expect(b.bodyText).toContain(`Hi ${'A'.repeat(40)},`);
