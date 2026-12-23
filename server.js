@@ -401,6 +401,21 @@ app.get('/api/cron/trial-reminders', async (req, res) => {
   return res.json({ ...trial, retention, onboarding });
 });
 
+// Weekly coach brief. Dry run only: builds and records, never sends.
+app.get('/api/cron/coach-briefs', async (req, res) => {
+  const { cronAuthStatus } = require('./lib/cron-auth');
+  const auth = cronAuthStatus(req.headers.authorization);
+  if (auth === 503) return res.status(503).json({ error: 'Cron is not configured' });
+  if (auth !== 200) return res.status(401).json({ error: 'Unauthorised' });
+  try {
+    const summary = await require('./lib/coach-weekly-brief').runCoachWeeklyBriefs();
+    return res.json({ ...summary, dryRun: true, sent: 0 });
+  } catch (err) {
+    console.error('[coach-briefs] failed', webhookHandlerErrorLabel(err));
+    return res.status(500).json({ error: 'unavailable' });
+  }
+});
+
 // Add API router before auth middleware
 const apiRouter = require('./api_server');
 app.use('/api', apiRouter);

@@ -6,16 +6,17 @@ const path = require('path');
 const request = require('supertest');
 const app = require('./server');
 
-// public/login.html at main 8d486f9 (PR 270) plus the existing-account ?invite= login fix.
-// The card-update page is a separate file, so this one stays byte-identical to that.
-const MAIN_LOGIN_SHA = '95b060aa1c45d9823542148c1ce5596bcf94a2f625b1562773631145254cb4b3';
+// public/login.html at main 8d486f9 (PR 270) plus the existing-account ?invite= login fix,
+// plus the Bolt-On 2 PR A branded invite header (?invite= practice name, accent and logo).
+// The card-update page is a separate file, so this one stays pinned to that.
+const MAIN_LOGIN_SHA = 'c0296ed39ab9681f7ab4d195f0824252dc7aeab4300945cd3821587441d3acd8';
 
 function sha256(buf) {
   return crypto.createHash('sha256').update(buf).digest('hex');
 }
 
 describe('card update sign-in is a static page', () => {
-  it('public/login.html is byte-identical to main 8d486f9', () => {
+  it('public/login.html matches the pinned Bolt-On 2 PR A hash', () => {
     const local = fs.readFileSync(path.join(__dirname, 'public/login.html'));
     expect(sha256(local)).toBe(MAIN_LOGIN_SHA);
   });

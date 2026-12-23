@@ -113,6 +113,11 @@
  .logo-text { font-size: 1.5rem; font-weight: 800; color: var(--text); font-family: 'Bricolage Grotesque','Bricolage Grotesque Fallback',system-ui,sans-serif; letter-spacing: -.03em; }
  .logo-text span { color: var(--green); }
 
+ .invite-brand { display: flex; flex-direction: column; align-items: center; gap: 10px; margin: -8px 0 22px; text-align: center; }
+ .invite-brand[hidden], .invite-brand-logo[hidden] { display: none; }
+ .invite-brand-logo { width: 56px; height: 56px; object-fit: contain; border-radius: 8px; background: #fff; }
+ .invite-brand-pill { max-width: 100%; padding: 8px 14px; border: 1px solid var(--border); border-radius: 999px; font-size: .88rem; font-weight: 600; color: var(--text); overflow-wrap: anywhere; line-height: 1.35; }
+
  .tabs {
  display: flex; background: #0a1610; border-radius: 4px;
  padding: 4px; margin-bottom: 28px; border: 1px solid var(--border);
@@ -286,6 +291,11 @@ input{border-radius:12px;min-height:48px}
  <div class="logo">
  <img src="/assets/logo.svg" alt="FitMunch" width="44" height="44" style="flex-shrink:0;display:block"/>
  <div class="logo-text">Fit<span>Munch</span></div>
+ </div>
+
+ <div id="invite-brand" class="invite-brand" hidden>
+ <img id="invite-brand-logo" class="invite-brand-logo" alt="" width="56" height="56" hidden/>
+ <div id="invite-brand-pill" class="invite-brand-pill"><span id="invite-brand-text"></span></div>
  </div>
 
  <div id="premium-intent" style="margin-bottom:18px;padding:12px 14px;border:1px solid rgba(31,157,74,.35);background:rgba(31,157,74,.1);border-radius:4px">
@@ -1120,6 +1130,35 @@ input{border-radius:12px;min-height:48px}
  // Fragment #reset=TOKEN is the email link. Legacy ?reset= is stripped above.
  if (resetToken) showReset();
  else if (window.location.hash === '#forgot') showForgot();
+ // Branded coach invite header. Data is written with textContent only. The accent and
+ // logo are re-validated here and dropped if they do not match. Failure shows nothing extra.
+ (function brandInvite() {
+ let token = '';
+ try { token = new URLSearchParams(window.location.search).get('invite') || ''; } catch (e) { token = ''; }
+ if (!token || token.length > 200) return;
+ fetch('/api/clients/invite/' + encodeURIComponent(token))
+ .then(function (r) { return r.ok ? r.json() : null; })
+ .then(function (j) {
+ if (!j || j.valid !== true) return;
+ const b = j.branding && typeof j.branding === 'object' ? j.branding : null;
+ const name = (b && typeof b.practiceName === 'string' && b.practiceName.trim())
+  || (typeof j.ptName === 'string' && j.ptName.trim()) || 'your trainer';
+ const wrap = document.getElementById('invite-brand');
+ const pill = document.getElementById('invite-brand-pill');
+ document.getElementById('invite-brand-text').textContent = 'Invited by ' + name.slice(0, 80);
+ if (b && typeof b.accent === 'string' && /^#([0-9a-fA-F]{3}|[0-9a-fA-F]{6})$/.test(b.accent)) {
+  pill.style.borderColor = b.accent;
+  pill.style.borderWidth = '2px';
+ }
+ if (b && typeof b.logoDataUrl === 'string' && b.logoDataUrl.length < 480000 && /^data:image\/(png|jpeg|webp);base64,[A-Za-z0-9+/=]+$/.test(b.logoDataUrl)) {
+  const img = document.getElementById('invite-brand-logo');
+  img.src = b.logoDataUrl;
+  img.hidden = false;
+ }
+ wrap.hidden = false;
+ })
+ .catch(function () {});
+ })();
  // Fragment #verify=TOKEN is the welcome email's confirm link.
  (function confirmEmailFromLink() {
  let vt = '';
