@@ -203,15 +203,54 @@ describe('email content', () => {
     expect(`${d7.bodyHtml}\n${d7.bodyText}`).not.toMatch(/keep premium|keep all three/i);
   });
 
-  test('first name is HTML escaped', () => {
+  test('markup names greet with Hi, and never reach the HTML', () => {
     for (const step of ['day1', 'day7']) {
-      const b = build(step, '<script>alert(1)</script>');
-      expect(b.bodyHtml).not.toContain('<script>');
-      expect(b.bodyHtml).toContain('&lt;script&gt;');
+      for (const bad of ['<script>alert(1)</script>', '<b>Sam</b> Smith', 'Sam & Co', 'Sam"x', '{{name}}', 'Sam>']) {
+        const b = build(step, bad);
+        expect(b.bodyText).toMatch(/^Hi,$/m);
+        expect(b.bodyHtml).not.toContain('<script>');
+        expect(b.bodyHtml).not.toContain('<b>Sam');
+        expect(b.bodyHtml).not.toContain('{{name}}');
+      }
     }
-    const bold = build('day1', '<b>Sam</b> Smith');
-    expect(bold.bodyHtml).not.toContain('<b>Sam');
-    expect(bold.bodyHtml).toContain('&lt;b&gt;Sam&lt;/b&gt;');
+  });
+
+  test('normal names are unchanged and the first name is capped at 40 characters', () => {
+    expect(build('day1', "Siobhan O'Brien").bodyText).toContain("Hi Siobhan,");
+    expect(build('day1', "O'Brien Smith").bodyText).toContain("Hi O'Brien,");
+    expect(build('day1', 'Sam Smith').bodyText).toContain('Hi Sam,');
+    const long = 'A'.repeat(60);
+    const b = build('day1', `${long} Smith`);
+    expect(b.bodyText).toContain(`Hi ${'A'.repeat(40)},`);
+    expect(b.bodyText).not.toContain('A'.repeat(41));
+  });
+
+  test('HTML carries the visible clickable shopping and app links, footer intact', () => {
+    const d1 = build('day1', 'Sam');
+    const d7 = build('day7', 'Sam');
+    expect(d1.bodyHtml).toContain('<a href="https://www.fitmunch.com.au/app.html#shopping"');
+    expect(d1.bodyHtml).toContain('>https://www.fitmunch.com.au/app.html#shopping</a>');
+    expect(d7.bodyHtml).toContain('<a href="https://www.fitmunch.com.au/app.html"');
+    expect(d7.bodyHtml).toContain('>https://www.fitmunch.com.au/app.html</a>');
+    for (const b of [d1, d7]) {
+      expect(b.bodyHtml).toContain('Unsubscribe from these notes');
+      expect(b.bodyHtml.indexOf('Unsubscribe from these notes')).toBeGreaterThan(b.bodyHtml.indexOf('FitMunch support'));
+    }
+    expect(d1.bodyText).toContain('Shopping list: https://www.fitmunch.com.au/app.html#shopping');
+    expect(d7.bodyText).toContain('Open the app: https://www.fitmunch.com.au/app.html');
+  });
+
+  test('dry runs record dry_run and never block a later live claim', async () => {
+    onboarding.resetOnboardingForTests();
+    const row = { sendKey: `onboarding:day1:${ids.a}`, userId: ids.a, kind: 'onboarding_day1' };
+    expect(await onboarding.claimSendForTests(row)).toBe(true);
+    expect(onboarding.loggedSendForTests(row.sendKey).status).toBe('dry_run');
+    expect(await onboarding.claimSendForTests(row)).toBe(false);
+    const src = require('fs').readFileSync(require('path').join(__dirname, 'lib/onboarding-emails.js'), 'utf8');
+    expect(src).toContain("ON CONFLICT (send_key) DO UPDATE SET status = EXCLUDED.status");
+    expect(src).toContain("WHERE retention_nudge_sends.status = 'dry_run'");
+    expect(src).toContain("DELETE FROM retention_nudge_sends WHERE send_key = $1 AND status = $2");
+    expect(src).toMatch(/const DRY_RUN = true;/);
   });
 
   test('signed unsubscribe link and List-Unsubscribe headers are valid', () => {
