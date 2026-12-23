@@ -391,7 +391,14 @@ app.get('/api/cron/trial-reminders', async (req, res) => {
     console.error('[retention-nudges] failed', webhookHandlerErrorLabel(err));
     retention = { error: 'unavailable' };
   }
-  return res.json({ ...trial, retention });
+  let onboarding;
+  try {
+    onboarding = await require('./lib/onboarding-emails').runOnboardingEmails();
+  } catch (err) {
+    console.error('[onboarding-emails] failed', webhookHandlerErrorLabel(err));
+    onboarding = { error: 'unavailable' };
+  }
+  return res.json({ ...trial, retention, onboarding });
 });
 
 // Add API router before auth middleware
@@ -1701,6 +1708,7 @@ function setStripeForTests(next) {
   stripeEvents.resetStripeEventsForTests();
   require('./lib/guest-claim').resetGuestClaimsForTests();
   require('./lib/retention-nudges').resetRetentionForTests();
+  require('./lib/onboarding-emails').resetOnboardingForTests();
 }
 
 function setClaimResendObserverForTests(fn) {

@@ -752,6 +752,10 @@ input{border-radius:12px;min-height:48px}
    window.location.href = '/app.html#billing';
    return;
   }
+  if (!plan && urlParams.get('next') === 'shopping') {
+   window.location.href = '/app.html#shopping';
+   return;
+  }
   if (!plan) {
  window.location.href = '/app.html';
  return;

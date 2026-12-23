@@ -1626,9 +1626,21 @@ router.post('/shopping-list/generate', authMiddleware, async (req, res) => {
 });
 
 // GET /api/shopping-list — get all shopping lists for user
+// Shopping list text keeps literal < > and backticks as HTML entities (the app
+// decodes them before escaping), so typed markup shows as typed and cannot run.
+function entityNames(value, depth = 0) {
+  if (typeof value === 'string') return value.replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/\x60/g, '&#96;');
+  if (value == null || typeof value !== 'object') return value;
+  if (depth >= 12) return stripNames(value, depth);
+  if (Array.isArray(value)) return value.map((v) => entityNames(v, depth + 1));
+  const out = {};
+  for (const [k, v] of Object.entries(value)) out[k] = entityNames(v, depth + 1);
+  return out;
+}
+
 router.post('/shopping-list', authMiddleware, async (req, res) => {
   try {
-    const { name, items = [] } = stripNames(req.body || {});
+    const { name, items = [] } = stripNames(entityNames(req.body || {}));
     const result = await _pool.query(
       `INSERT INTO shopping_lists (user_id, name, items) VALUES ($1, $2, $3) RETURNING *`,
       [req.user.userId, name || 'My List', JSON.stringify(items)]
@@ -1656,7 +1668,7 @@ router.get('/shopping-list/:id', authMiddleware, async (req, res) => {
 // PATCH /api/shopping-list/:id — update items (check/uncheck) or complete
 router.patch('/shopping-list/:id', authMiddleware, async (req, res) => {
   try {
-    const { items, completed } = stripNames(req.body || {});
+    const { items, completed } = stripNames(entityNames(req.body || {}));
     const sets = [];
     const vals = [];
     let i = 1;
@@ -3019,6 +3031,7 @@ router.get('/portal/me', authMiddleware, async (req, res) => {
       _pool.query('SELECT * FROM favourites WHERE user_id=$1 ORDER BY created_at DESC', [userId]),
       _pool.query("SELECT u.name, u.email FROM pt_clients pc JOIN users u ON u.id=pc.pt_id WHERE pc.client_id=$1 AND COALESCE(pc.status,'active')='active' ORDER BY pc.joined_at DESC NULLS LAST LIMIT 1", [userId]),
     ]);
+    if (!user) return res.status(401).json({ success: false, error: 'User not found.' });
     const mealAssignment = assigned.rows.find(r => r.plan_type === 'meal');
     // An assignment still wins. The own-program read is the same user id, never another user's row.
     const workoutPlan = assigned.rows.find(r => r.plan_type === 'workout') || ownWorkout.rows[0] || null;

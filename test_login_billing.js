@@ -8,7 +8,7 @@ const app = require('./server');
 
 // public/login.html at main 8d486f9 (PR 270) plus the existing-account ?invite= login fix.
 // The card-update page is a separate file, so this one stays byte-identical to that.
-const MAIN_LOGIN_SHA = 'cb4d21942e2e458653e367551f6d9db91359fbe88b97d82aac68c742068f1094';
+const MAIN_LOGIN_SHA = '95b060aa1c45d9823542148c1ce5596bcf94a2f625b1562773631145254cb4b3';
 
 function sha256(buf) {
   return crypto.createHash('sha256').update(buf).digest('hex');

@@ -31,8 +31,10 @@ function cron(auth) {
 
 const EMPTY_RETENTION = { dryRun: true, checked: 0, queued: 0, skipped: 0, sent: 0 };
 
+const EMPTY_ONBOARDING = { dryRun: true, checked: 0, queued: 0, skipped: 0, sent: 0 };
+
 function withRetention(trial) {
-  return { ...trial, retention: EMPTY_RETENTION };
+  return { ...trial, retention: EMPTY_RETENTION, onboarding: EMPTY_ONBOARDING };
 }
 
 function postEvent(event) {

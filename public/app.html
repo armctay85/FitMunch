@@ -379,6 +379,8 @@ body{font-family:'Literata','Literata Fallback',Georgia,serif;background:var(--p
 @media (max-width: 900px){
  .receipt-layout{grid-template-columns:1fr}
  .quick-actions{grid-template-columns:repeat(2,1fr)}
+ /* Five visible tiles (coach tile hidden): let the last one span both columns. */
+ .quick-actions:has(#home-coach-action[style*="display:none"]) #home-shopping-action{grid-column:1/-1}
 }
 @media (max-width: 767px) {
  /* iOS Safari zooms on focus when a field is under 16px. */
@@ -550,7 +552,21 @@ html.fm-guest #app-gate{align-items:flex-start;min-height:100vh;padding:24px 16p
 #app-gate .fr-path a{display:flex;align-items:center;justify-content:center;min-height:48px;border-radius:4px;text-decoration:none;font-weight:700;line-height:1.2}
 #app-gate .fr-trial{background:#15803d;color:#fff}
 #app-gate .fr-free{background:#fff;color:#11180f;border:1px solid var(--line)}
+#app-gate .fr-grocery a{display:inline-flex;align-items:center;min-height:44px}
 #app-gate .fr-signin{display:inline;background:none;border:0;padding:0;color:#166534;font-weight:700;line-height:1.4;min-height:44px;cursor:pointer;font:inherit}
+#app-gate .gg-controls{display:grid;grid-template-columns:repeat(auto-fit,minmax(120px,1fr));gap:0 12px;margin-bottom:8px}
+#app-gate .gg-controls div{min-width:0}
+#app-gate .gg-aisle{font-size:.78rem;font-weight:800;text-transform:uppercase;letter-spacing:.04em;color:#166534;margin:16px 0 4px;padding-top:8px;border-top:1px solid #e4ebe4}
+#app-gate .fr-card .gg-item{display:flex;align-items:center;gap:12px;min-height:44px;margin:0;padding:4px 0;font-size:1rem;font-weight:500;color:var(--ink);cursor:pointer}
+#app-gate .gg-item input[type=checkbox]{flex:0 0 24px;width:24px;height:24px;min-height:24px;padding:0;margin:0;accent-color:#15803d}
+#app-gate .gg-item .gg-name{flex:1;min-width:0;overflow-wrap:anywhere}
+#app-gate .gg-item .gg-qty{flex:0 0 auto;color:#3f4a45;font-size:.85rem;text-align:right}
+#app-gate .gg-item.gg-done .gg-name,#app-gate .gg-item.gg-done .gg-qty{text-decoration:line-through;color:#6b7670}
+#app-gate .gg-count{font-weight:700;margin:8px 0}
+#app-gate .gg-add{display:flex;gap:8px;margin:12px 0}
+#app-gate .gg-add input{flex:1;width:auto;min-width:0}
+#app-gate .gg-add button{flex:0 0 auto;min-height:48px;padding:0 16px;border:1px solid var(--line);border-radius:4px;background:#fff;color:#11180f;font-weight:700;font-size:1rem;cursor:pointer}
+#app-gate .gg-links a{display:inline-flex;align-items:center;min-height:44px;color:#166534;font-weight:700}
 #app-gate .fr-week{margin-top:8px}
 #app-gate .fr-week li{margin:8px 0;line-height:1.4}
 .gate-card h1{font-family:'Bricolage Grotesque','Bricolage Grotesque Fallback',system-ui,sans-serif;font-size:1.35rem;font-weight:800;letter-spacing:-.03em;margin-bottom:8px}
@@ -673,6 +689,7 @@ html.fm-guest #app-gate{align-items:flex-start;min-height:100vh;padding:24px 16p
    <p id="fr-note"></p>
    <div id="fr-day"></div>
    <div id="fr-week" class="fr-week"></div>
+   <p id="fr-grocery" class="fr-grocery">Next comes your shopping list, built from this week. <a class="fr-signin" href="/app.html#shopping">See the grocery list</a></p>
    <div class="fr-paths">
     <section class="fr-path">
      <h2>Create a free account</h2>
@@ -687,6 +704,38 @@ html.fm-guest #app-gate{align-items:flex-start;min-height:100vh;padding:24px 16p
    </div>
    <p><button type="button" class="fr-signin" id="fr-back">Change my numbers</button></p>
    <p>Already have an account? <a class="fr-signin" href="/login.html">Sign in</a></p>
+  </div>
+  <div id="fr-guest-grocery" hidden>
+   <h1>Your grocery list</h1>
+   <p>Pick your goal and how long you are shopping for. Tick items off as you go. Nothing here needs an account.</p>
+   <div class="gg-controls">
+    <div><label for="gg-goal">Goal</label>
+     <select id="gg-goal">
+      <option value="lose">Lose fat</option>
+      <option value="maintain">Maintain</option>
+      <option value="build">Build muscle</option>
+      <option value="general">General fitness</option>
+     </select></div>
+    <div><label for="gg-days">Days</label>
+     <select id="gg-days"><option value="3">3 days</option><option value="5">5 days</option><option value="7" selected>7 days</option></select></div>
+    <div><label for="gg-people">People</label>
+     <select id="gg-people"><option value="1">1 person</option><option value="2">2 people</option><option value="3">3 people</option><option value="4">4 people</option></select></div>
+   </div>
+   <p id="gg-count" class="gg-count" aria-live="polite"></p>
+   <div id="gg-list"></div>
+   <form id="gg-add-form" class="gg-add" autocomplete="off">
+    <input id="gg-add-input" type="text" maxlength="60" placeholder="Add your own item" aria-label="Add your own item"/>
+    <button type="submit" id="gg-add-btn">Add item</button>
+   </form>
+   <div class="fr-paths">
+    <section class="fr-path">
+     <h2>Keep this list</h2>
+     <p>Saved on this device until you create a free account. A free account keeps your lists across devices and builds lists from your meal plan.</p>
+     <a class="fr-free" id="gg-register" href="/login.html?next=shopping#register">Create a free account to save this list</a>
+    </section>
+   </div>
+   <p class="gg-links"><a id="gg-signin" href="/login.html?next=shopping">Sign in</a></p>
+   <p class="gg-links"><a id="gg-first-week" href="/app.html">Build your first week</a></p>
   </div>
  </div>
 </div>
@@ -1275,6 +1324,7 @@ html.fm-guest #app-gate{align-items:flex-start;min-height:100vh;padding:24px 16p
  <button class="quick-action" onclick="nav('receipt-scanner')"><div class="qi">📸</div><div class="ql">Scan receipt</div></button>
  <button class="quick-action" onclick="nav('ai-coach')"><div class="qi">🤖</div><div class="ql">Ask coach</div></button>
  <button class="quick-action" onclick="nav('meal-plans')"><div class="qi">🧠</div><div class="ql">Meal plan</div></button>
+ <button class="quick-action" id="home-shopping-action" onclick="nav(S.role === 'client' ? 'portal-shopping' : 'shopping-lists')"><div class="qi">🛒</div><div class="ql">Shopping list</div></button>
  <button class="quick-action" id="home-coach-action" style="display:none" onclick="location.href='/coach'"><div class="qi">📋</div><div class="ql">Client plan</div></button>
  </div>
 
@@ -1522,8 +1572,10 @@ html.fm-guest #app-gate{align-items:flex-start;min-height:100vh;padding:24px 16p
 <!-- ══ CLIENT: SHOPPING LIST ══ -->
 <div class="view" id="view-portal-shopping">
  <div class="view-header">
- <div><div class="view-title">Shopping List</div><div class="view-sub">Generated from your assigned meal plan.</div></div>
+ <div><div class="view-title">Shopping List</div><div class="view-sub">Generated from your meal plan.</div></div>
  <div class="view-actions">
+ <button class="btn btn-ghost2 btn-sm" id="portal-sl-from-plan" onclick="nav('meal-plans')">+ From meal plan</button>
+ <button class="btn btn-green btn-sm" id="portal-sl-manual" onclick="openModal('modal-manual-list')">+ Manual list</button>
  </div>
  </div>
  <div class="scroll-body" id="portal-shopping-body">
@@ -2248,6 +2300,150 @@ function bindFirstRun() {
   setTimeout(focusGoal, 0);
  }
 }
+// ── GUEST GROCERY LIST (signed out, /app.html#shopping) ─────────────────────
+const GG_KEY = 'fm_guest_grocery';
+const GG_GOALS = ['lose', 'maintain', 'build', 'general'];
+// [aisle, name, unit, per person per day for [lose, maintain, build, general]]
+const GG_ITEMS = [
+ ['Produce', 'Bananas', 'x', [1, 1, 1, 1]],
+ ['Produce', 'Baby spinach', 'g', [60, 40, 40, 50]],
+ ['Produce', 'Broccoli', 'g', [100, 80, 80, 80]],
+ ['Produce', 'Carrots', 'g', [80, 80, 80, 80]],
+ ['Produce', 'Tomatoes', 'g', [80, 80, 80, 80]],
+ ['Produce', 'Sweet potato', 'g', [60, 100, 150, 100]],
+ ['Produce', 'Mixed berries', 'g', [50, 30, 30, 50]],
+ ['Meat and seafood', 'Chicken breast', 'g', [140, 120, 180, 120]],
+ ['Meat and seafood', 'Lean beef mince', 'g', [50, 60, 100, 60]],
+ ['Meat and seafood', 'Salmon fillets', 'g', [60, 50, 60, 60]],
+ ['Dairy and eggs', 'Eggs', 'x', [1, 1, 2, 1]],
+ ['Dairy and eggs', 'Greek yoghurt', 'g', [150, 100, 150, 100]],
+ ['Dairy and eggs', 'Milk', 'ml', [200, 250, 400, 250]],
+ ['Bakery', 'Wholegrain bread', 'slices', [2, 2, 4, 2]],
+ ['Bakery', 'Wholemeal wraps', 'x', [0.5, 0.5, 1, 0.5]],
+ ['Pantry', 'Rolled oats', 'g', [30, 40, 60, 40]],
+ ['Pantry', 'Brown rice', 'g', [40, 60, 100, 60]],
+ ['Pantry', 'Canned chickpeas', 'tins', [0.2, 0.2, 0.3, 0.2]],
+ ['Pantry', 'Peanut butter', 'g', [10, 15, 25, 15]],
+ ['Pantry', 'Olive oil', 'ml', [5, 5, 8, 5]],
+];
+let ggState = null;
+function ggDefaults() { return { goal: 'maintain', days: 7, people: 1, ticked: {}, custom: [] }; }
+function ggLoad() {
+ const base = ggDefaults();
+ try {
+  const raw = JSON.parse(localStorage.getItem(GG_KEY) || 'null');
+  if (raw && typeof raw === 'object') {
+   if (GG_GOALS.includes(raw.goal)) base.goal = raw.goal;
+   if ([3, 5, 7].includes(Number(raw.days))) base.days = Number(raw.days);
+   if ([1, 2, 3, 4].includes(Number(raw.people))) base.people = Number(raw.people);
+   if (raw.ticked && typeof raw.ticked === 'object') {
+    Object.keys(raw.ticked).forEach((k) => { if (raw.ticked[k] === true) base.ticked[String(k).slice(0, 120)] = true; });
+   }
+   if (Array.isArray(raw.custom)) {
+    base.custom = raw.custom.slice(0, 30).map((c) => String((c && c.name) || '').trim().slice(0, 60)).filter(Boolean).map((name) => ({ name }));
+   }
+  }
+ } catch (_) {}
+ return base;
+}
+function ggSave() { try { localStorage.setItem(GG_KEY, JSON.stringify(ggState)); } catch (_) {} }
+function ggQty(unit, amount) {
+ if (unit === 'g') {
+  const g = Math.max(50, Math.round(amount / 50) * 50);
+  return g >= 1000 ? parseFloat((g / 1000).toFixed(2)) + ' kg' : g + ' g';
+ }
+ if (unit === 'ml') {
+  const ml = Math.max(50, Math.round(amount / 50) * 50);
+  return ml >= 1000 ? parseFloat((ml / 1000).toFixed(2)) + ' L' : ml + ' ml';
+ }
+ const n = Math.max(1, Math.ceil(amount - 1e-9));
+ return unit === 'x' ? n + '' : n + ' ' + unit;
+}
+function ggRows() {
+ const gi = GG_GOALS.indexOf(ggState.goal);
+ const scale = ggState.days * ggState.people;
+ const rows = GG_ITEMS.map((it) => ({ aisle: it[0], name: it[1], qty: ggQty(it[2], it[3][gi] * scale) }));
+ ggState.custom.forEach((c) => rows.push({ aisle: 'Your items', name: c.name, qty: '' }));
+ return rows;
+}
+function ggRender() {
+ const list = document.getElementById('gg-list');
+ if (!list || !ggState) return;
+ const rows = ggRows();
+ let html = '';
+ let lastAisle = '';
+ let done = 0;
+ rows.forEach((r) => {
+  const key = r.aisle + '|' + r.name;
+  const on = ggState.ticked[key] === true;
+  if (on) done += 1;
+  if (r.aisle !== lastAisle) { html += '<div class="gg-aisle">' + escapeHtml(r.aisle) + '</div>'; lastAisle = r.aisle; }
+  html += '<label class="gg-item' + (on ? ' gg-done' : '') + '"><input type="checkbox" data-gg-key="' + escapeHtml(key) + '"' + (on ? ' checked' : '') + '/>'
+   + '<span class="gg-name">' + escapeHtml(r.name) + '</span><span class="gg-qty">' + escapeHtml(r.qty) + '</span></label>';
+ });
+ list.innerHTML = html;
+ const count = document.getElementById('gg-count');
+ if (count) count.textContent = done + ' of ' + rows.length + ' ticked';
+}
+function ggSyncControls() {
+ document.getElementById('gg-goal').value = ggState.goal;
+ document.getElementById('gg-days').value = String(ggState.days);
+ document.getElementById('gg-people').value = String(ggState.people);
+}
+function ggBind() {
+ const root = document.getElementById('fr-guest-grocery');
+ if (!root || root.dataset.bound) return;
+ root.dataset.bound = '1';
+ const onControl = () => {
+  ggState.goal = document.getElementById('gg-goal').value;
+  ggState.days = Number(document.getElementById('gg-days').value);
+  ggState.people = Number(document.getElementById('gg-people').value);
+  ggSave();
+  ggRender();
+ };
+ ['gg-goal', 'gg-days', 'gg-people'].forEach((id) => document.getElementById(id).addEventListener('change', onControl));
+ document.getElementById('gg-list').addEventListener('change', (ev) => {
+  const box = ev.target;
+  if (!box || !box.dataset || !box.dataset.ggKey) return;
+  if (box.checked) ggState.ticked[box.dataset.ggKey] = true; else delete ggState.ticked[box.dataset.ggKey];
+  ggSave();
+  ggRender();
+ });
+ document.getElementById('gg-add-form').addEventListener('submit', (ev) => {
+  ev.preventDefault();
+  const input = document.getElementById('gg-add-input');
+  const name = String(input.value || '').trim().slice(0, 60);
+  if (!name || ggState.custom.length >= 30) return;
+  if (!ggState.custom.some((c) => c.name.toLowerCase() === name.toLowerCase())) ggState.custom.push({ name });
+  input.value = '';
+  ggSave();
+  ggRender();
+ });
+}
+function ggShow(on) {
+ const panel = document.getElementById('fr-guest-grocery');
+ const step1 = document.getElementById('fr-step-1');
+ const step2 = document.getElementById('fr-step-2');
+ if (!panel) return;
+ if (on) {
+  if (!ggState) ggState = ggLoad();
+  ggBind();
+  ggSyncControls();
+  ggRender();
+  panel.dataset.hadStep2 = step2 && !step2.hidden ? '1' : '';
+  if (step1) step1.hidden = true;
+  if (step2) step2.hidden = true;
+  panel.hidden = false;
+ } else if (!panel.hidden) {
+  panel.hidden = true;
+  if (panel.dataset.hadStep2) { if (step2) step2.hidden = false; } else if (step1) step1.hidden = false;
+ }
+}
+function initGuestGrocery() {
+ if (S.token) return;
+ ggShow(location.hash === '#shopping');
+ window.addEventListener('hashchange', () => { if (!S.token) ggShow(location.hash === '#shopping'); });
+}
 function trialEndPhrase(iso) {
  const date = new Date(iso);
  if (!iso || Number.isNaN(date.getTime())) return '';
@@ -2370,7 +2566,7 @@ function tokenRoleHint(token) {
 async function boot() {
  if (!S.token) {
   if (location.hash === '#billing') window.location.replace('/login.html?next=billing');
-  else bindFirstRun();
+  else { bindFirstRun(); initGuestGrocery(); }
   return;
  }
  try {
@@ -2442,6 +2638,8 @@ async function boot() {
  applyTrainerNav(S.role === 'pt');
  setupPT();
  }
+ // A guest grocery list from before sign-up is saved into the account first, so the deep link shows it.
+ try { await importGuestGrocery(); } catch (_) {}
  // Deep link: /app.html#shopping opens the shopping list.
  if (location.hash === '#shopping') setTimeout(() => nav(S.role === 'client' ? 'portal-shopping' : 'shopping-lists'), 0);
  if (location.hash === '#billing') setTimeout(() => nav('billing'), 0);
@@ -3273,17 +3471,97 @@ async function saveExercises() {
  }
 }
 
+// ── GUEST LIST IMPORT (signed-in boot) ──────────────────────────────────────
+// The signed-out list is saved into the account once, so sign-up does not orphan it.
+const GG_IMPORT_NAME = 'My grocery list';
+const GG_PENDING_MS = 120000;
+let ggImportRun = null;
+function ggImportKey() { return 'fm_guest_grocery_import:' + (S.user && S.user.id != null ? S.user.id : 'anon'); }
+function ggHasSaved() {
+ try {
+  const raw = JSON.parse(localStorage.getItem(GG_KEY) || 'null');
+  return !!raw && typeof raw === 'object' && !Array.isArray(raw);
+ } catch (_) { return false; }
+}
+function ggImportItems() {
+ const prev = ggState;
+ ggState = ggLoad();
+ try {
+  return ggRows().map((r) => ({ name: r.name, qty: r.qty, unit: '', category: r.aisle, checked: ggState.ticked[r.aisle + '|' + r.name] === true }));
+ } finally { ggState = prev; }
+}
+function shopText(s) {
+ return String(s == null ? '' : s).replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&#96;/g, '`');
+}
+function ggSameItems(a, b) {
+ if (!Array.isArray(a) || !Array.isArray(b) || a.length !== b.length) return false;
+ return a.every((x, i) => shopText(x && x.name) === shopText(b[i].name) && !!(x && x.checked) === !!b[i].checked);
+}
+async function importGuestGrocery() {
+ if (!S.token || !S.user || !ggHasSaved()) return false;
+ if (ggImportRun) return ggImportRun;
+ const key = ggImportKey();
+ const mark = localStorage.getItem(key) || '';
+ // A present guest key always means a list this account has not imported yet (success removes it),
+ // so a 'done' mark must not block. The server-side duplicate check below prevents double saves.
+ if (mark.startsWith('pending:') && Date.now() - Number(mark.slice(8)) < GG_PENDING_MS) return false;
+ try { localStorage.setItem(key, 'pending:' + Date.now()); } catch (_) {}
+ ggImportRun = (async () => {
+  const items = ggImportItems();
+  try {
+   const existing = await API('/shopping-list');
+   if (!existing || !Array.isArray(existing.lists)) throw new Error('lists unavailable');
+   const dupe = existing.lists.some((l) => shopText(l.name) === GG_IMPORT_NAME && ggSameItems(l.items, items));
+   if (!dupe) {
+    const r = await API('/shopping-list', { method: 'POST', body: JSON.stringify({ name: GG_IMPORT_NAME, items }) });
+    if (!r || !r.success) throw new Error('save failed');
+   }
+   try { localStorage.setItem(key, 'done'); localStorage.removeItem(GG_KEY); } catch (_) {}
+   S.ggImportFailed = false;
+   const fresh = await API('/shopping-list');
+   if (fresh && Array.isArray(fresh.lists)) S.shoppingLists = fresh.lists;
+   ggRerenderShopping();
+   return true;
+  } catch (_) {
+   try { localStorage.removeItem(key); } catch (__) {}
+   S.ggImportFailed = true;
+   ggRerenderShopping();
+   return false;
+  } finally { ggImportRun = null; }
+ })();
+ return ggImportRun;
+}
+function ggRerenderShopping() {
+ renderShoppingLists(S.shoppingLists || [], 'shopping-lists-body');
+ if (currentView === 'portal-shopping') renderShoppingLists(S.shoppingLists || [], 'portal-shopping-body');
+}
+function ggImportNotice() {
+ if (!S.ggImportFailed || !ggHasSaved()) return '';
+ return '<div class="card" id="gg-import-failed" role="alert" style="margin-bottom:14px"><div class="card-body">We could not save your guest grocery list to your account yet. It is still on this device. '
+  + '<button class="btn btn-green btn-sm" id="gg-import-retry" onclick="ggImportRetry()">Retry</button></div></div>';
+}
+async function ggImportRetry() {
+ const btn = document.getElementById('gg-import-retry');
+ if (btn) btn.disabled = true;
+ const ok = await importGuestGrocery();
+ if (!ok && S.ggImportFailed) toast('Still could not save your list. Try again soon.', 'error');
+ else toast('Your grocery list is saved ✓');
+}
+
 // ── SHOPPING LISTS ────────────────────────────────────────────────────────────
 async function loadShoppingLists() {
  const r = await API('/shopping-list');
  S.shoppingLists = r.lists || [];
  renderShoppingLists(S.shoppingLists, 'shopping-lists-body');
+ if (currentView === 'portal-shopping') renderShoppingLists(S.shoppingLists, 'portal-shopping-body');
 }
 
 function renderShoppingList(list, targetId) {
  const el = document.getElementById(targetId);
  if (!el) return;
  const items = list.items || [];
+ // Stored text keeps < > and backticks as entities; decode, then escape on the way out.
+ const shopText = (s) => String(s == null ? '' : s).replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&#96;/g, '`');
  if (!items.length) { el.innerHTML = '<div class="empty-state"><div class="es">No items in this list.</div></div>'; return; }
  const grouped = {};
  items.forEach(item => {
@@ -3293,12 +3571,12 @@ function renderShoppingList(list, targetId) {
  });
  el.innerHTML = Object.entries(grouped).map(([cat, catItems]) => `
  <div class="shop-category">
- <div class="shop-cat-label">${escapeHtml(cat.charAt(0).toUpperCase()+cat.slice(1))}</div>
+ <div class="shop-cat-label">${escapeHtml(shopText(cat).charAt(0).toUpperCase()+shopText(cat).slice(1))}</div>
  ${catItems.map((item, i) => `
- <div class="shop-item ${item.checked?'checked':''}" id="si-${list.id}-${i}">
+ <div class="shop-item ${item.checked?'checked':''}">
  <div class="shop-cb ${item.checked?'checked':''}" onclick="toggleShopItem(${list.id},${i})">${item.checked?'✓':''}</div>
- <span class="shop-name">${escapeHtml(item.name)}</span>
- <span class="shop-qty">${escapeHtml(item.qty||'')} ${escapeHtml(item.unit||'')}</span>
+ <span class="shop-name">${escapeHtml(shopText(item.name))}</span>
+ <span class="shop-qty">${escapeHtml(shopText(item.qty||''))} ${escapeHtml(shopText(item.unit||''))}</span>
  </div>`).join('')}
  </div>`).join('');
 }
@@ -3306,36 +3584,39 @@ function renderShoppingList(list, targetId) {
 function renderShoppingLists(lists, targetId) {
  const el = document.getElementById(targetId);
  if (!el) return;
+ const notice = ggImportNotice();
  if (!lists.length) {
- el.innerHTML = `<div class="empty-state"><div class="ei">🛒</div><div class="et">No shopping lists yet</div><div class="es">Generate a meal plan first - we'll build the ingredient list.</div><button class="btn btn-green ea" onclick="nav('meal-plans')">Build meal plan →</button></div>`;
+ el.innerHTML = notice + `<div class="empty-state"><div class="ei">🛒</div><div class="et">No shopping lists yet</div><div class="es">Generate a meal plan first - we'll build the ingredient list.</div><div style="display:flex;gap:8px;justify-content:center;flex-wrap:wrap"><button class="btn btn-green ea" onclick="nav('meal-plans')">Build meal plan →</button><button class="btn btn-ghost2 ea" onclick="openModal('modal-manual-list')">+ Manual list</button></div></div>`;
  return;
  }
- el.innerHTML = lists.map(list => `
+ el.innerHTML = notice + lists.map(list => `
  <div class="card" style="margin-bottom:14px">
  <div class="card-header">
- <span class="card-title">${escapeHtml(list.name)}</span>
+ <span class="card-title">${escapeHtml(shopText(list.name))}</span>
  <div style="display:flex;gap:6px;align-items:center">
  ${list.completed ? '<span class="tag tag-green">Completed</span>' : ''}
  <button class="btn btn-ghost2 btn-sm" onclick="deleteShoppingList(${list.id})">✕</button>
  </div>
  </div>
- <div class="card-body" id="sl-${list.id}"></div>
+ <div class="card-body" id="${targetId}-sl-${list.id}"></div>
  </div>`).join('');
- lists.forEach(list => renderShoppingList(list, 'sl-'+list.id));
+ lists.forEach(list => renderShoppingList(list, targetId+'-sl-'+list.id));
 }
 
 async function toggleShopItem(listId, itemIdx) {
  const list = S.shoppingLists.find(l=>l.id===listId) || (S.portalData?.shoppingLists||[]).find(l=>l.id===listId);
  if (!list) return;
  list.items[itemIdx].checked = !list.items[itemIdx].checked;
- renderShoppingList(list, 'sl-'+listId);
+ ['shopping-lists-body', 'portal-shopping-body'].forEach(t => { if (document.getElementById(t+'-sl-'+listId)) renderShoppingList(list, t+'-sl-'+listId); });
  await API('/shopping-list/'+listId, { method:'PATCH', body: JSON.stringify({ items: list.items }) });
 }
 
 async function deleteShoppingList(id) {
  await API('/shopping-list/'+id, { method:'DELETE' });
  S.shoppingLists = S.shoppingLists.filter(l=>l.id!==id);
+ if (S.portalData && Array.isArray(S.portalData.shoppingLists)) S.portalData.shoppingLists = S.portalData.shoppingLists.filter(l=>l.id!==id);
  renderShoppingLists(S.shoppingLists, 'shopping-lists-body');
+ if (currentView === 'portal-shopping') renderShoppingLists(S.shoppingLists, 'portal-shopping-body');
 }
 
 async function generateShoppingList() {
@@ -3348,7 +3629,7 @@ async function generateShoppingList() {
 
 async function generateListFromPlan(planId) {
  const r = await API('/shopping-list/generate', { method:'POST', body: JSON.stringify({ mealPlanId: planId }) });
- if (r.success) { S.shoppingLists.unshift(r.list); nav('shopping-lists'); }
+ if (r.success) { S.shoppingLists.unshift(r.list); nav(S.role === 'client' ? 'portal-shopping' : 'shopping-lists'); }
 }
 
 // Populate generate modal plan select
@@ -3735,12 +4016,23 @@ async function renderPortalPlan() {
  el.innerHTML = planCards(saved, loadKind);
 }
 
-function renderPortalShopping() {
+async function renderPortalShopping() {
  const el = document.getElementById('portal-shopping-body');
- if (!S.portalData) { el.innerHTML = '<div style="text-align:center;padding:20px"><div class="loader"></div></div>'; return; }
- const lists = S.portalData.shoppingLists || [];
- renderShoppingLists(lists, 'portal-shopping-body');
- // Patch items toggle to work from portal data
+ if (!el) return;
+ const hadLists = Array.isArray(S.shoppingLists) && S.shoppingLists.length;
+ if (!hadLists) el.innerHTML = '<div style="text-align:center;padding:20px"><div class="loader"></div></div>';
+ // Fresh read so lists made after sign-in (manual or from a meal plan) show up.
+ try {
+  const r = await API('/shopping-list');
+  if (!r || !Array.isArray(r.lists)) throw new Error('bad shopping list response');
+  S.shoppingLists = r.lists;
+  if (currentView === 'portal-shopping') renderShoppingLists(S.shoppingLists, 'portal-shopping-body');
+  return;
+ } catch (_) {}
+ if (currentView !== 'portal-shopping') return;
+ if (!S.portalData) { el.innerHTML = '<div class="empty-state"><div class="es">We could not load your shopping lists. Try again in a moment.</div></div>'; return; }
+ S.shoppingLists = S.portalData.shoppingLists || [];
+ renderShoppingLists(S.shoppingLists, 'portal-shopping-body');
 }
 
 // ── MEAL LOGGING ──────────────────────────────────────────────────────────────
@@ -5773,9 +6065,9 @@ async function saveAiList() {
 
 async function saveManualList() {
  const name = document.getElementById('manual-list-name').value.trim() || 'My List';
- const raw = document.getElementById('manual-list-items').value.trim();
- if (!raw) { toast('Add at least one item', 'warn'); return; }
- const items = raw.split('\n').filter(Boolean).map(line => ({ name: line.trim(), qty:'1', category:'Other', checked: false }));
+ const lines = document.getElementById('manual-list-items').value.split('\n').map(line => line.trim()).filter(Boolean);
+ if (!lines.length) { toast('Add at least one item', 'warn'); return; }
+ const items = lines.map(line => ({ name: line, qty:'1', category:'Other', checked: false }));
  const r = await API('/shopping-list', { method:'POST', body: JSON.stringify({ name, items }) });
  closeModal('modal-manual-list');
  if (r.success) { toast('List created ✓'); S.shoppingLists.unshift(r.list); loadShoppingLists(); }
