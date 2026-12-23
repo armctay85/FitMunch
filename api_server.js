@@ -35,6 +35,8 @@ const { eq, and, desc, gte } = require('drizzle-orm');
 const { consentResponse, choiceFromSettings } = require('./lib/ai-data-consent');
 const { shoppingCategory } = require('./lib/grocery-aisle');
 const { loggedSydneyDays, mealsInReviewWindow, localDayEnd, sydneyDay } = require('./lib/review-window');
+const { computeClientMetrics, latestDate } = require('./lib/coach-roster-metrics');
+const { buildCoachingPrompts } = require('./lib/coach-prompts');
 const { Pool } = require('pg');
 const pgSsl = require('./lib/pg-ssl');
 const { sendApiError, publicClientError } = require('./lib/public-error');
@@ -1515,7 +1517,17 @@ router.get('/clients/:clientId', authMiddleware, requireTrainer, async (req, res
     const plans = await _pool.query(
       'SELECT * FROM plan_assignments WHERE client_id=$1 AND active=TRUE', [req.params.clientId]
     );
-    res.json({ success: true, client: publicUser(user), profile: publicProfile(profile), meals, workouts, progress, assignments: plans.rows });
+    // Same deterministic prompts as the roster row, from the meals and targets already loaded.
+    // last_logged uses the same held-meals fallback as the roster, so both views agree.
+    const now = new Date();
+    const weekMeals = mealsInReviewWindow(meals, now, 7);
+    const metrics = computeClientMetrics(
+      meals, { target_calories: profile && profile.targetCalories, target_protein: profile && profile.targetProtein }, now);
+    const lastLogRes = await _pool.query('SELECT MAX(date) AS last_logged FROM meal_logs WHERE user_id=$1', [req.params.clientId]);
+    const dbLastLogged = lastLogRes && lastLogRes.rows && lastLogRes.rows[0] ? lastLogRes.rows[0].last_logged : null;
+    const coaching_prompts = buildCoachingPrompts(
+      Object.assign({}, metrics, { meals_7d: weekMeals.length, last_logged: dbLastLogged || latestDate(meals.map((m) => m.date)) }), { now });
+    res.json({ success: true, client: publicUser(user), profile: publicProfile(profile), meals, workouts, progress, assignments: plans.rows, coaching_prompts });
   } catch (err) { sendApiError(res, err); }
 });
 

@@ -106,7 +106,7 @@ body{font-family:'Literata','Literata Fallback',Georgia,serif;background:var(--p
 .mv-green{color:var(--leaf2)}.mv-purple{color:var(--purple)}.mv-amber{color:var(--amber)}.mv-blue{color:var(--blue)}
 
 .client-row{
- display:flex;align-items:center;gap:12px;padding:12px 14px;
+ display:flex;align-items:center;flex-wrap:wrap;gap:12px;padding:12px 14px;
  border-bottom:1px dashed var(--line);cursor:pointer;transition:background .1s;
 }
 .client-row:last-child{border:none}
@@ -121,10 +121,18 @@ body{font-family:'Literata','Literata Fallback',Georgia,serif;background:var(--p
 .c-stat-v{font-size:.85rem;font-weight:600;color:var(--ink);line-height:1}
 .c-stat-l{font-size:.6rem;color:var(--mute2)}
 .c-macro .c-stat-v{white-space:nowrap}
+.c-prompts{flex:1 1 100%;min-width:0;display:flex;flex-wrap:wrap;gap:6px;padding-left:48px}
+.c-prompt{max-width:100%;min-width:0;overflow-wrap:anywhere;font-size:.68rem;line-height:1.35;color:#78350f;background:rgba(196,122,18,.10);border:1px solid rgba(196,122,18,.32);border-radius:8px;padding:3px 8px}
+.c-prompts-detail{padding-left:0}
 @media (max-width: 480px) {
  .client-row{flex-wrap:wrap}
+ .c-prompts{padding-left:0}
  .client-row .c-stats{flex:1 1 100%;margin-left:0;justify-content:flex-start;padding-left:68px}
  .client-row .c-stat{text-align:left}
+}
+@media (max-width: 480px) {
+ .detail-header{flex-wrap:wrap;gap:8px 10px;padding:12px 14px}
+ #detail-phase{width:auto;min-width:120px;flex:1}
 }
 .compliance-dot{width:8px;height:8px;border-radius:50%;flex-shrink:0}
 .comp-high{background:var(--green)}.comp-mid{background:var(--amber)}.comp-low{background:var(--red)}
@@ -2879,6 +2887,13 @@ function timeAgo(ts) {
  if (d===0) return 'Today'; if (d===1) return 'Yesterday'; return d+'d ago';
 }
 
+function renderPromptChips(prompts, extraClass) {
+ const list = Array.isArray(prompts) ? prompts.slice(0, 3) : [];
+ if (!list.length) return '';
+ const cls = 'c-prompts' + (extraClass ? ' ' + extraClass : '');
+ return '<div class="' + cls + '">' + list.map(p => '<span class="c-prompt">' + escapeHtml(String(p && p.message != null ? p.message : p)) + '</span>').join('') + '</div>';
+}
+
 function renderClientList(clients, targetId) {
  // Helpers live inside so this function runs standalone (tests extract its source).
  const rosterDate = (ts) => {
@@ -2912,6 +2927,13 @@ function renderClientList(clients, targetId) {
  if (words[c.kcal_trend]) parts.push(words[c.kcal_trend]);
  return parts.length ? '<div class="c-stat-s">' + parts.join(' · ') + '</div>' : '';
  };
+ // Shared chip markup lives in renderPromptChips; tests extract this function alone, so fall back to the same markup.
+ const rosterPrompts = (c) => {
+ if (typeof renderPromptChips === 'function') return renderPromptChips(c.coaching_prompts, '');
+ const list = Array.isArray(c.coaching_prompts) ? c.coaching_prompts.slice(0, 3) : [];
+ if (!list.length) return '';
+ return '<div class="c-prompts">' + list.map(p => '<span class="c-prompt">' + escapeHtml(String(p && p.message != null ? p.message : p)) + '</span>').join('') + '</div>';
+ };
  const el = document.getElementById(targetId);
  if (!clients.length) {
  el.innerHTML = `<div class="empty-state"><div class="ei">👥</div><div class="et">No clients yet</div><div class="es">Invite your first client to get started.</div></div>`;
@@ -2936,6 +2958,7 @@ function renderClientList(clients, targetId) {
  <div class="c-stat c-macro"><div class="c-stat-v">${rosterMacroText(c)}</div><div class="c-stat-l">Macro trend</div>${rosterMacroSub(c)}</div>
  <div class="c-stat c-last"><div class="c-stat-v">${rosterDate(c.last_logged)}</div><div class="c-stat-l">Last logged</div><div class="c-stat-s">${rosterAgo(c.last_logged)}</div></div>
  </div>
+ ${rosterPrompts(c)}
  </div>`;
  }).join('');
 }
@@ -2978,6 +3001,7 @@ function renderDetailTab(tab) {
  <div class="metric"><div class="metric-label">Last Weight</div><div class="metric-value mv-amber">${lastP?.weight ? lastP.weight+'kg' : ' - '}</div></div>
  <div class="metric"><div class="metric-label">Plans</div><div class="metric-value mv-purple">${assignments.length}</div></div>
  </div>
+ ${Array.isArray(d.coaching_prompts) && d.coaching_prompts.length ? `<div class="card" style="margin-bottom:14px"><div class="card-header"><span class="card-title">Coaching Prompts</span></div><div class="card-body">${renderPromptChips(d.coaching_prompts, 'c-prompts-detail')}</div></div>` : ''}
  <div class="card">
  <div class="card-header"><span class="card-title">Assigned Plans</span><button class="btn btn-green btn-sm" onclick="openAssignModal()">Assign Plan</button></div>
  <div class="card-body">
