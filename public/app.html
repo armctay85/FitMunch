@@ -379,6 +379,8 @@ body{font-family:'Literata','Literata Fallback',Georgia,serif;background:var(--p
 @media (max-width: 900px){
  .receipt-layout{grid-template-columns:1fr}
  .quick-actions{grid-template-columns:repeat(2,1fr)}
+ /* Five visible tiles (coach tile hidden): let the last one span both columns. */
+ .quick-actions:has(#home-coach-action[style*="display:none"]) #home-shopping-action{grid-column:1/-1}
 }
 @media (max-width: 767px) {
  /* iOS Safari zooms on focus when a field is under 16px. */
@@ -550,6 +552,7 @@ html.fm-guest #app-gate{align-items:flex-start;min-height:100vh;padding:24px 16p
 #app-gate .fr-path a{display:flex;align-items:center;justify-content:center;min-height:48px;border-radius:4px;text-decoration:none;font-weight:700;line-height:1.2}
 #app-gate .fr-trial{background:#15803d;color:#fff}
 #app-gate .fr-free{background:#fff;color:#11180f;border:1px solid var(--line)}
+#app-gate .fr-grocery a{display:inline-flex;align-items:center;min-height:44px}
 #app-gate .fr-signin{display:inline;background:none;border:0;padding:0;color:#166534;font-weight:700;line-height:1.4;min-height:44px;cursor:pointer;font:inherit}
 #app-gate .fr-week{margin-top:8px}
 #app-gate .fr-week li{margin:8px 0;line-height:1.4}
@@ -673,6 +676,7 @@ html.fm-guest #app-gate{align-items:flex-start;min-height:100vh;padding:24px 16p
    <p id="fr-note"></p>
    <div id="fr-day"></div>
    <div id="fr-week" class="fr-week"></div>
+   <p id="fr-grocery" class="fr-grocery">Next comes your shopping list, built from this week. <a class="fr-signin" href="/grocery-meal-planner">See the grocery list</a></p>
    <div class="fr-paths">
     <section class="fr-path">
      <h2>Create a free account</h2>
@@ -1275,6 +1279,7 @@ html.fm-guest #app-gate{align-items:flex-start;min-height:100vh;padding:24px 16p
  <button class="quick-action" onclick="nav('receipt-scanner')"><div class="qi">📸</div><div class="ql">Scan receipt</div></button>
  <button class="quick-action" onclick="nav('ai-coach')"><div class="qi">🤖</div><div class="ql">Ask coach</div></button>
  <button class="quick-action" onclick="nav('meal-plans')"><div class="qi">🧠</div><div class="ql">Meal plan</div></button>
+ <button class="quick-action" id="home-shopping-action" onclick="nav(S.role === 'client' ? 'portal-shopping' : 'shopping-lists')"><div class="qi">🛒</div><div class="ql">Shopping list</div></button>
  <button class="quick-action" id="home-coach-action" style="display:none" onclick="location.href='/coach'"><div class="qi">📋</div><div class="ql">Client plan</div></button>
  </div>
 

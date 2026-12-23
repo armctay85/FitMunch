@@ -314,6 +314,16 @@ h1,h2,h3,.brand,.nav-cta,.btn,.step-n,.score-n,.price-n,.device-top,.plan-kicker
 .fs-trial-note{margin-top:12px;font-size:.82rem;color:var(--mute);line-height:1.5}
 
 /* HOW IT WORKS */
+.grocery-band{background:#eef2ee;border-top:1px solid var(--line);padding:24px clamp(20px,4vw,48px)}
+.grocery-band-inner{width:min(1040px,100%);margin:0 auto;display:grid;gap:12px;align-items:center}
+.grocery-band h2{font-size:1.25rem;font-weight:800;letter-spacing:-.03em;line-height:1.15;margin:0}
+.grocery-band p{color:var(--mute);font-size:1rem;line-height:1.5;margin:0}
+.grocery-band .btn{width:100%;min-height:48px;box-sizing:border-box;text-align:center}
+@media(min-width:700px){
+  .grocery-band-inner{grid-template-columns:1fr auto;gap:8px 28px}
+  .grocery-band-copy{grid-column:1}
+  .grocery-band .btn{width:auto;grid-column:2;grid-row:1}
+}
 .loop{
   position:relative;
   background:#fff;
@@ -1164,6 +1174,16 @@ html.fm-motion .plan-meals li{animation:mealIn .45s cubic-bezier(.2,.7,.3,1) bot
   </div>
 </header>
 </div>
+
+<section class="grocery-band" id="grocery-tool" aria-label="Grocery list tool">
+  <div class="grocery-band-inner">
+    <div class="grocery-band-copy">
+      <h2>Start with the grocery list</h2>
+      <p>Pick your meals and get a shopping list built from them.</p>
+    </div>
+    <a class="btn btn-leaf" href="/grocery-meal-planner" data-fm-track="home_grocery_band">Build my grocery list</a>
+  </div>
+</section>
 
 <section class="loop reveal" id="loop">
   <div class="loop-inner">
