@@ -202,6 +202,7 @@ module.exports = {
     '**/test_bolton2_coach_polish.js',
     '**/test_bolton5_price_memory.js',
     '**/test_bolton5_spend_target.js',
+    '**/test_wil45_dry_run_foundations.js',
   ],
   testPathIgnorePatterns: ['/node_modules/', '/dist/'],
   collectCoverage: true,

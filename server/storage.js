@@ -544,6 +544,7 @@ async function endPoolForTests() {
 module.exports = {
   endPoolForTests,
   db,
+  getPool: () => pool,
   // Test seam only: lets a test hand inProfileTx a fake client (EQA #142 S2).
   __profileTx: { pool, inProfileTx },
   mergeProfileFilters,
