@@ -316,7 +316,8 @@ function plainPersonName(value) {
   return name || 'there';
 }
 
-function brandedNote({ headline, lede, paragraphs, buttonUrl, buttonLabel }) {
+function brandedNote({ headline, lede, paragraphs, buttonUrl, buttonLabel, senderLine }) {
+  const senderHtml = senderLine ? `<br>\n      ${escapeHtml(senderLine)}` : '';
   const bodyHtml = `
 <!DOCTYPE html>
 <html>
@@ -335,13 +336,13 @@ function brandedNote({ headline, lede, paragraphs, buttonUrl, buttonLabel }) {
     </div>
     <p style="font-size:13px;color:#8a9a91;border-top:1px solid #cfd9d2;padding-top:16px;margin-top:24px">
       Questions? <a href="https://www.fitmunch.com.au/support" style="color:#16803c">fitmunch.com.au/support</a><br>
-      FitMunch. Made in Australia for Australian shops.
+      FitMunch. Made in Australia for Australian shops.${senderHtml}
     </p>
   </div>
 </div>
 </body>
 </html>`.trim();
-  const bodyText = `${paragraphs.join('\n\n')}\n\n${buttonLabel}: ${buttonUrl}\n\nSupport: https://www.fitmunch.com.au/support\n`;
+  const bodyText = `${paragraphs.join('\n\n')}\n\n${buttonLabel}: ${buttonUrl}\n\nSupport: https://www.fitmunch.com.au/support\n${senderLine ? `${senderLine}\n` : ''}`;
   return { bodyHtml, bodyText };
 }
 
@@ -368,6 +369,7 @@ async function sendTrialReminderEmail(to, options = {}) {
     paragraphs,
     buttonUrl: cancelUrl,
     buttonLabel: 'Cancel trial',
+    senderLine: require('../lib/email-dry-run-sink').FITMUNCH_SENDER_LINE,
   });
   return sendEmail({
     to,

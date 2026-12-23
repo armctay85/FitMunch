@@ -132,7 +132,7 @@ body{font-family:'Literata','Literata Fallback',Georgia,serif;background:var(--p
 }
 @media (max-width: 480px) {
  .detail-header{flex-wrap:wrap;gap:8px 10px;padding:12px 14px}
- #detail-phase{width:auto;min-width:120px;flex:1}
+ #detail-phase{flex:1 1 160px;min-width:150px;width:auto;max-width:100%}
 }
 .compliance-dot{width:8px;height:8px;border-radius:50%;flex-shrink:0}
 .comp-high{background:var(--green)}.comp-mid{background:var(--amber)}.comp-low{background:var(--red)}
@@ -958,7 +958,7 @@ html.fm-guest #app-gate{align-items:flex-start;min-height:100vh;padding:24px 16p
  <button class="back-btn" onclick="nav('clients')">← Back</button>
  <div class="c-av" id="detail-av" style="width:32px;height:32px;font-size:.65rem"></div>
  <div style="flex:1"><div style="font-size:.9rem;font-weight:800" id="detail-name">Client</div><div style="font-size:.72rem;color:var(--text3)" id="detail-email"></div></div>
- <select class="form-select" id="detail-phase" aria-label="Client phase" style="width:130px" onchange="updateClientPhase()">
+ <select class="form-select" id="detail-phase" aria-label="Client phase" onchange="updateClientPhase()">
  <option value="deficit">Deficit phase</option><option value="maintain">Maintain phase</option><option value="bulk">Bulk phase</option>
  </select>
  <button class="btn btn-green btn-sm" onclick="openAssignModal()">Assign Plan</button>
@@ -4727,7 +4727,7 @@ async function downloadProgressCard() {
  ctx.fillStyle='rgba(255,255,255,.5)';ctx.font='500 34px system-ui';
  ctx.fillText(name+"'s Journey · fitmunch.com.au",540,910);
  ctx.fillStyle='rgba(255,255,255,.25)';ctx.font='26px system-ui';
- ctx.fillText('#FitMunch #Transformation #FitnessAustralia',540,970);
+ ctx.fillText('#FitMunch #Transformation #FitnessAustralia',540,952);
 
  // Coach credit, only when the client is linked to a coach (S.portalData may not be loaded).
  const coachName = progressCardCoachName();
@@ -4744,7 +4744,7 @@ async function downloadProgressCard() {
  while (base.length > 14 && ctx.measureText(base.replace(/\s+$/, '') + '...').width > 920) base = base.slice(0, -1);
  shown = base.replace(/\s+$/, '') + '...';
  }
- ctx.fillText(shown, 540, 1030);
+ ctx.fillText(shown, 540, 1002);
  // Referral line: plain link text only.
  const shareRef = progressCardCoachShareRef();
  const refLine = 'Coach tools: fitmunch.com.au/coach-share' + (shareRef ? '?ref=' + shareRef + '&utm_source=referral' : '?utm_source=referral');
@@ -4755,7 +4755,7 @@ async function downloadProgressCard() {
  // At the minimum size a long signed link can still be too wide: drop the utm suffix rather than clip.
  let refShown = refLine;
  if (ctx.measureText(refShown).width > 960) refShown = refShown.replace('&utm_source=referral', '');
- ctx.fillText(refShown, 540, 1062);
+ ctx.fillText(refShown, 540, 1038);
  }
 
  const link=document.createElement('a');

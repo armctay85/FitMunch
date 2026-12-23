@@ -179,8 +179,8 @@ describe('app.html progress card', () => {
     expect(refAt).toBeGreaterThan(branchStart);
     expect(refAt).toBeLessThan(branchEnd);
     expect(fn.match(/coach-share/g)).toHaveLength(1);
-    expect(fn).toContain('ctx.fillText(refShown, 540, 1062)');
-    expect(fn).toContain('ctx.fillText(shown, 540, 1030)');
+    expect(fn).toContain('ctx.fillText(refShown, 540, 1038)');
+    expect(fn).toContain('ctx.fillText(shown, 540, 1002)');
   });
   test('canvas stays 1080x1080 and copy has no offer', () => {
     expect(fn).toContain('canvas.width=1080; canvas.height=1080;');

@@ -203,6 +203,7 @@ module.exports = {
     '**/test_bolton5_price_memory.js',
     '**/test_bolton5_spend_target.js',
     '**/test_wil45_dry_run_foundations.js',
+    '**/test_wil45_sender_footer_polish.js',
     '**/test_fm30_and_hardening.js',
   ],
   testPathIgnorePatterns: ['/node_modules/', '/dist/'],
