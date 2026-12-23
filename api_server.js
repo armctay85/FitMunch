@@ -1409,6 +1409,18 @@ async function requireTrainer(req, res, next) {
   } catch (err) { sendApiError(res, err); }
 }
 
+// A still-valid JWT for a deleted account gets 401 (same rule as GET /api/ai/usage).
+// A lookup error is not a 401, and preview sessions are skipped.
+async function rejectDeletedAccount(req, res, next) {
+  if (req.user && !req.user.preview) {
+    let user = null;
+    let known = false;
+    try { user = await getUserById(req.user.userId); known = true; } catch (_) {}
+    if (known && !user) return res.status(401).json({ success: false, error: 'User not found.' });
+  }
+  next();
+}
+
 // ── CLIENT INVITATIONS ───────────────────────────────────────────────────────
 const crypto = require('crypto');
 
@@ -1463,7 +1475,24 @@ router.get('/clients', authMiddleware, requireTrainer, async (req, res) => {
       WHERE pc.pt_id=$1
       ORDER BY pc.joined_at DESC
     `, [req.user.userId]);
-    res.json({ success: true, clients: r.rows });
+    const ids = r.rows.map((c) => c.id);
+    let mealRows = [];
+    let profileRows = [];
+    let dayRows = [];
+    if (ids.length) {
+      // Three batched queries for all clients (no per-client lookups). 16 days covers the
+      // Sydney 14 day window plus the UTC/Sydney offset.
+      mealRows = (await _pool.query(
+        `SELECT user_id, date, calories, protein FROM meal_logs
+         WHERE user_id = ANY($1::uuid[]) AND date > NOW() - INTERVAL '16 days'`, [ids])).rows;
+      // Distinct logged dates over a long period, used only for the log streak.
+      dayRows = (await _pool.query(
+        `SELECT DISTINCT user_id, date FROM meal_logs
+         WHERE user_id = ANY($1::uuid[]) AND date > NOW() - INTERVAL '400 days'`, [ids])).rows;
+      profileRows = (await _pool.query(
+        'SELECT user_id, target_calories, target_protein FROM user_profiles WHERE user_id = ANY($1::uuid[])', [ids])).rows;
+    }
+    res.json({ success: true, clients: require('./lib/coach-roster-metrics').attachMetrics(r.rows, mealRows, profileRows, new Date(), dayRows) });
   } catch (err) { sendApiError(res, err); }
 });
 
@@ -1786,7 +1815,7 @@ function mealWarnings(meals, filters) {
   return out.slice(0, 50);
 }
 
-router.get('/meal-plans', authMiddleware, async (req, res) => {
+router.get('/meal-plans', authMiddleware, rejectDeletedAccount, async (req, res) => {
   res.set('Cache-Control', 'no-store');
   try {
     const [r, filters] = await Promise.all([
@@ -1801,7 +1830,7 @@ router.get('/meal-plans', authMiddleware, async (req, res) => {
   } catch (err) { sendApiError(res, err); }
 });
 
-router.post('/meal-plans', authMiddleware, async (req, res) => {
+router.post('/meal-plans', authMiddleware, rejectDeletedAccount, async (req, res) => {
   try {
     if (nameTooLong(req.body)) return res.status(400).json({ success: false, error: NAME_TOO_LONG });
     const { name, description, goalType, meals: sentMeals, totalCalories, totalProtein, totalCarbs, totalFat } = stripNames(req.body || {});
@@ -1817,7 +1846,7 @@ router.post('/meal-plans', authMiddleware, async (req, res) => {
   } catch (err) { sendApiError(res, err); }
 });
 
-router.put('/meal-plans/:id', authMiddleware, async (req, res) => {
+router.put('/meal-plans/:id', authMiddleware, rejectDeletedAccount, async (req, res) => {
   try {
     if (nameTooLong(req.body)) return res.status(400).json({ success: false, error: NAME_TOO_LONG });
     const { name, description, goalType, meals: sentMeals, totalCalories, totalProtein, totalCarbs, totalFat } = stripNames(req.body || {});
@@ -1854,7 +1883,7 @@ router.put('/meal-plans/:id', authMiddleware, async (req, res) => {
   } catch (err) { sendApiError(res, err); }
 });
 
-router.delete('/meal-plans/:id', authMiddleware, async (req, res) => {
+router.delete('/meal-plans/:id', authMiddleware, rejectDeletedAccount, async (req, res) => {
   try {
     await _pool.query('DELETE FROM meal_plans WHERE id=$1 AND user_id=$2', [req.params.id, req.user.userId]);
     res.json({ success: true });
@@ -1873,14 +1902,14 @@ function capOwnerTitleRow(row) {
   return { ...row, owner_title: row.owner_title.slice(0, OWNER_TITLE_MAX) };
 }
 
-router.get('/workout-plans', authMiddleware, async (req, res) => {
+router.get('/workout-plans', authMiddleware, rejectDeletedAccount, async (req, res) => {
   try {
     const r = await _pool.query('SELECT * FROM workout_plans WHERE user_id=$1 ORDER BY created_at DESC', [req.user.userId]);
     res.json({ success: true, plans: r.rows.map(capOwnerTitleRow) });
   } catch (err) { sendApiError(res, err); }
 });
 
-router.post('/workout-plans', authMiddleware, async (req, res) => {
+router.post('/workout-plans', authMiddleware, rejectDeletedAccount, async (req, res) => {
   try {
     const raw = req.body || {};
     // `name` is stored without < > (a trainer plan can be assigned to a client).
@@ -1895,7 +1924,7 @@ router.post('/workout-plans', authMiddleware, async (req, res) => {
   } catch (err) { sendApiError(res, err); }
 });
 
-router.put('/workout-plans/:id', authMiddleware, async (req, res) => {
+router.put('/workout-plans/:id', authMiddleware, rejectDeletedAccount, async (req, res) => {
   try {
     const raw = req.body || {};
     const ownerTitle = ownerTitleOf(raw);
@@ -1913,7 +1942,7 @@ router.put('/workout-plans/:id', authMiddleware, async (req, res) => {
   } catch (err) { sendApiError(res, err); }
 });
 
-router.delete('/workout-plans/:id', authMiddleware, async (req, res) => {
+router.delete('/workout-plans/:id', authMiddleware, rejectDeletedAccount, async (req, res) => {
   try {
     await _pool.query('DELETE FROM workout_plans WHERE id=$1 AND user_id=$2', [req.params.id, req.user.userId]);
     res.json({ success: true });
@@ -2759,7 +2788,7 @@ const REVIEW_EMPTY = {
 };
 const USAGE_STORE_DOWN = "We couldn't check your AI usage. Please try again.";
 const MEAL_LOG_DOWN = "We couldn't load your meal log. Please try again.";
-router.get('/ai/weekly-review', authMiddleware, async (req, res) => {
+router.get('/ai/weekly-review', authMiddleware, rejectDeletedAccount, async (req, res) => {
   let reviewUnread = false;
   try {
     let tier = 'free';
@@ -2988,7 +3017,7 @@ router.get('/portal/me', authMiddleware, async (req, res) => {
       getRecentWorkouts(userId, 10),
       getProgressHistory(userId, 10),
       _pool.query('SELECT * FROM favourites WHERE user_id=$1 ORDER BY created_at DESC', [userId]),
-      _pool.query('SELECT u.name, u.email FROM pt_clients pc JOIN users u ON u.id=pc.pt_id WHERE pc.client_id=$1', [userId]),
+      _pool.query("SELECT u.name, u.email FROM pt_clients pc JOIN users u ON u.id=pc.pt_id WHERE pc.client_id=$1 AND COALESCE(pc.status,'active')='active' ORDER BY pc.joined_at DESC NULLS LAST LIMIT 1", [userId]),
     ]);
     const mealAssignment = assigned.rows.find(r => r.plan_type === 'meal');
     // An assignment still wins. The own-program read is the same user id, never another user's row.
