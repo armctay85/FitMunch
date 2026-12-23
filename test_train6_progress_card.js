@@ -48,7 +48,7 @@ async function drawCard(S, API) {
   };
   const canvas = { getContext: () => ctx, toDataURL: () => 'data:' };
   const document = { createElement: (tag) => (tag === 'canvas' ? canvas : { click() {} }) };
-  const src = ['loadProgressCoach', 'progressCardCoachName', 'calcStreak', 'downloadProgressCard'].map(extractFn).join('\n');
+  const src = ['loadProgressCoach', 'progressCardCoachName', 'progressCardCoachShareRef', 'calcStreak', 'downloadProgressCard'].map(extractFn).join('\n');
   const win = { _lastProgressData: [{ date: '2026-12-01', weight: '80' }, { date: '2026-12-20', weight: '78' }] };
   // eslint-disable-next-line no-new-func
   const offline = async () => { throw new Error('offline'); };
