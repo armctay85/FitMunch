@@ -433,7 +433,11 @@ app.use('/api', priceMemory.spendRouter);
 // Coach weekly brief: brief-only opt-out setter (dry run only, never touches global unsubscribe).
 // Order-dependent: mounted before coachApi.api (/api/coach). If that gains a catch-all or auth middleware, re-check.
 app.use('/api/coach', require('./lib/coach-brief-prefs').createCoachBriefPrefsRouter({
-  requireAuthUser: (req) => requireAuthUser(req),
+  // Same bearer check, then the strict session rules (HS256, userId, no purpose claim).
+  requireAuthUser: (req) => {
+    requireAuthUser(req); // throws when the Authorization header is missing, so the slice below is safe
+    return require('./lib/session-token').verifySessionToken(req.headers['authorization'].slice(7), jwtSecret());
+  },
   getPool: () => require('./server/storage.js').getPool(),
 }));
 

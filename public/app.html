@@ -121,8 +121,11 @@ body{font-family:'Literata','Literata Fallback',Georgia,serif;background:var(--p
 .c-stat-v{font-size:.85rem;font-weight:600;color:var(--ink);line-height:1}
 .c-stat-l{font-size:.6rem;color:var(--mute2)}
 .c-macro .c-stat-v{white-space:nowrap}
+.client-row{flex-wrap:wrap}
+.c-prompts{flex:1 1 100%;min-width:0;display:flex;flex-wrap:wrap;gap:6px;padding-left:48px}
+.c-prompt{max-width:100%;min-width:0;overflow-wrap:anywhere;font-size:.68rem;line-height:1.35;color:var(--amber);background:var(--paper);border:1px solid var(--line);border-radius:8px;padding:3px 8px}
 @media (max-width: 480px) {
- .client-row{flex-wrap:wrap}
+ .c-prompts{padding-left:0}
  .client-row .c-stats{flex:1 1 100%;margin-left:0;justify-content:flex-start;padding-left:68px}
  .client-row .c-stat{text-align:left}
 }
@@ -2912,6 +2915,11 @@ function renderClientList(clients, targetId) {
  if (words[c.kcal_trend]) parts.push(words[c.kcal_trend]);
  return parts.length ? '<div class="c-stat-s">' + parts.join(' · ') + '</div>' : '';
  };
+ const rosterPrompts = (c) => {
+ const list = Array.isArray(c.coaching_prompts) ? c.coaching_prompts.slice(0, 3) : [];
+ if (!list.length) return '';
+ return '<div class="c-prompts">' + list.map(p => '<span class="c-prompt">' + escapeHtml(String(p && p.message != null ? p.message : p)) + '</span>').join('') + '</div>';
+ };
  const el = document.getElementById(targetId);
  if (!clients.length) {
  el.innerHTML = `<div class="empty-state"><div class="ei">👥</div><div class="et">No clients yet</div><div class="es">Invite your first client to get started.</div></div>`;
@@ -2936,6 +2944,7 @@ function renderClientList(clients, targetId) {
  <div class="c-stat c-macro"><div class="c-stat-v">${rosterMacroText(c)}</div><div class="c-stat-l">Macro trend</div>${rosterMacroSub(c)}</div>
  <div class="c-stat c-last"><div class="c-stat-v">${rosterDate(c.last_logged)}</div><div class="c-stat-l">Last logged</div><div class="c-stat-s">${rosterAgo(c.last_logged)}</div></div>
  </div>
+ ${rosterPrompts(c)}
  </div>`;
  }).join('');
 }

@@ -134,10 +134,10 @@ describe('GET/PUT /api/coach/brief-preferences', () => {
     expect(g.body).toEqual({ coachBriefOptOut: false, dryRun: true });
   });
 
-  it('404 when the user row is missing', async () => {
+  it('401 when the user row is missing', async () => {
     db.users = {};
-    await request(app).get('/api/coach/brief-preferences').set(auth).expect(404);
-    await request(app).put('/api/coach/brief-preferences').set(auth).send({ coachBriefOptOut: true }).expect(404);
+    await request(app).get('/api/coach/brief-preferences').set(auth).expect(401);
+    await request(app).put('/api/coach/brief-preferences').set(auth).send({ coachBriefOptOut: true }).expect(401);
   });
 
   it('the real SQL is one atomic UPDATE that clears aliases and keeps other keys', () => {
@@ -170,15 +170,16 @@ describe('lib/email-dry-run-sink', () => {
   });
 
   it('validateUnsubscribeUrl', () => {
-    expect(sink.validateUnsubscribeUrl('https://example.com/u/abc').ok).toBe(true);
-    expect(sink.validateUnsubscribeUrl('http://example.com/u').ok).toBe(false);
-    expect(sink.validateUnsubscribeUrl('https://example.com/u\r\nBcc: x').ok).toBe(false);
+    expect(sink.validateUnsubscribeUrl('https://www.fitmunch.com.au/u/abc').ok).toBe(true);
+    expect(sink.validateUnsubscribeUrl('https://example.com/u/abc').ok).toBe(false);
+    expect(sink.validateUnsubscribeUrl('http://www.fitmunch.com.au/u').ok).toBe(false);
+    expect(sink.validateUnsubscribeUrl('https://www.fitmunch.com.au/u\r\nBcc: x').ok).toBe(false);
     expect(sink.validateUnsubscribeUrl('https://exa mple.com').ok).toBe(false);
     expect(sink.validateUnsubscribeUrl(undefined).ok).toBe(false);
   });
 
   it('complianceStatus stays locked even when everything validates', () => {
-    const s = sink.complianceStatus({ env: { EMAIL_SENDER_LINE: 'Sample Sender' }, unsubscribeUrl: 'https://example.com/u' });
+    const s = sink.complianceStatus({ env: { EMAIL_SENDER_LINE: 'Sample Sender' }, unsubscribeUrl: 'https://www.fitmunch.com.au/u' });
     expect(s.senderOk).toBe(true);
     expect(s.unsubscribeOk).toBe(true);
     expect(s.readyForLive).toBe(false);
@@ -236,7 +237,7 @@ describe('lib/email-dry-run-sink', () => {
     expect(g.coachBriefOptOut).toBe(false);
     expect(g.coachBriefBlocked).toBe(true);
     expect(sink.checkSuppression({ settings: '{"email":{"coachBriefOptOut":true}}' }).coachBriefOptOut).toBe(true);
-    expect(sink.checkSuppression(null).coachBriefBlocked).toBe(false);
+    expect(sink.checkSuppression(null).coachBriefBlocked).toBe(true);
   });
 });
 
