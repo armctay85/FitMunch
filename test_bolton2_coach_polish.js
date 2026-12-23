@@ -130,7 +130,7 @@ describe('PR 301 S1: progress card referral line', () => {
     expect(app).toContain('let refSize = 30;');
     expect(app).toContain("ctx.fillStyle='rgba(255,255,255,.75)'");
     expect(app).toMatch(/while \(refSize > 22 && ctx\.measureText\(refLine\)\.width > 960\)/);
-    expect(app).toContain('ctx.fillText(refShown, 540, 1062);');
+    expect(app).toContain('ctx.fillText(refShown, 540, 1038);');
   });
 });
 
