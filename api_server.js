@@ -1523,8 +1523,10 @@ router.get('/clients/:clientId', authMiddleware, requireTrainer, async (req, res
     const weekMeals = mealsInReviewWindow(meals, now, 7);
     const metrics = computeClientMetrics(
       meals, { target_calories: profile && profile.targetCalories, target_protein: profile && profile.targetProtein }, now);
+    const lastLogRes = await _pool.query('SELECT MAX(date) AS last_logged FROM meal_logs WHERE user_id=$1', [req.params.clientId]);
+    const dbLastLogged = lastLogRes && lastLogRes.rows && lastLogRes.rows[0] ? lastLogRes.rows[0].last_logged : null;
     const coaching_prompts = buildCoachingPrompts(
-      Object.assign({}, metrics, { meals_7d: weekMeals.length, last_logged: latestDate(meals.map((m) => m.date)) }), { now });
+      Object.assign({}, metrics, { meals_7d: weekMeals.length, last_logged: dbLastLogged || latestDate(meals.map((m) => m.date)) }), { now });
     res.json({ success: true, client: publicUser(user), profile: publicProfile(profile), meals, workouts, progress, assignments: plans.rows, coaching_prompts });
   } catch (err) { sendApiError(res, err); }
 });

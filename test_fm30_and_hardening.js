@@ -32,9 +32,24 @@ describe('buildCoachingPrompts', () => {
     expect(buildCoachingPrompts(d, { now: NOW }).some((p) => p.code === 'under_protein')).toBe(true);
   });
 
+  it('clamps a negative average protein to 0g', () => {
+    const out = buildCoachingPrompts({ ...healthy, avg_protein_7d: -5 }, { now: NOW });
+    const p = out.find((x) => x.code === 'under_protein');
+    expect(p.message).toMatch(/avg 0g/);
+    expect(p.message).not.toMatch(/-5/);
+  });
+
+  it('page CSS and detail markup for coaching prompts', () => {
+    const html = require('fs').readFileSync(require('path').join(__dirname, 'public', 'app.html'), 'utf8');
+    expect(html).toMatch(/@media \(max-width: 480px\) \{\s*\.client-row\{flex-wrap:wrap\}\s*\.c-prompts\{padding-left:0\}/);
+    expect(html).toMatch(/\.c-prompt\{[^}]*color:#78350f/);
+    expect(html).toMatch(/\.c-prompts-detail\{padding-left:0\}/);
+    expect(html).toMatch(/d\.coaching_prompts\.length[\s\S]*Coaching Prompts[\s\S]*renderPromptChips\(d\.coaching_prompts, 'c-prompts-detail'\)/);
+  });
+
   it('skipping logs by low compliance or stale last log', () => {
     const a = buildCoachingPrompts({ ...healthy, compliance_7d: 29 }, { now: NOW });
-    expect(a[0]).toEqual({ code: 'skipping_logs', message: 'Skipping logs: logged 2 of 7 days (last log 0d ago). Quick check-in suggested.' });
+    expect(a[0]).toEqual({ code: 'skipping_logs', message: 'Skipping logs: logged 2 of 7 days (logged today). Quick check-in suggested.' });
     const b = buildCoachingPrompts({ ...healthy, last_logged: '2026-12-20' }, { now: NOW });
     expect(b[0].code).toBe('skipping_logs');
     expect(b[0].message).toMatch(/last log 4d ago/);
