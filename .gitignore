@@ -22,3 +22,6 @@ coverage/
 .funnel-url.local
 .tmp-fm-analytics-key.txt
 
+# Local verification runs (screenshots and logs). The skill keeps these after cleanup.
+.cursor/skills/verify-fitmunch/evidence/
+
