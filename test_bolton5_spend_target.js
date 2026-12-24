@@ -231,9 +231,10 @@ describe('S6 markup is removed whole', () => {
 describe('S3 privacy page', () => {
   const html = fs.readFileSync(path.join(__dirname, 'public', 'privacy.html'), 'utf8');
   it('discloses automatic saving of signed-in receipt scans', () => {
-    expect(html).toContain("If you are signed in, FitMunch also automatically saves the item names, the prices (when the receipt shows them), and the scan date from each receipt you scan to your account's receipt price history, so you can use your own past prices on your shopping lists. The receipt photo itself is not saved. Receipt scans you do without signing in are not saved to any account.");
-    expect(html).toContain('For signed-in scans, the extracted item names, prices, and scan date are also saved automatically to your receipt price history.');
+    expect(html).toContain("If you are signed in, FitMunch also automatically saves the item names, prices, quantities and unit prices (when the receipt shows them), and the scan date from each receipt you scan to your account's receipt price history, so you can use your own past prices on your shopping lists. The receipt photo itself is not saved. Receipt scans you do without signing in are not saved to any account.");
+    expect(html).toContain('For signed-in scans, the extracted item names, prices, quantities, unit prices, and scan date are also saved automatically to your receipt price history.');
     expect(html).toMatch(/saved receipt price history and pantry items are deleted/);
+    expect(html).toContain('Monthly AI feature usage counts (your account ID, month, feature name, count, and last-updated date, with no name, email, or message content) are kept after deletion; any daily counters are deleted automatically after 90 days.');
     expect(html).toContain('Last updated: 24 December 2026');
   });
 });
