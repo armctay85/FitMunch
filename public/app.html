@@ -957,7 +957,7 @@ html.fm-guest #app-gate{align-items:flex-start;min-height:100vh;padding:24px 16p
  <div class="detail-header">
  <button class="back-btn" onclick="nav('clients')">← Back</button>
  <div class="c-av" id="detail-av" style="width:32px;height:32px;font-size:.65rem"></div>
- <div style="flex:1"><div style="font-size:.9rem;font-weight:800" id="detail-name">Client</div><div style="font-size:.72rem;color:var(--text3)" id="detail-email"></div></div>
+ <div style="flex:1;min-width:0"><div style="font-size:.9rem;font-weight:800" id="detail-name">Client</div><div style="font-size:.72rem;color:var(--text3);overflow-wrap:anywhere;word-break:break-word" id="detail-email"></div></div>
  <select class="form-select" id="detail-phase" aria-label="Client phase" onchange="updateClientPhase()">
  <option value="deficit">Deficit phase</option><option value="maintain">Maintain phase</option><option value="bulk">Bulk phase</option>
  </select>

@@ -201,15 +201,17 @@ describe('no budget, cost or saving promises in served customer copy', () => {
     'the item names, prices, quantities and unit prices (when the receipt shows them), and the scan date',
     'the extracted item names, prices, quantities, unit prices, and scan date',
   ];
+  // Whole-file, first occurrence only (String#replace with a string pattern), so a second copy
+  // of an approved phrase anywhere in the file is still scanned. Phrases hold no newline,
+  // so line numbers in hit reports are unchanged.
+  const stripExemptOnce = (text) => PRIVACY_DISCLOSURE_EXEMPT.reduce((t, exact) => t.replace(exact, ''), text);
   for (const [label, re] of COST_PROMISES) {
     it(`no served file says ${label}`, () => {
       const hits = [];
       for (const f of files) {
-        fs.readFileSync(f, 'utf8').split('\n').forEach((rawLine, i) => {
-          let line = rawLine;
-          if (label === 'saving phrases' && path.relative(root, f) === 'privacy.html') {
-            for (const exact of PRIVACY_DISCLOSURE_EXEMPT) line = line.replace(exact, '');
-          }
+        let text = fs.readFileSync(f, 'utf8');
+        if (label === 'saving phrases' && path.relative(root, f) === 'privacy.html') text = stripExemptOnce(text);
+        text.split('\n').forEach((line, i) => {
           const m = line.match(re);
           if (m) hits.push(`${path.relative(root, f)}:${i + 1}: ${line.slice(Math.max(0, m.index - 40), m.index + 60).trim()}`);
         });
@@ -217,6 +219,14 @@ describe('no budget, cost or saving promises in served customer copy', () => {
       expect(hits).toEqual([]);
     });
   }
+
+  it('the privacy exemption strips an approved phrase once per file, so a second copy is caught', () => {
+    const savingRe = COST_PROMISES.find(([label]) => label === 'saving phrases')[1];
+    const phrase = PRIVACY_DISCLOSURE_EXEMPT[0];
+    const hitsIn = (text) => stripExemptOnce(text).split('\n').filter((l) => savingRe.test(l));
+    expect(hitsIn(`<p>We keep ${phrase}.</p>`)).toEqual([]);
+    expect(hitsIn(`<p>We keep ${phrase}.</p>\n<p>Also ${phrase}.</p>`)).toHaveLength(1);
+  });
 
   it('no served file shows a $ or AUD amount other than the plan prices', () => {
     const hits = [];

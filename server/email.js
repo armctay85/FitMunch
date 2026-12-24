@@ -363,20 +363,23 @@ async function sendTrialReminderEmail(to, options = {}) {
     `After that, the plan continues at ${priceLabel}. Cancel before then and you are not charged.`,
     'The button signs you in and opens Billing. Billing opens the Stripe page where you can cancel.',
   ];
-  const { bodyHtml, bodyText } = brandedNote({
+  // Signed retention unsubscribe link, only when the account id is known.
+  const unsubUrl = retentionUnsubscribeUrl(options.userId);
+  const note = attachUnsubscribe(brandedNote({
     headline: 'Your trial ends soon',
     lede: `Your trial ends on ${phrase}.`,
     paragraphs,
     buttonUrl: cancelUrl,
     buttonLabel: 'Cancel trial',
     senderLine: require('../lib/email-dry-run-sink').FITMUNCH_SENDER_LINE,
-  });
+  }), unsubUrl);
   return sendEmail({
     to,
     subject: 'Your FitMunch trial ends soon',
-    bodyHtml,
-    bodyText,
+    bodyHtml: note.bodyHtml,
+    bodyText: note.bodyText,
     idempotencyKey: options.idempotencyKey,
+    headers: listUnsubscribeHeaders(unsubUrl),
   });
 }
 
