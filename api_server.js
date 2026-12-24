@@ -1082,7 +1082,7 @@ router.delete('/auth/account', authMiddleware, async (req, res) => {
     // users row deletion CASCADEs to profiles, logs, plans, favourites, etc.
     await _pool.query('DELETE FROM users WHERE id=$1', [userId]);
     console.log(`[delete-account] deleted user ${user.email}`);
-    res.json({ success: true, message: 'Account deleted. Your saved receipt price history and pantry items were deleted; anonymous monthly AI usage counts are kept, and daily counters are deleted after 90 days.' });
+    res.json({ success: true, message: 'Account deleted. Your saved receipt price history and pantry items were deleted; monthly AI feature usage counts (account ID, month, feature name, count, and last-updated date, with no name, email, or message content) are kept, and any daily counters are deleted automatically after 90 days.' });
   } catch (err) {
     console.error('[delete-account]', err.message);
     res.status(500).json({ success: false, error: 'Could not delete account. Contact support@fitmunch.com.au.' });
