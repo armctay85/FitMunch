@@ -61,6 +61,44 @@ describe('approved sender line and consent label', () => {
     for (const f of ['lib/onboarding-emails.js', 'lib/coach-weekly-brief.js']) {
       expect(read(f)).toContain('const DRY_RUN = true;');
     }
+    expect(read('lib/retention-nudges.js')).toMatch(/const DRY_RUN = true;/);
+  });
+});
+
+describe('trial reminder unsubscribe (PR #307 S-1)', () => {
+  const USER_ID = '3f1c2b9a-7d4e-4a55-9b1e-0c6f2d8a4e71';
+  const emailApi = require('./server/email');
+  const realFetch = global.fetch;
+  const sent = [];
+
+  beforeEach(() => {
+    sent.length = 0;
+    process.env.RESEND_API_KEY = 're_test';
+    global.fetch = jest.fn(async (_url, opts) => {
+      sent.push(JSON.parse(opts.body));
+      return { ok: true, status: 200, json: async () => ({ id: 'msg_x' }) };
+    });
+  });
+  afterEach(() => { global.fetch = realFetch; });
+
+  it('sends List-Unsubscribe headers and a body link, keeping the sender footer', async () => {
+    await emailApi.sendTrialReminderEmail('sam@example.com', { name: 'Sam', trialEndPhrase: 'Friday 14 November', userId: USER_ID });
+    const msg = sent[0];
+    const m = msg.text.match(/Unsubscribe: (https:\/\/www\.fitmunch\.com\.au\/api\/retention\/unsubscribe\?token=\S+)/);
+    expect(m).toBeTruthy();
+    expect(msg.headers['List-Unsubscribe']).toBe(`<${m[1]}>`);
+    expect(msg.headers['List-Unsubscribe-Post']).toBe('List-Unsubscribe=One-Click');
+    expect(msg.html).toContain('Unsubscribe from these notes');
+    expect(msg.html).toContain('api/retention/unsubscribe?token=');
+    expect(msg.text).toContain(EXPECTED_SENDER);
+    expect(msg.html).toContain('DEVELOOP (ABN 30 140 738 615) · support@fitmunch.com.au');
+    expect(msg.text).toContain('Cancel trial:');
+  });
+
+  it('sends no unsubscribe header when the account id is unknown, and does not invent a link', async () => {
+    await emailApi.sendTrialReminderEmail('sam@example.com', { name: 'Sam', trialEndPhrase: 'Friday 14 November' });
+    expect(sent[0].headers).toBeUndefined();
+    expect(sent[0].text).not.toMatch(/Unsubscribe:/);
   });
 });
 
@@ -98,7 +136,7 @@ describe('macro grocery list page', () => {
   it('has the sharpened head tags and the direct answer, with no store names or price marks', () => {
     const page = read('public/weekly-meal-plan-australia.html');
     expect(page).toMatch(/<title>Weekly Meal Plan Australia and Macro Grocery List \| FitMunch<\/title>/);
-    expect(page).toContain('How a macro matched grocery list works in FitMunch');
+    expect(page).toContain('How a macro-matched grocery list works in FitMunch');
     expect(page).toContain('href="/app.html#shopping"');
     expect(page).toContain('href="/app.html#upgrade"');
     expect(page).not.toMatch(/woolworths|coles|aldi/i);

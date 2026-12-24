@@ -417,6 +417,10 @@ input{border-radius:12px;min-height:48px}
  <div class="strength-bar"><div class="strength-fill" id="strength-fill"></div></div>
  <div class="strength-label" id="strength-label"></div>
  </div>
+ <div class="form-group" style="display:flex;align-items:flex-start;gap:10px">
+ <input type="checkbox" id="reg-email-consent" style="width:auto;flex:0 0 auto;margin:3px 0 0;padding:0" />
+ <label for="reg-email-consent" style="flex:1;min-width:0;margin:0;text-transform:none;letter-spacing:normal;font-weight:400;font-size:0.85rem;line-height:1.45;overflow-wrap:anywhere">Email me tips and updates about getting started with FitMunch. You can unsubscribe any time.</label>
+ </div>
 
  <button class="btn" id="register-btn" onclick="doRegister()">Create Free Account</button>
  <p class="strength-label" id="email-first-note" style="display:none;margin-top:10px">Next you review the plan, the price and the first billing date. Secure card payment opens only after you confirm. You set your password after checkout from the link we email you.</p>
@@ -1102,7 +1106,7 @@ input{border-radius:12px;min-height:48px}
  const inviteToken = new URLSearchParams(window.location.search).get('invite');
  let attribution = null;
  try { attribution = JSON.parse(localStorage.getItem('fm_attribution') || 'null'); } catch {}
- const r = await fetch('/api/auth/register', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ name, email, password, ...(plan ? { plan } : {}), ...(inviteToken ? { inviteToken } : {}), ...(attribution ? { attribution } : {}) }) });
+ const r = await fetch('/api/auth/register', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ name, email, password, emailConsent: Boolean(document.getElementById('reg-email-consent')?.checked), ...(plan ? { plan } : {}), ...(inviteToken ? { inviteToken } : {}), ...(attribution ? { attribution } : {}) }) });
  const data = await parseApiJson(r);
  if (!data.success) { showError('register-error', data.error || 'Registration failed.'); return; }
  localStorage.setItem('fm_token', data.token);

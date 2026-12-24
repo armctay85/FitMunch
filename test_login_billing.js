@@ -8,9 +8,10 @@ const app = require('./server');
 
 // public/login.html at main 8d486f9 (PR 270) plus the existing-account ?invite= login fix,
 // plus the Bolt-On 2 PR A branded invite header (?invite= practice name, accent and logo),
-// plus the Bolt-On 2 polish: a valid ?invite= opens the Create Account tab.
+// plus the Bolt-On 2 polish: a valid ?invite= opens the Create Account tab,
+// plus PR #309: optional unticked SIGNUP_CONSENT_LABEL email-consent checkbox on signup.
 // The card-update page is a separate file, so this one stays pinned to that.
-const MAIN_LOGIN_SHA = '9df8d7d2ecea92df5041b9602d51d51a29ea2ac57ee6e3b77db9ebf8d2446897';
+const MAIN_LOGIN_SHA = '478c219098b92befd04f02876a0d9e5983278f1331208b1be9c008227113b6bd';
 
 function sha256(buf) {
   return crypto.createHash('sha256').update(buf).digest('hex');

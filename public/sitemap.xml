@@ -143,6 +143,16 @@
     <priority>0.3</priority>
   </url>
   <url>
+    <loc>https://www.fitmunch.com.au/contact</loc>
+    <changefreq>yearly</changefreq>
+    <priority>0.3</priority>
+  </url>
+  <url>
+    <loc>https://www.fitmunch.com.au/refund</loc>
+    <changefreq>yearly</changefreq>
+    <priority>0.3</priority>
+  </url>
+  <url>
     <loc>https://www.fitmunch.com.au/login.html</loc>
     <changefreq>monthly</changefreq>
     <priority>0.7</priority>

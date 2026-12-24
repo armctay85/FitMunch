@@ -723,6 +723,19 @@ router.post('/auth/register', async (req, res) => {
       console.warn('[register] attribution save failed (non-fatal):', e.message);
     }
 
+    // Optional, unticked-by-default email consent. Stored only when strictly true,
+    // in users.settings (no schema change). Never blocks signup.
+    if (req.body.emailConsent === true) {
+      try {
+        await _pool.query(
+          `UPDATE users SET settings = COALESCE(settings,'{}'::jsonb) || '{"emailConsent":true}'::jsonb WHERE id=$1`,
+          [user.id]
+        );
+      } catch (e) {
+        console.warn('[register] email consent save failed (non-fatal):', e.message);
+      }
+    }
+
     // If client, link to PT
     if (role === 'client' && ptId && req.body.inviteToken) {
       try {
@@ -1069,7 +1082,7 @@ router.delete('/auth/account', authMiddleware, async (req, res) => {
     // users row deletion CASCADEs to profiles, logs, plans, favourites, etc.
     await _pool.query('DELETE FROM users WHERE id=$1', [userId]);
     console.log(`[delete-account] deleted user ${user.email}`);
-    res.json({ success: true, message: 'Account and all data deleted.' });
+    res.json({ success: true, message: 'Account deleted. Your saved receipt price history and pantry items were deleted; monthly AI feature usage counts (account ID, month, feature name, count, and last-updated date, with no name, email, or message content) are kept, and any daily counters are deleted automatically after 90 days.' });
   } catch (err) {
     console.error('[delete-account]', err.message);
     res.status(500).json({ success: false, error: 'Could not delete account. Contact support@fitmunch.com.au.' });
