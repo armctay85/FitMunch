@@ -195,11 +195,21 @@ describe('no budget, cost or saving promises in served customer copy', () => {
     }
   });
 
+  // Drew-approved factual receipt-data disclosures (t939s3588). Each phrase is stripped at most once,
+  // only for the 'saving phrases' check, only in privacy.html; any other `unit price` still fails.
+  const PRIVACY_DISCLOSURE_EXEMPT = [
+    'the item names, prices, quantities and unit prices (when the receipt shows them), and the scan date',
+    'the extracted item names, prices, quantities, unit prices, and scan date',
+  ];
   for (const [label, re] of COST_PROMISES) {
     it(`no served file says ${label}`, () => {
       const hits = [];
       for (const f of files) {
-        fs.readFileSync(f, 'utf8').split('\n').forEach((line, i) => {
+        fs.readFileSync(f, 'utf8').split('\n').forEach((rawLine, i) => {
+          let line = rawLine;
+          if (label === 'saving phrases' && path.relative(root, f) === 'privacy.html') {
+            for (const exact of PRIVACY_DISCLOSURE_EXEMPT) line = line.replace(exact, '');
+          }
           const m = line.match(re);
           if (m) hits.push(`${path.relative(root, f)}:${i + 1}: ${line.slice(Math.max(0, m.index - 40), m.index + 60).trim()}`);
         });
