@@ -70,9 +70,9 @@ describe('macro counting grocery list page', () => {
   });
 
   it('table values match the FitMunch food database', () => {
-    const db = require('./food-db.js');
-    const foods = db.FOODS || db.foods || db.FOOD_DB || db;
-    const list = Array.isArray(foods) ? foods : [];
+    const { FOODS } = require('./food-db.js');
+    expect(Array.isArray(FOODS) && FOODS.length > 0).toBe(true);
+    const list = FOODS;
     const byName = (n) => list.find((f) => f.name === n);
     const rows = {
       'Chicken breast': 'Chicken breast (raw)',
@@ -91,7 +91,6 @@ describe('macro counting grocery list page', () => {
       'Broccoli (raw)': 'Broccoli raw',
       'Spinach': 'Spinach',
     };
-    if (!list.length) return; // DB export shape unknown: skip rather than false-fail
     for (const [label, dbName] of Object.entries(rows)) {
       const tr = html.match(new RegExp(`<tr><td data-label="Item">${label.replace(/[()]/g, '\\$&')}</td>[\\s\\S]*?</tr>`));
       expect(tr).toBeTruthy();
