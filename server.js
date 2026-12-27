@@ -232,6 +232,10 @@ app.use(express.static(PUBLIC_DIR, {
     ) {
       res.setHeader('Referrer-Policy', 'no-referrer');
     }
+    // login.html is pinned byte-for-byte, so its noindex lives in a header, not a meta tag.
+    if (filePath.endsWith(`${path.sep}login.html`) || filePath.endsWith('/login.html')) {
+      res.setHeader('X-Robots-Tag', 'noindex, nofollow');
+    }
   }
 }));
 

@@ -8,7 +8,7 @@ const read = (f) => fs.readFileSync(path.join(PUBLIC, f), 'utf8');
 const WWW = 'https://www.fitmunch.com.au/';
 
 const EDITED_PUBLIC = [
-  'sitemap.xml', 'login.html', 'login-billing.html', 'success.html', 'pricing.html',
+  'sitemap.xml', 'login-billing.html', 'success.html', 'pricing.html',
   'contact.html', 'support.html', 'terms.html', 'refund.html', 'index.html',
   'weekly-meal-plan-australia.html', 'meal-plan-software-personal-trainers.html',
   'fitmunch-coach-vs-spreadsheets.html',
@@ -34,11 +34,18 @@ describe('sitemap hygiene', () => {
 });
 
 describe('utility pages are noindex', () => {
-  for (const f of ['login.html', 'login-billing.html', 'success.html']) {
+  for (const f of ['login-billing.html', 'success.html']) {
     it(`${f} has robots noindex, nofollow`, () => {
       expect(read(f)).toMatch(/<meta name="robots" content="noindex, nofollow"\s*\/?>/);
     });
   }
+  it('login.html is pinned, so noindex is an X-Robots-Tag header from Express and it stays out of the sitemap', async () => {
+    const request = require('supertest');
+    const app = require('./server');
+    const res = await request(app).get('/login.html').expect(200);
+    expect(res.headers['x-robots-tag']).toBe('noindex, nofollow');
+    expect(read('sitemap.xml')).not.toContain('login.html');
+  });
   it('login.html keeps the FM-112 consent checkbox, label and doRegister wiring', () => {
     const html = read('login.html');
     expect(html).toContain('id="reg-email-consent"');

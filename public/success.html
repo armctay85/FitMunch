@@ -247,7 +247,7 @@ async function openBillingPortal(e) {
     const spec = CHIP[plan];
     const name = spec ? spec[0] : (planLabel || 'FitMunch');
     const price = spec ? configPrice(cfg, spec[1]) : '';
-    return price ? (name + ' - ' + price) : name;
+    return price ? (name + ' ' + String.fromCharCode(183) + ' ' + price) : name;
   }
   async function loadPriceConfig() {
     try {
