@@ -205,6 +205,8 @@ module.exports = {
     '**/test_wil45_dry_run_foundations.js',
     '**/test_wil45_sender_footer_polish.js',
     '**/test_fm30_and_hardening.js',
+    '**/test_onboarding_coach_return.js',
+    '**/test_onboarding_success_fallback.js',
   ],
   testPathIgnorePatterns: ['/node_modules/', '/dist/'],
   collectCoverage: true,

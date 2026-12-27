@@ -106,6 +106,21 @@
       <p class="body">The card is saved. You will not be charged until the trial ends. You can cancel from Billing before then.</p>
       <a class="fm-btn fm-btn-leaf" href="/app.html">Back to FitMunch</a>
     </section>
+
+    <section class="upgrade-card" id="started-neutral" hidden>
+      <div class="kicker">FitMunch Coach</div>
+      <h1 id="neutral-title">We are confirming your Coach plan</h1>
+      <p class="body" id="neutral-body">This takes a moment. Open Billing in FitMunch to see your current plan.</p>
+      <a class="fm-btn fm-btn-leaf" href="/app.html">Back to FitMunch</a>
+    </section>
+
+    <section class="upgrade-card" id="cancelled" hidden>
+      <div class="kicker">FitMunch Coach</div>
+      <h1>Checkout was cancelled</h1>
+      <p class="body">You have not been charged. No Coach plan was started and nothing was saved on your card.</p>
+      <a class="fm-btn fm-btn-leaf" href="/coach.html">See Coach plans</a>
+      <a class="fm-btn fm-btn-ink stay" href="/app.html">Back to FitMunch</a>
+    </section>
   </main>
   <script>
     (function () {
@@ -114,9 +129,33 @@
       if (!isFinite(clients) || clients < 10) clients = 10;
       var count = document.getElementById('coach-count');
       if (count) count.textContent = clients + ' of 10 active clients';
-      if (params.get('checkout') === 'started') {
+      function showStarted() {
         document.getElementById('prompt').hidden = true;
-        document.getElementById('started').hidden = false;
+        document.getElementById('started').hidden = true;
+        document.getElementById('started-neutral').hidden = false;
+        var token = '';
+        try { token = localStorage.getItem('fm_token') || ''; } catch (e) { token = ''; }
+        if (!token) return;
+        fetch('/api/coach/billing-status', { headers: { 'Authorization': 'Bearer ' + token } })
+          .then(function (res) { return res.ok ? res.json() : null; })
+          .then(function (body) {
+            if (!body || body.success === false) return;
+            if (body.tier === 'trial') {
+              document.getElementById('started-neutral').hidden = true;
+              document.getElementById('started').hidden = false;
+            } else if (body.tier === 'active') {
+              document.getElementById('neutral-title').textContent = 'Your Coach plan is active';
+              document.getElementById('neutral-body').textContent = 'Your plan change is in place. Open Billing in FitMunch to see the details.';
+            }
+          })
+          .catch(function () { /* stay on the neutral state */ });
+      }
+      var checkoutState = params.get('checkout');
+      if (checkoutState === 'cancelled') {
+        document.getElementById('prompt').hidden = true;
+        document.getElementById('cancelled').hidden = false;
+      } else if (checkoutState === 'started') {
+        showStarted();
       }
       var button = document.getElementById('upgrade-btn');
       if (!button) return;
@@ -143,8 +182,7 @@
               return;
             }
             if (result.body && result.body.upgraded) {
-              document.getElementById('prompt').hidden = true;
-              document.getElementById('started').hidden = false;
+              showStarted();
               return;
             }
             if (result.body && result.body.alreadySubscribed) {
