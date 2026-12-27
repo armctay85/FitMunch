@@ -11,6 +11,7 @@
 <meta charset="utf-8"/>
 <meta name="viewport" content="width=device-width, initial-scale=1"/>
 <meta name="referrer" content="no-referrer"/>
+<meta name="robots" content="noindex, nofollow">
 <title>Subscription confirmed - FitMunch</title>
 <link rel="stylesheet" href="/css/fm-tokens.css?v=39dcf7777ed5"/>
 <link rel="stylesheet" href="/css/fm-shell.css?v=61c4405fd836"/>
@@ -73,7 +74,7 @@ body.fm-body{
 }
 .info-block p,.info-block li{font-size:.92rem;color:var(--mute);line-height:1.6}
 .info-block ul{list-style:none;padding:0;margin:0;display:grid;gap:6px}
-.info-block li::before{content:"· ";color:var(--leaf2);font-weight:700}
+.info-block li::before{content:"\00B7 ";color:var(--leaf2);font-weight:700}
 .actions{display:grid;gap:10px;margin-top:22px}
 #noTrialPayBtn{margin-top:12px}
 @media (max-width:480px){
@@ -111,7 +112,7 @@ body.fm-body{
     </div>
     <div class="success-body">
       <div id="loading" class="loading">
-        <span class="spinner"></span>Confirming your subscription…
+        <span class="spinner"></span>Confirming your subscription&hellip;
       </div>
       <div id="content" style="display:none">
         <div class="plan-badge" id="planName">FitMunch</div>
@@ -165,7 +166,7 @@ body.fm-body{
 <footer class="fm-footer">
   <div class="fm-footer-inner">
     <div class="fm-footer-brand">Fit<span>Munch</span></div>
-    <p class="fm-footer-note">© 2026 FitMunch. Made in Australia for Australian shops.</p>
+    <p class="fm-footer-note">&copy; 2026 FitMunch. Made in Australia for Australian shops.</p>
   </div>
 </footer>
 
@@ -179,7 +180,7 @@ async function openBillingPortal(e) {
   const token = localStorage.getItem('fm_token');
   if (!token) { window.location.href = '/login.html'; return; }
   btn.disabled = true;
-  btn.textContent = 'Redirecting…';
+  btn.textContent = 'Redirecting...';
   btn.style.pointerEvents = 'none';
   portalInFlight = (async () => {
     try {
@@ -265,7 +266,7 @@ async function openBillingPortal(e) {
     const spec = CHIP[plan];
     const name = spec ? spec[0] : (planLabel || 'FitMunch');
     const price = spec ? configPrice(cfg, spec[1]) : '';
-    return price ? (name + ' · ' + price) : name;
+    return price ? (name + ' ' + String.fromCharCode(183) + ' ' + price) : name;
   }
   async function loadPriceConfig() {
     try {

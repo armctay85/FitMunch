@@ -449,7 +449,7 @@ describe('home meal planning guides', () => {
     const footer = html.slice(html.indexOf('<footer>'));
     expect(plan).toContain('<h3>Meal planning guides</h3>');
     expect(plan).toContain('The same health engine, from the shop you already do and from a week of meals.');
-    expect(plan).toContain('after a 14\u2011day trial.');
+    expect(plan).toContain('after a 14-day trial.');
     expect(html).toContain('.landers-head [data-fm-price]{display:inline;min-width:0}');
     expect(html).not.toContain('Four ways into the same health engine');
     expect(html).toContain('.guide-links a{color:#0f7a32;font-weight:700;text-decoration:none}');
