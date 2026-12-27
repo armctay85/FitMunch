@@ -529,6 +529,7 @@ app.get('/login', (req, res) => {
   // Helmet's strict-origin-when-cross-origin wins over vercel.json on this 301.
   // Reset links hit /login, so the redirect itself must not send a referrer.
   res.setHeader('Referrer-Policy', 'no-referrer');
+  res.setHeader('X-Robots-Tag', 'noindex, nofollow');
   res.redirect(301, '/login.html' + authQuery(req));
 });
 app.get('/register', (req, res) => res.redirect(301, registerRedirectTarget(req)));

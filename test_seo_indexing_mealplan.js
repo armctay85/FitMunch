@@ -46,6 +46,19 @@ describe('utility pages are noindex', () => {
     expect(res.headers['x-robots-tag']).toBe('noindex, nofollow');
     expect(read('sitemap.xml')).not.toContain('login.html');
   });
+  it('vercel.json sends X-Robots-Tag noindex on /login and /login.html only, and Express /login 301 sends it too', async () => {
+    const cfg = JSON.parse(fs.readFileSync(path.join(__dirname, 'vercel.json'), 'utf8'));
+    const withTag = cfg.headers.filter((r) => r.headers.some((h) => h.key.toLowerCase() === 'x-robots-tag'));
+    expect(withTag.map((r) => r.source).sort()).toEqual(['/login', '/login.html']);
+    for (const rule of withTag) {
+      const tags = rule.headers.filter((h) => h.key.toLowerCase() === 'x-robots-tag');
+      expect(tags).toEqual([{ key: 'X-Robots-Tag', value: 'noindex, nofollow' }]);
+    }
+    const request = require('supertest');
+    const app = require('./server');
+    const res = await request(app).get('/login').expect(301);
+    expect(res.headers['x-robots-tag']).toBe('noindex, nofollow');
+  });
   it('login.html keeps the FM-112 consent checkbox, label and doRegister wiring', () => {
     const html = read('login.html');
     expect(html).toContain('id="reg-email-consent"');
