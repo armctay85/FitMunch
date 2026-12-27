@@ -75,6 +75,7 @@ module.exports = {
     '**/test_seo_ship_pack_1.js',
     '**/test_seo_pack_2.js',
     '**/test_coach_landers.js',
+    '**/test_cro_coach_funnel.js',
     '**/test_seo_pack_3.js',
     '**/test_seo_pack_4.js',
     '**/test_seo_macro_grocery_list.js',
