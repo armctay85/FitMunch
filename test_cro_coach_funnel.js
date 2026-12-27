@@ -51,7 +51,7 @@ describe('Coach funnel CRO', () => {
     }
     for (const f of FILES) {
       const html = read(f);
-      expect(html).not.toMatch(/—|–|“|”|‘|’/);
+      expect(html).not.toMatch(/\u2014|\u2013|\u201c|\u201d|\u2018|\u2019/);
       expect(html).not.toMatch(/Pty Ltd|inc\.? GST|Grok|Gemini|xAI/i);
       expect(html).not.toMatch(/\b(Woolworths|Woolies|Coles|Aldi|IGA)\b/);
       expect(html).not.toMatch(/\bcheap(er|est)?\b|\bbudget\b|\bspecials?\b/i);
