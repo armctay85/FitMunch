@@ -15,8 +15,8 @@ const COACH_UTM = '/coach?utm_source=seo&amp;utm_medium=organic&amp;utm_campaign
 describe('Coach funnel CRO', () => {
   it('coach.html has distinct Coach 39 and Coach 79 trial CTAs with register links', () => {
     const html = read('coach.html');
-    expect(html).toContain('href="/login.html?plan=coach-39#register">Start Coach 39 trial (A$39/mo)</a>');
-    expect(html).toContain('href="/login.html?plan=coach-79#register">Start Coach 79 trial (A$79/mo)</a>');
+    expect(html).toContain('href="/login.html?plan=coach-39#register">Start Coach Starter trial</a>');
+    expect(html).toContain('href="/login.html?plan=coach-79#register">Start Coach Pro trial</a>');
     expect(html).not.toContain('>Start 14-day trial<');
     expect(html).toContain('href="#coach-tiers"');
     expect(html).toContain('id="coach-tiers"');
