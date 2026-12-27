@@ -230,9 +230,22 @@ async function openBillingPortal(e) {
     return [pick('weekday'), pick('day'), pick('month')].filter(Boolean).join(' ');
   }
 
-  if (!sessionId) {
-    loadingEl.innerHTML = '<p style="color:var(--red)">No session ID found. If Checkout finished, your trial has started. Open the app to see the end date.</p>';
+  function showNoData(title, sub) {
+    document.getElementById('successTitle').textContent = title;
+    document.getElementById('successSub').textContent = sub;
+    ['trialBlock', 'welcomeNote', 'claimBlock', 'nextSteps', 'successActions', 'planName'].forEach((id) => {
+      const el = document.getElementById(id);
+      if (el) el.style.display = 'none';
+    });
+    document.getElementById('lookupFailed').style.display = 'block';
+    loadingEl.style.display = 'none';
     contentEl.style.display = 'block';
+  }
+
+  // A visit with no session_id has nothing to look up. Say so plainly and
+  // make no claim about a trial or a charge.
+  if (!sessionId) {
+    showNoData('No checkout to show here', 'Nothing is charged because of this page.');
     return;
   }
 
@@ -444,13 +457,7 @@ async function openBillingPortal(e) {
   }
 
   if (!lookupData) {
-    document.getElementById('successTitle').textContent = 'We could not load your checkout details';
-    document.getElementById('successSub').textContent = 'Nothing is charged because of this page.';
-    ['trialBlock', 'welcomeNote', 'claimBlock', 'nextSteps', 'successActions', 'planName'].forEach((id) => {
-      const el = document.getElementById(id);
-      if (el) el.style.display = 'none';
-    });
-    document.getElementById('lookupFailed').style.display = 'block';
+    showNoData('We could not load your checkout details', 'Nothing is charged because of this page.');
   }
 
   loadingEl.style.display = 'none';
