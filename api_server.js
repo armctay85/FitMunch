@@ -32,7 +32,7 @@ const {
   schema,
 } = require('./server/storage.js');
 const { eq, and, desc, gte } = require('drizzle-orm');
-const { consentResponse, choiceFromSettings } = require('./lib/ai-data-consent');
+const { consentResponse, choiceFromSettings, parseSettings } = require('./lib/ai-data-consent');
 const { shoppingCategory } = require('./lib/grocery-aisle');
 const { loggedSydneyDays, mealsInReviewWindow, localDayEnd, sydneyDay } = require('./lib/review-window');
 const { computeClientMetrics, latestDate } = require('./lib/coach-roster-metrics');
@@ -1281,6 +1281,7 @@ router.get('/auth/export', authMiddleware, exportLimiter, async (req, res) => {
     const user = await getUserById(userId);
     if (!user) return res.status(404).json({ success: false, error: 'User not found.' });
     const consent = choiceFromSettings(user.settings);
+    const userSettings = parseSettings(user.settings);
     const data = {
       exportedAt: new Date().toISOString(),
       account: {
@@ -1290,6 +1291,8 @@ router.get('/auth/export', authMiddleware, exportLimiter, async (req, res) => {
         subscriptionTier: effectiveTier(user),
         createdAt: user.createdAt || null,
         aiDataConsent: consent === 'allow' ? true : consent === 'deny' ? false : null,
+        emailConsent: userSettings.emailConsent === true,
+        emailUnsubscribed: userSettings.unsubscribed === true,
       },
       profile: exportRow(await getProfile(userId).catch(() => null)),
     };
