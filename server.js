@@ -1359,11 +1359,14 @@ app.post('/api/stripe/sync-subscription', async (req, res) => {
     } catch (err) {
       console.error('[sync-subscription] trial snapshot failed');
     }
+    const liveInterval = live?.items?.data[0]?.price?.recurring?.interval;
+    const billingInterval = liveInterval === 'month' || liveInterval === 'year' ? liveInterval : null;
     return res.json({
       success: true,
       tier: accessTier,
       status: (live || liveCoach)?.status || 'none',
       trialEndsAt,
+      billingInterval,
       synced: true,
       ...(coach ? { coach } : {}),
     });
