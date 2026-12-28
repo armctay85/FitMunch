@@ -345,27 +345,29 @@ router.post('/scan', requireAuth, receiptUpload, async (req, res) => {
         const priceMemory = require('./lib/price-memory');
         // No ensureSchema here: the scan path skips migration on purpose. The tables come from
         // boot or the pantry and price-memory routes; a missing table is logged and skipped.
-        // A slow database cannot hold the scan response past PRICE_MEMORY_WAIT_MS.
-        let timer;
+        // FM-114: the pantry batch is awaited (own, longer bound) so the container is not frozen
+        // mid-write. Optional price-memory writes keep their short bound. Neither can break the scan.
+        const pool = require('./server/storage.js').__profileTx.pool;
+        const bounded = (promise, ms) => {
+          let timer;
+          const timeout = new Promise((_, reject) => { timer = setTimeout(() => reject(Object.assign(new Error('write timed out'), { code: 'PRICE_MEMORY_TIMEOUT' })), ms); });
+          promise.catch(() => { /* a late failure after the wait is ignored */ });
+          return Promise.race([promise, timeout]).finally(() => clearTimeout(timer));
+        };
+        let priceWrite;
         try {
-          const write = priceMemory.recordReceiptItemPrices(require('./server/storage.js').__profileTx.pool, {
-              userId: uid,
-              lines: payload.items,
-              receiptDate: priceMemory.sydneyToday(),
-            });
-          write.catch(() => { /* a late failure after the wait is already logged or ignored */ });
-          // FM-114: the same scan also fills the pantry, inside the same time bound.
-          const pantryWrite = priceMemory.addReceiptItemsToPantry(require('./server/storage.js').__profileTx.pool, {
-            userId: uid,
-            items: payload.items,
-          });
-          pantryWrite.catch(() => { /* logged by the race below, or ignored after the wait */ });
-          await Promise.race([
-            Promise.all([write, pantryWrite]),
-            new Promise((_, reject) => { timer = setTimeout(() => reject(Object.assign(new Error('price memory write timed out'), { code: 'PRICE_MEMORY_TIMEOUT' })), priceMemory.PRICE_MEMORY_WAIT_MS); }),
-          ]);
-        } finally {
-          clearTimeout(timer);
+          priceWrite = priceMemory.recordReceiptItemPrices(pool, { userId: uid, lines: payload.items, receiptDate: priceMemory.sydneyToday() });
+        } catch (e) { priceWrite = Promise.reject(e); }
+        let pantryWrite;
+        try {
+          pantryWrite = priceMemory.addReceiptItemsToPantry(pool, { userId: uid, items: payload.items });
+        } catch (e) { pantryWrite = Promise.reject(e); }
+        const results = await Promise.allSettled([
+          bounded(pantryWrite, priceMemory.PANTRY_WRITE_WAIT_MS),
+          bounded(priceWrite, priceMemory.PRICE_MEMORY_WAIT_MS),
+        ]);
+        for (const r of results) {
+          if (r.status === 'rejected') console.warn('[price-memory] not stored:', (r.reason && r.reason.code) || (r.reason && r.reason.message));
         }
       }
     } catch (e) {

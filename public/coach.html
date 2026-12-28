@@ -39,6 +39,10 @@ header p,footer p{font-size:1rem;line-height:1.5}
 footer p{color:#1c3328}
 button.btn,a.btn.primary{background:#0f7a32;color:#fff}
 :focus-visible{outline:2px solid #0c6428;outline-offset:3px}
+#coach-loading{display:flex;align-items:center;gap:12px;margin:32px 0 0;padding:16px 18px;background:#fff;border:1px solid var(--line);border-left:4px solid #0f7a32;border-radius:8px;box-shadow:0 1px 3px rgba(12,18,16,.06);color:#1c3328;font-size:1rem;line-height:1.4}
+#coach-loading::before{content:"";flex:0 0 auto;width:18px;height:18px;border:2px solid #cfd9d2;border-top-color:#0f7a32;border-radius:50%;animation:coach-spin .8s linear infinite}
+@keyframes coach-spin{to{transform:rotate(360deg)}}
+@media(prefers-reduced-motion:reduce){#coach-loading::before{animation:none}}
 @media(max-width:640px){
   .tiers{grid-template-columns:1fr}
 }

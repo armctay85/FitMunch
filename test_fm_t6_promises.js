@@ -9,6 +9,16 @@ const db = { pantry: [], failPantry: false };
 function fakeQuery(sql, params) {
   if (/^\s*INSERT INTO user_pantry/.test(sql)) {
     if (db.failPantry) return Promise.reject(Object.assign(new Error('db down'), { code: 'ECONNRESET' }));
+    if (/unnest/.test(sql)) {
+      db.pantryQueries = (db.pantryQueries || 0) + 1;
+      const [uid, keys, names] = params;
+      keys.forEach((k, i) => {
+        let r = db.pantry.find((x) => x.user_id === uid && x.item_key === k);
+        if (!r) { r = { user_id: uid, item_key: k }; db.pantry.push(r); }
+        Object.assign(r, { item_name: names[i], in_pantry: true, source: 'receipt', updated_at: new Date('2026-12-28T00:00:00Z') });
+      });
+      return Promise.resolve({ rows: keys.map((k) => ({ item_key: k })) });
+    }
     const [user_id, item_key, item_name, in_pantry, source] = params;
     let row = db.pantry.find((r) => r.user_id === user_id && r.item_key === item_key);
     if (!row) { row = { user_id, item_key }; db.pantry.push(row); }
@@ -133,6 +143,26 @@ describe('FM-114 receipts feed your pantry', () => {
     expect(names.some((n) => /almond|mystery/.test(n))).toBe(false);
     const none = await pm.addReceiptItemsToPantry(pool, { userId: 'not-a-uuid', items });
     expect(none.added).toBe(0);
+  });
+
+  it.each([14, 40])('writes a %i-item receipt in one batched query, well under the wait cap', async (n) => {
+    db.pantryQueries = 0;
+    let calls = 0;
+    const pool = { query: (sql, params) => { calls += 1; return fakeQuery(sql, params); } };
+    const items = [];
+    for (let i = 0; i < n; i += 1) items.push({ name: `Receipt thing ${String.fromCharCode(97 + (i % 26))}${String.fromCharCode(97 + Math.floor(i / 26))}x` });
+    const t0 = Date.now();
+    const out = await pm.addReceiptItemsToPantry(pool, { userId: USER_ID, items });
+    expect(Date.now() - t0).toBeLessThan(pm.PRICE_MEMORY_WAIT_MS);
+    expect(calls).toBe(1);
+    expect(db.pantryQueries).toBe(1);
+    expect(out.added).toBe(n);
+    expect(db.pantry).toHaveLength(n);
+  });
+
+  it('a pantry database failure never breaks the scan response', async () => {
+    db.failPantry = true;
+    await scan().expect(200);
   });
 
   it('POST /api/receipt/first-scan writes no pantry rows', async () => {
