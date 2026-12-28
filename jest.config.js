@@ -79,6 +79,7 @@ module.exports = {
     '**/test_cro_coach_funnel.js',
     '**/test_seo_pack_3.js',
     '**/test_seo_pack_4.js',
+    '**/test_seo_refresh_fm4.js',
     '**/test_seo_macro_grocery_list.js',
     '**/test_answer_pages.js',
     '**/test_trial_source_utm.js',
