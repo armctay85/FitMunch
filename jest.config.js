@@ -214,6 +214,8 @@ module.exports = {
     '**/test_onboarding_checkout_return_banner.js',
     '**/test_seo_indexing_mealplan.js',
     '**/test_fm_attribution_preservation.js',
+    '**/test_fm_t6_promises.js',
+    '**/test_fm113_retention_pg.js',
   ],
   testPathIgnorePatterns: ['/node_modules/', '/dist/'],
   collectCoverage: true,

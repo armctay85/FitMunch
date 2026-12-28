@@ -260,10 +260,28 @@
     builderBound = false;
   }
 
+  // Visible while the clients, branding and gate requests run. Prepended so the builder markup is untouched.
+  function showLoading(on) {
+    const host = $('coach-workspace');
+    if (!host) return;
+    const existing = $('coach-loading');
+    if (!on) {
+      if (existing) existing.remove();
+      return;
+    }
+    if (existing) return;
+    const node = document.createElement('p');
+    node.id = 'coach-loading';
+    node.setAttribute('role', 'status');
+    node.textContent = 'Loading your Coach workspace';
+    host.prepend(node);
+  }
+
   async function openSession() {
     const pitch = $('coach-pitch');
     mountBuilder();
     if (pitch) pitch.hidden = true;
+    showLoading(true);
     try {
       await loadClients();
       const branding = await api('/api/coach/branding');
@@ -276,8 +294,10 @@
       }
       const gate = await api('/api/coach/gate');
       renderGate(gate.gate);
+      showLoading(false);
       $('coach-form').hidden = false;
     } catch (err) {
+      showLoading(false);
       state.token = '';
       localStorage.removeItem('fm_token');
       if (pitch) pitch.hidden = false;

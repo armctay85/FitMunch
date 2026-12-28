@@ -354,8 +354,14 @@ router.post('/scan', requireAuth, receiptUpload, async (req, res) => {
               receiptDate: priceMemory.sydneyToday(),
             });
           write.catch(() => { /* a late failure after the wait is already logged or ignored */ });
+          // FM-114: the same scan also fills the pantry, inside the same time bound.
+          const pantryWrite = priceMemory.addReceiptItemsToPantry(require('./server/storage.js').__profileTx.pool, {
+            userId: uid,
+            items: payload.items,
+          });
+          pantryWrite.catch(() => { /* logged by the race below, or ignored after the wait */ });
           await Promise.race([
-            write,
+            Promise.all([write, pantryWrite]),
             new Promise((_, reject) => { timer = setTimeout(() => reject(Object.assign(new Error('price memory write timed out'), { code: 'PRICE_MEMORY_TIMEOUT' })), priceMemory.PRICE_MEMORY_WAIT_MS); }),
           ]);
         } finally {
