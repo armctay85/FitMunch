@@ -15,7 +15,8 @@ const COACH_UTM = '/coach?utm_source=seo&amp;utm_medium=organic&amp;utm_campaign
 describe('Coach funnel CRO', () => {
   it('coach.html has distinct Coach 39 and Coach 79 trial CTAs with register links', () => {
     const html = read('coach.html');
-    expect(html).toContain('href="/login.html?plan=coach-39#register">Start Coach Starter trial</a>');
+    expect(html).toContain('href="/login.html?plan=coach-39#register">Start Coach Solo trial</a>');
+    expect(html).not.toContain('Coach Starter');
     expect(html).toContain('href="/login.html?plan=coach-79#register">Start Coach Pro trial</a>');
     expect(html).not.toContain('>Start 14-day trial<');
     expect(html).toContain('href="#coach-tiers"');
@@ -38,6 +39,13 @@ describe('Coach funnel CRO', () => {
       expect(html).toContain(`href="${COACH_UTM}"`);
       expect(html).toContain('href="/for-pts#coach"');
     }
+  });
+
+  it('the three /coach links are styled brand links, not default blue', () => {
+    for (const f of ['meal-plan-software-personal-trainers.html', 'fitmunch-coach-vs-spreadsheets.html']) {
+      expect(read(f)).toContain(`<a href="${COACH_UTM}" style="color:#7dffa3;font-weight:700">See how Coach works</a>`);
+    }
+    expect(read('pricing.html')).toContain('<a href="/coach" style="color:var(--leaf2);font-weight:700;text-decoration:underline">See how Coach works for trainers</a>');
   });
 
   it('edited files are ASCII-clean, with no banned words, store names or grocery prices', () => {

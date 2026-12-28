@@ -102,6 +102,30 @@ describe('macro counting grocery list page', () => {
   });
 });
 
+describe('narrow screen layout and list copy', () => {
+  const html = read(`${SLUG}.html`);
+  const mobile = (html.match(/@media\(max-width:640px\)\{([\s\S]*?)\n\}\n<\/style>/) || [])[1] || '';
+
+  it('gives the hero enough top padding to clear the two-row mobile nav (over 120px)', () => {
+    const m = mobile.match(/\.ln-hero\{padding-top:(\d+)px\}/);
+    expect(m).not.toBeNull();
+    expect(Number(m[1])).toBeGreaterThan(120);
+  });
+
+  it('stacks table rows with data-label so Carbs and Fat are visible without sideways scroll', () => {
+    expect(mobile).toMatch(/\.mg-table\{min-width:0\}/);
+    expect(mobile).toMatch(/\.mg-table td::before\{content:attr\(data-label\)/);
+    expect(mobile).toMatch(/\.mg-table[^{]*td\{display:block/);
+    expect(html).toContain('<td data-label="Carbs g">26</td>');
+    expect(html).toContain('<td data-label="Fat g">1</td>');
+  });
+
+  it('lists brown rice with one weight, not mixed cooked and dry weights', () => {
+    expect(html).toContain('Brown rice <em>1 kg</em>');
+    expect(html).not.toMatch(/cooked weight in table|1 kg dry/);
+  });
+});
+
 describe('sitemap and routing', () => {
   it('sitemap lists the page', () => {
     expect(read('sitemap.xml')).toContain(`<loc>${URL_FULL}</loc>`);
