@@ -11,7 +11,11 @@ const PAGES = [
   },
   {
     file: 'meal-plan-for-one.html',
-    headings: ['Repeat a few meals, shop once', 'Meal kit for one person or a meal plan for one?'],
+    headings: [
+      'Repeat a few meals, shop once',
+      'Meal kit for one person or a meal plan for one?',
+      'The grocery list for one, and your haul score',
+    ],
     newQuestions: [
       'Is this a meal kit for one person?',
       'Is a meal kit or a meal plan better for one person?',
@@ -30,7 +34,7 @@ const PAGES = [
     headings: ['How it works'],
     newQuestions: [
       'Is this one plan or two?',
-      'Can I build a custom meal and workout plan?',
+      'Can FitMunch create a personalised meal and workout plan for me?',
     ],
   },
 ];
@@ -134,6 +138,19 @@ describe('FM-T4 search refresh: FAQ schema matches visible text', () => {
           expect(h2s).toContain(h);
         }
       });
+    });
+  }
+});
+
+describe('FM-T4 mobile hero clears the two-row nav', () => {
+  for (const file of ['meal-plan-for-one.html', 'macro-meal-planner.html']) {
+    it(file + ' sets hero padding-top of at least 152px at max-width 640px', () => {
+      const html = read(file);
+      const m = /@media\s*\(\s*max-width:\s*640px\s*\)\s*\{([^}]*)\}/.exec(html);
+      expect(m).not.toBeNull();
+      const p = /\.ln-hero\s*\{\s*padding-top:\s*(\d+)px/.exec(m[1]);
+      expect(p).not.toBeNull();
+      expect(Number(p[1])).toBeGreaterThanOrEqual(152);
     });
   }
 });
