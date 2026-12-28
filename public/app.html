@@ -4550,9 +4550,9 @@ async function loadProgressLog() {
  document.getElementById('prog-curr-w').textContent = currW + 'kg';
  const deltaEl = document.getElementById('prog-change');
  deltaEl.textContent = (delta>0?'+':'')+delta+'kg';
- deltaEl.style.color = delta<=0?'#22c55e':'#ef4444';
+ deltaEl.style.color = delta<=0?'#166534':'#B91C1C';
  const deltaHdr = document.getElementById('progress-weight-delta');
- if (deltaHdr) { deltaHdr.textContent=(delta>0?'+':'')+delta+'kg'; deltaHdr.style.color=delta<=0?'#22c55e':'#ef4444'; }
+ if (deltaHdr) { deltaHdr.textContent=(delta>0?'+':'')+delta+'kg'; deltaHdr.style.color=delta<=0?'#166534':'#B91C1C'; }
 
  renderProgressCharts(allProg);
  // Chart.js is deferred: if it has not run yet, draw once when its script finishes loading.

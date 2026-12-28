@@ -25,10 +25,11 @@ const ids = {
   c: '33333333-3333-4333-8333-333333333333',
   d: '44444444-4444-4444-8444-444444444444',
   e: '55555555-5555-4555-8555-555555555555',
+  f: '66666666-6666-4666-8666-666666666666',
 };
 
 function user(id, createdAt, extra = {}) {
-  return { id, email: `${id.slice(0, 8)}@example.com`, name: 'Sam Smith', settings: {}, createdAt, ...extra };
+  return { id, email: `${id.slice(0, 8)}@example.com`, name: 'Sam Smith', settings: { emailConsent: true }, createdAt, ...extra };
 }
 
 const DAY1_OK = '2026-06-13T23:00:00.000Z'; // 26 hours old, Sydney day 1
@@ -129,17 +130,18 @@ describe('cron pass', () => {
     expect(skipped[0].reason).toBe('smoke');
   });
 
-  test('opt-outs are skipped; emailConsent is not required', () => {
+  test('opt-outs and missing consent are skipped', () => {
     const rows = [
       user(ids.a, DAY1_OK, { settings: { unsubscribed: true } }),
       user(ids.b, DAY1_OK, { settings: { suppressed: true } }),
       user(ids.c, DAY1_OK, { settings: { email: { bounced: true } } }),
       user(ids.d, DAY1_OK, { settings: { complained: true } }),
       user(ids.e, DAY1_OK, { settings: {} }),
+      user(ids.f, DAY1_OK),
     ];
     const { due, skipped } = onboarding.selectDueOnboarding(rows, NOW);
-    expect(skipped.map((s) => s.reason)).toEqual(['unsubscribed', 'suppressed', 'bounced', 'complained']);
-    expect(due.map((d) => d.userId)).toEqual([ids.e]);
+    expect(skipped.map((s) => s.reason)).toEqual(['unsubscribed', 'suppressed', 'bounced', 'complained', 'no_consent']);
+    expect(due.map((d) => d.userId)).toEqual([ids.f]);
   });
 
   test('a failed delivery releases the claim so the next run can retry', async () => {

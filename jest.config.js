@@ -201,6 +201,7 @@ module.exports = {
     '**/test_train6_deleted_account.js',
     '**/test_train6_progress_card.js',
     '**/test_train7_onboarding_emails.js',
+    '**/test_fm_quickwins.js',
     '**/test_train7_grocery_funnel.js',
     '**/test_bolton2_coach_brief.js',
     '**/test_bolton2_coach_polish.js',
