@@ -217,6 +217,7 @@ module.exports = {
     '**/test_fm_t6_promises.js',
     '**/test_fm_pricing_coach_search.js',
     '**/test_fm113_retention_pg.js',
+    '**/test_fm_coach_b2b_v1.js',
   ],
   testPathIgnorePatterns: ['/node_modules/', '/dist/'],
   collectCoverage: true,

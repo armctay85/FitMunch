@@ -150,7 +150,7 @@ describe('2. invite lookup practice name', () => {
 describe('3. progress card coach referral footer', () => {
   const html = read('public/app.html');
   const start = html.indexOf('async function downloadProgressCard()');
-  const body = html.slice(start, html.indexOf('// ── RECEIPT SCANNER', start));
+  const body = html.slice(start, html.indexOf('// \u2500\u2500 RECEIPT SCANNER', start));
 
   it('keeps the canvas at 1080x1080', () => {
     expect(body).toContain('canvas.width=1080; canvas.height=1080;');
