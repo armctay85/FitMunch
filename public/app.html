@@ -4720,10 +4720,10 @@ async function downloadProgressCard() {
  ctx.textAlign='center';
  ctx.fillStyle=delta<=0?'#22c55e':'#f87171';
  ctx.font='bold 220px system-ui';
- ctx.fillText((delta>0?'+':'')+delta+'kg', 540, 440);
+ ctx.fillText((delta>0?'+':'')+delta+'kg', 540, 410);
 
  ctx.fillStyle='#86efac'; ctx.font='600 44px system-ui';
- ctx.fillText(delta<=0?'Lost since start':'Gained since start', 540, 510);
+ ctx.fillText(delta<=0?'Lost since start':'Gained since start', 540, 520);
 
  // Stats
  ctx.fillStyle='rgba(255,255,255,.15)';
@@ -4755,18 +4755,24 @@ async function downloadProgressCard() {
  while (base.length > 14 && ctx.measureText(base.replace(/\s+$/, '') + '...').width > 920) base = base.slice(0, -1);
  shown = base.replace(/\s+$/, '') + '...';
  }
- ctx.fillText(shown, 540, 1002);
- // Referral line: plain link text only.
+ ctx.fillText(shown, 540, 992);
+ // Referral footer: plain text, two lines when signed. utm_source=referral is never
+ // dropped; the long signed query sits on its own line and shrinks to fit.
  const shareRef = progressCardCoachShareRef();
- const refLine = 'Coach tools: fitmunch.com.au/coach-share' + (shareRef ? '?ref=' + shareRef + '&utm_source=referral' : '?utm_source=referral');
- let refSize = 30;
+ const refHead = 'Coach tools: fitmunch.com.au/coach-share' + (shareRef ? '' : '?utm_source=referral');
+ const refShown = shareRef ? '?ref=' + shareRef + '&utm_source=referral' : refHead;
  ctx.fillStyle='rgba(255,255,255,.75)'; ctx.textAlign='center';
- ctx.font=refSize+'px system-ui';
- while (refSize > 22 && ctx.measureText(refLine).width > 960) { refSize -= 1; ctx.font=refSize+'px system-ui'; }
- // At the minimum size a long signed link can still be too wide: drop the utm suffix rather than clip.
- let refShown = refLine;
- if (ctx.measureText(refShown).width > 960) refShown = refShown.replace('&utm_source=referral', '');
- ctx.fillText(refShown, 540, 1038);
+ const fitLine = (txt, start, min) => {
+ let sz = start;
+ ctx.font = sz + 'px system-ui';
+ while (sz > min && ctx.measureText(txt).width > 960) { sz -= 1; ctx.font = sz + 'px system-ui'; }
+ };
+ if (shareRef) {
+ fitLine(refHead, 26, 18);
+ ctx.fillText(refHead, 540, 1020);
+ }
+ fitLine(refShown, shareRef ? 22 : 28, 14);
+ ctx.fillText(refShown, 540, 1044);
  }
 
  const link=document.createElement('a');

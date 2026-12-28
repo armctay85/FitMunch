@@ -127,10 +127,9 @@ describe('PR 300 S5: invite opens Create Account', () => {
 describe('PR 301 S1: progress card referral line', () => {
   const app = read('public/app.html');
   it('is larger, higher contrast and shrink-to-fit', () => {
-    expect(app).toContain('let refSize = 30;');
     expect(app).toContain("ctx.fillStyle='rgba(255,255,255,.75)'");
-    expect(app).toMatch(/while \(refSize > 22 && ctx\.measureText\(refLine\)\.width > 960\)/);
-    expect(app).toContain('ctx.fillText(refShown, 540, 1038);');
+    expect(app).toMatch(/while \(sz > min && ctx\.measureText\(txt\)\.width > 960\)/);
+    expect(app).toContain('ctx.fillText(refShown, 540, 1044);');
   });
 });
 
