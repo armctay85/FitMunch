@@ -1,0 +1,193 @@
+name: iOS promise rows check
+
+# Check-only run for Build 12 promise rows FM-62, FM-63 and FM-64.
+# Creates one temporary live account, runs PromiseRowsUITests, then deletes it.
+# Does not archive, upload to App Store Connect, or submit.
+
+on:
+  push:
+    branches:
+      - check/ios-promise-rows-2026-12-28
+
+permissions:
+  contents: read
+
+jobs:
+  promise-rows:
+    runs-on: macos-26
+    timeout-minutes: 60
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+
+      - name: Select Xcode
+        run: |
+          sudo xcode-select -s "$(ls -d /Applications/Xcode*.app | sort -V | tail -1)/Contents/Developer"
+          xcodebuild -version
+
+      - name: Install XcodeGen
+        run: brew install xcodegen
+
+      - name: Download RevenueCat XCFramework
+        run: |
+          curl -L -o RevenueCat.xcframework.zip \
+            https://github.com/RevenueCat/purchases-ios/releases/download/5.84.0/RevenueCat.xcframework.zip
+          unzip -q RevenueCat.xcframework.zip -d rc_tmp
+          XCFW=$(find rc_tmp -maxdepth 3 -name "RevenueCat.xcframework" -type d | head -1)
+          mv "$XCFW" ./RevenueCat.xcframework
+          rm -rf rc_tmp
+          xattr -cr RevenueCat.xcframework || true
+
+      - name: Generate Xcode project
+        run: |
+          xcodegen generate
+          # FitMunchStoreKit run action points at FitMunchProducts.storekit
+          # with region AU. Copy that catalog onto the test action, which is
+          # what xcodebuild test reads. Do not strip it.
+          python3 scripts/attach-storekit-test-action.py
+          python3 scripts/log-storekit-scheme-path.py
+
+      - name: Boot simulator, set region AU, warm
+        run: |
+          set -euo pipefail
+          mkdir -p artifacts/promise-rows
+          UDID="$(bash scripts/boot-pinned-simulator.sh "iPhone 17 Pro Max")"
+          echo "SIM_UDID=$UDID" >> "$GITHUB_ENV"
+          echo "udid=$UDID" | tee artifacts/promise-rows/destination.txt
+          bash scripts/set-simulator-region-au.sh "$UDID"
+          bash scripts/warm-simulator-launch.sh "$UDID"
+
+      - name: Create temporary account
+        env:
+          RUN_ID: ${{ github.run_id }}
+        run: |
+          set -euo pipefail
+          python3 - <<'PY'
+          import json
+          import os
+          import secrets
+          import urllib.error
+          import urllib.request
+
+          run_id = os.environ["RUN_ID"]
+          email = f"drews+iospromise{run_id}@mail.grokbot.com"
+          password = secrets.token_urlsafe(18)
+          print(f"::add-mask::{password}")
+
+          body = json.dumps({"name": "FitMunch QA", "email": email, "password": password}).encode()
+          req = urllib.request.Request(
+              "https://www.fitmunch.com.au/api/auth/register",
+              data=body,
+              headers={"Content-Type": "application/json"},
+              method="POST",
+          )
+          try:
+              with urllib.request.urlopen(req, timeout=60) as resp:
+                  data = json.load(resp)
+          except urllib.error.HTTPError as err:
+              raise SystemExit(f"register failed: HTTP {err.code}")
+          token = data.get("token") or ""
+          if not data.get("success") or not token:
+              raise SystemExit("register did not return success and a token")
+          print(f"::add-mask::{token}")
+
+          os.umask(0o077)
+          with open("/tmp/fitmunch-qa-credentials", "w") as handle:
+              handle.write(f"{email}\n{password}\n")
+          token_path = os.path.join(os.environ["RUNNER_TEMP"], "promise-token")
+          with open(token_path, "w") as handle:
+              handle.write(token)
+          print("Temporary account created. Credentials are not printed.")
+          PY
+
+      - name: Add receipt fixture to the photo library
+        run: |
+          set -euo pipefail
+          xcrun simctl addmedia "$SIM_UDID" scripts/fixtures/sample-receipt.png
+
+      - name: Run PromiseRowsUITests
+        run: |
+          set -euo pipefail
+          rm -rf /tmp/fitmunch-promise-rows
+          rm -rf artifacts/promise-rows/PromiseRows.xcresult
+          set +e
+          xcodebuild test \
+            -project FitMunch.xcodeproj \
+            -scheme FitMunchStoreKit \
+            -destination "platform=iOS Simulator,id=$SIM_UDID,arch=arm64" \
+            -derivedDataPath "$RUNNER_TEMP/DerivedDataPromise" \
+            -only-testing:FitMunchUITests/PromiseRowsUITests \
+            -testLanguage en \
+            -testRegion AU \
+            -parallel-testing-enabled NO \
+            -test-timeouts-enabled YES \
+            -default-test-execution-time-allowance 600 \
+            -maximum-test-execution-time-allowance 600 \
+            -resultBundlePath artifacts/promise-rows/PromiseRows.xcresult \
+            CODE_SIGNING_ALLOWED=NO \
+            CODE_SIGNING_REQUIRED=NO \
+            CODE_SIGN_IDENTITY=- \
+            | tee artifacts/promise-rows/xcodebuild.log
+          rc=${PIPESTATUS[0]}
+          set -e
+          if [[ -d /tmp/fitmunch-promise-rows ]]; then
+            mkdir -p artifacts/promise-rows/screens
+            cp -R /tmp/fitmunch-promise-rows/. artifacts/promise-rows/screens/ || true
+          fi
+          grep -E 'PROMISE_ROWS' artifacts/promise-rows/xcodebuild.log || true
+          echo "xcodebuild exit=$rc"
+          exit "$rc"
+
+      - name: Delete temporary account
+        if: always()
+        run: |
+          set -uo pipefail
+          rc=0
+          if [[ -s "$RUNNER_TEMP/promise-token" ]]; then
+            python3 - <<'PY' || rc=$?
+          import os
+          import urllib.error
+          import urllib.request
+
+          base = "https://www.fitmunch.com.au/api/auth"
+          token = open(os.path.join(os.environ["RUNNER_TEMP"], "promise-token")).read().strip()
+          auth = {"Authorization": f"Bearer {token}"}
+
+          def call(method, path):
+              req = urllib.request.Request(base + path, headers=auth, method=method)
+              try:
+                  with urllib.request.urlopen(req, timeout=60) as resp:
+                      return resp.status
+              except urllib.error.HTTPError as err:
+                  return err.code
+
+          deleted = call("DELETE", "/account")
+          print(f"delete status={deleted}")
+          if not 200 <= deleted < 300:
+              raise SystemExit("account deletion failed")
+          after = call("GET", "/me")
+          print(f"me after delete status={after}")
+          if after != 401:
+              raise SystemExit("/api/auth/me did not return 401 after deletion")
+          print("Account deleted and confirmed gone.")
+          PY
+          else
+            echo "No account token on this runner. Nothing to delete."
+          fi
+          rm -f /tmp/fitmunch-qa-credentials "$RUNNER_TEMP/promise-token"
+          if [[ "$rc" -ne 0 ]]; then
+            echo "::error::Temporary account deletion failed"
+            exit 1
+          fi
+
+      - name: Upload promise rows evidence
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: fitmunch-ios-promise-rows
+          path: |
+            artifacts/promise-rows/
+            !**/DerivedData/**
+          if-no-files-found: warn
+          retention-days: 14
