@@ -43,3 +43,27 @@ describe('copy hygiene', () => {
     }
   });
 });
+
+describe('R1 fixes: coach card trial buttons and hero padding', () => {
+  const hrefOf = (html, plan, label) => {
+    const re = new RegExp('<a [^>]*href="([^"]*plan=' + plan + '[^"]*)"[^>]*data-fm-plan="' + plan + '"[^>]*>' + label + '</a>', 'g');
+    return [...html.matchAll(re)].map((m) => m[1]);
+  };
+  test('pricing Coach card has both trial buttons with register hrefs', () => {
+    const card = pricing.slice(pricing.indexOf('<div class="p-name">Coach</div>'), pricing.indexOf('class="plan-compare-wrap"'));
+    const solo = hrefOf(card, 'coach-39', 'Start Coach Solo trial');
+    const pro = hrefOf(card, 'coach-79', 'Start Coach Pro trial');
+    expect(solo.length).toBe(1);
+    expect(pro.length).toBe(1);
+    expect(solo[0]).toMatch(/^\/login\.html\?plan=coach-39[^#]*#register$/);
+    expect(pro[0]).toMatch(/^\/login\.html\?plan=coach-79[^#]*#register$/);
+  });
+  test('coach page tier cards keep both trial buttons', () => {
+    const tiers = coach.slice(coach.indexOf('<div class="tiers">'));
+    expect(tiers).toContain('href="/login.html?plan=coach-39#register">Start Coach Solo trial</a>');
+    expect(tiers).toContain('href="/login.html?plan=coach-79#register">Start Coach Pro trial</a>');
+  });
+  test('mobile hero padding is no longer 152px', () => {
+    expect(pricing).not.toContain('padding-top:152px');
+  });
+});

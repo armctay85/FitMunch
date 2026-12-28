@@ -126,10 +126,11 @@ describe('Coach tier links on SEO landers', () => {
 });
 
 describe('pricing.html mobile hero nav clearance (M-1)', () => {
-  it('clears the two-row mobile nav at <=640px with 152px top padding', () => {
+  it('clears the nav: 84px at <=640px (one-row nav, 72px tall), 132px at <=380px (two-row nav)', () => {
     const html = read('pricing.html');
     const css = html.match(/<style>([\s\S]*?)<\/style>/)[1];
-    expect(css).toMatch(/@media\(max-width:640px\)\{\s*\.pr-hero\{padding-top:152px\}\s*\}/);
-    expect(css.lastIndexOf('padding-top:152px')).toBeGreaterThan(css.indexOf('padding-top:calc(72px + 20px)'));
+    expect(css).toMatch(/@media\(max-width:640px\)\{\s*\.pr-hero\{padding-top:84px;/);
+    expect(css).toMatch(/@media\(max-width:380px\)\{\s*\.pr-hero\{padding-top:132px\}\s*\}/);
+    expect(css).not.toContain('padding-top:152px');
   });
 });
