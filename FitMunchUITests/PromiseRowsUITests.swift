@@ -394,21 +394,50 @@ final class PromiseRowsUITests: XCTestCase {
             || app.buttons["Cancel"].exists && app.scrollViews.images.firstMatch.exists
     }
 
-    /// PHPicker lists Recents with the newest photo last. The workflow adds the
-    /// receipt last, so the lowest image in the grid is the newest one.
+    /// iOS 26 lists the newest photo first, at the top left of the picker.
+    /// The workflow adds the receipt last, so the first photo is the receipt.
     private func pickNewestPhoto(in app: XCUIApplication) -> Bool {
-        let anyImage = app.scrollViews.images.firstMatch
-        guard anyImage.waitForExistence(timeout: 20) else { return false }
-        RunLoop.current.run(until: Date().addingTimeInterval(1.5))
-        shot(app, "06b-fm62-photo-picker")
-        let images = app.scrollViews.images.allElementsBoundByIndex.filter {
-            $0.exists && $0.isHittable && $0.frame.width > 40 && $0.frame.height > 40
+        let deadline = Date().addingTimeInterval(25)
+        let loading = app.staticTexts.matching(NSPredicate(
+            format: "label == %@ OR label == %@", "Loading...", "Loading…"
+        )).firstMatch
+        // Match only photo tiles, not the scan screen's image behind the picker.
+        let photos = app.images.matching(NSPredicate(
+            format: "identifier == %@ OR label BEGINSWITH %@", "PXGGridLayout-Info", "Photo, "
+        ))
+        var selected: XCUIElement?
+
+        while Date() < deadline {
+            let screen = app.frame
+            let candidates = photos.allElementsBoundByIndex.filter { photo in
+                guard photo.exists else { return false }
+                let frame = photo.frame
+                return frame.width > 40 && frame.height > 40
+                    && screen.contains(CGPoint(x: frame.midX, y: frame.midY))
+            }
+            if let newest = candidates.min(by: { a, b in
+                if abs(a.frame.minY - b.frame.minY) > 4 { return a.frame.minY < b.frame.minY }
+                return a.frame.minX < b.frame.minX
+            }) {
+                let isLoading = loading.exists && loading.isHittable
+                if !isLoading || newest.isHittable {
+                    selected = newest
+                    break
+                }
+            }
+            RunLoop.current.run(until: min(deadline, Date().addingTimeInterval(0.5)))
         }
-        guard let newest = images.max(by: { a, b in
-            if abs(a.frame.minY - b.frame.minY) > 4 { return a.frame.minY < b.frame.minY }
-            return a.frame.minX < b.frame.minX
-        }) else { return false }
-        newest.tap()
+
+        shot(app, "06b-fm62-photo-picker")
+        guard let newest = selected, newest.exists else {
+            attachText(app.debugDescription, name: "06b-fm62-photo-picker")
+            return false
+        }
+        if newest.isHittable {
+            newest.tap()
+        } else {
+            newest.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).tap()
+        }
         // Some pickers need a second step to confirm.
         let add = app.buttons["Add"]
         if add.waitForExistence(timeout: 2) { add.tap() }
