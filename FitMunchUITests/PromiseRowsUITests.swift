@@ -1,3 +1,5 @@
+import StoreKitTest
+import UIKit
 import XCTest
 
 /// Check-only run for the build 12 promise rows FM-62, FM-63 and FM-64.
@@ -5,6 +7,12 @@ import XCTest
 /// /tmp/fitmunch-promise-rows/. Nothing here purchases anything.
 final class PromiseRowsUITests: XCTestCase {
     private let shotDir = "/tmp/fitmunch-promise-rows"
+    /// Held for the whole FM-64 test so the local catalog stays alive beside the app.
+    private var storeKit: SKTestSession?
+
+    override func tearDownWithError() throws {
+        storeKit = nil
+    }
 
     override func setUpWithError() throws {
         continueAfterFailure = true
@@ -22,7 +30,7 @@ final class PromiseRowsUITests: XCTestCase {
         app.launchArguments = ["-ForceLightMode"]
         app.launch()
 
-        walkOnboarding(in: app)
+        // Build 12: a fresh launch lands on Sign In. Onboarding is walked only if it appears.
         signInQA(in: app)
         XCTAssertTrue(app.tabBars.firstMatch.exists, "Not on the tabs after sign-in")
         shot(app, "00-signed-in")
@@ -108,16 +116,34 @@ final class PromiseRowsUITests: XCTestCase {
     // MARK: - FM-64
 
     func testFM64PaywallDisclosure() throws {
+        // Same AU catalog session the passing paywall captures use, started before launch.
+        try startAustraliaCatalog()
         let app = XCUIApplication()
-        app.launchArguments = ["-ReviewGuards", "-UseLocalStoreKit", "-ForceLightMode"]
+        // -UseLocalStoreKit is required: PremiumManager skips RevenueCat with it, so the
+        // paywall reads the local StoreKit catalog instead of the live offering.
+        app.launchArguments = [ReviewLaunchArgument.flag, "-UseLocalStoreKit", "-ForceLightMode"]
         app.launch()
 
         openUpgradePaywall(in: app)
+        shot(app, "09-fm64-paywall-opened")
         let monthly = waitForPlanCard(app, id: "fitmunch_monthly", timeout: 45)
         let annual = waitForPlanCard(app, id: "fitmunch_annual", timeout: 15)
+        shot(app, "10-fm64-paywall")
         XCTAssertNotNil(monthly, "paywall-plan-fitmunch_monthly missing")
         XCTAssertNotNil(annual, "paywall-plan-fitmunch_annual missing")
-        shot(app, "10-fm64-paywall")
+
+        let monthlyPrice = app.staticTexts["paywall-price-fitmunch_monthly"]
+        let annualPrice = app.staticTexts["paywall-price-fitmunch_annual"]
+        XCTAssertTrue(monthlyPrice.waitForExistence(timeout: 10), "Monthly price missing")
+        XCTAssertTrue(annualPrice.waitForExistence(timeout: 10), "Annual price missing")
+        if monthlyPrice.exists {
+            XCTAssertTrue(monthlyPrice.label.contains("19.99"), "Monthly price is not 19.99: \(monthlyPrice.label)")
+            attachText(monthlyPrice.label, name: "fm64-monthly-price")
+        }
+        if annualPrice.exists {
+            XCTAssertTrue(annualPrice.label.contains("149.99"), "Annual price is not 149.99: \(annualPrice.label)")
+            attachText(annualPrice.label, name: "fm64-annual-price")
+        }
 
         let subscribe = app.buttons["paywall-subscribe"]
         XCTAssertTrue(subscribe.waitForExistence(timeout: 20), "paywall-subscribe missing")
@@ -128,6 +154,10 @@ final class PromiseRowsUITests: XCTestCase {
             )
             attachText(subscribe.label, name: "fm64-subscribe-label")
         }
+        // Trial length from the button, e.g. "Start the 14-day trial".
+        let subscribeText = subscribe.exists ? subscribe.label : ""
+        let trialDays = firstInt(in: subscribeText, before: "-day")
+        XCTAssertNotNil(trialDays, "paywall-subscribe does not show a trial length: \(subscribeText)")
 
         let billing = app.descendants(matching: .any)["paywall-trial-billing"]
         XCTAssertTrue(billing.waitForExistence(timeout: 15), "paywall-trial-billing missing")
@@ -141,6 +171,12 @@ final class PromiseRowsUITests: XCTestCase {
             let label = billing.label
             XCTAssertFalse(label.isEmpty, "paywall-trial-billing has an empty label")
             XCTAssertTrue(label.localizedCaseInsensitiveContains("billed"), "Billing row does not say billed: \(label)")
+            // The charge date is the trial end day: "Day N billed".
+            let chargeDay = firstInt(in: label, after: "Day ")
+            XCTAssertNotNil(chargeDay, "Billing row has no charge day: \(label)")
+            if let chargeDay, let trialDays {
+                XCTAssertEqual(chargeDay, trialDays, "Billing day \(chargeDay) does not match the \(trialDays)-day trial: \(label)")
+            }
             attachText(label, name: "fm64-trial-billing-label")
             print("PROMISE_ROWS trial-billing label=\(label)")
         }
@@ -150,11 +186,11 @@ final class PromiseRowsUITests: XCTestCase {
 
     // MARK: - Onboarding and sign-in
 
-    private func walkOnboarding(in app: XCUIApplication) {
-        guard app.staticTexts["Welcome to FitMunch"].waitForExistence(timeout: 25) else {
-            XCTFail("Onboarding welcome did not appear on a fresh install")
-            return
-        }
+    /// Walks onboarding only if the welcome screen is actually showing.
+    @discardableResult
+    private func walkOnboardingIfShown(in app: XCUIApplication, timeout: TimeInterval) -> Bool {
+        guard app.staticTexts["Welcome to FitMunch"].waitForExistence(timeout: timeout) else { return false }
+        shot(app, "00a-onboarding-welcome")
         let next = app.buttons["onboarding-next"]
         XCTAssertTrue(next.waitForExistence(timeout: 6), "onboarding-next missing")
         next.tap()
@@ -167,7 +203,7 @@ final class PromiseRowsUITests: XCTestCase {
         name.typeText("FitMunch QA")
         let emailField = app.textFields["Email Address"]
         XCTAssertTrue(emailField.waitForExistence(timeout: 4), "Email field missing")
-        pasteSecret(email, into: emailField, in: app)
+        _ = pasteVerified(email, into: emailField, in: app)
         dismissKeyboard(in: app)
         next.tap()
 
@@ -177,35 +213,150 @@ final class PromiseRowsUITests: XCTestCase {
         let start = app.buttons["onboarding-get-started"]
         XCTAssertTrue(start.waitForExistence(timeout: 8), "onboarding-get-started missing")
         start.tap()
+        return true
     }
 
     private func signInQA(in app: XCUIApplication) {
         let email = qaCredential("QA_EMAIL")
         let password = qaCredential("QA_PASSWORD")
         XCTAssertFalse(email.isEmpty || password.isEmpty, "QA credentials are not in /tmp/fitmunch-qa-credentials")
-        let segment = app.segmentedControls.buttons["Sign In"]
-        if segment.waitForExistence(timeout: 12) {
-            segment.tap()
-        } else {
-            let signInButton = app.buttons["Sign In"]
-            XCTAssertTrue(signInButton.waitForExistence(timeout: 8), "Sign In did not appear")
-            signInButton.tap()
-        }
-        if !app.buttons["auth-sign-in"].waitForExistence(timeout: 2) {
-            let signInButton = app.buttons["Sign In"]
-            if signInButton.exists { signInButton.tap() }
-        }
+
+        // Build 12 shows AuthView first when signed out. Wait for it (or the tabs).
         let emailField = app.textFields["auth-email"]
-        XCTAssertTrue(emailField.waitForExistence(timeout: 8), "auth-email missing")
-        pasteSecret(email, into: emailField, in: app)
+        let segment = app.segmentedControls.buttons["Sign In"]
+        let deadline = Date().addingTimeInterval(30)
+        while Date() < deadline, !emailField.exists, !segment.exists, !app.tabBars.firstMatch.exists,
+              !app.staticTexts["Welcome to FitMunch"].exists {
+            RunLoop.current.run(until: Date().addingTimeInterval(0.4))
+        }
+        shot(app, "00-launch-state")
+        if app.tabBars.firstMatch.exists { return }
+        if !emailField.exists, !segment.exists {
+            walkOnboardingIfShown(in: app, timeout: 2)
+        }
+        if segment.waitForExistence(timeout: 8), !segment.isSelected { segment.tap() }
+        XCTAssertTrue(emailField.waitForExistence(timeout: 10), "auth-email missing")
+        shot(app, "00b-sign-in-screen")
+
         let passwordField = app.secureTextFields["auth-password"]
-        XCTAssertTrue(passwordField.waitForExistence(timeout: 4), "auth-password missing")
-        pasteSecret(password, into: passwordField, in: app)
-        dismissKeyboard(in: app)
+        XCTAssertTrue(passwordField.waitForExistence(timeout: 6), "auth-password missing")
         let submit = app.buttons["auth-sign-in"]
-        XCTAssertTrue(submit.waitForExistence(timeout: 4), "auth-sign-in missing")
+        XCTAssertTrue(submit.waitForExistence(timeout: 6), "auth-sign-in missing")
+
+        // Email first, then the password in its own focus. Each paste is verified.
+        XCTAssertTrue(pasteVerified(email, into: emailField, in: app), "Email did not land in auth-email")
+        XCTAssertTrue(pasteVerified(password, into: passwordField, in: app), "Password did not land in auth-password (field still empty)")
+        shot(app, "00c-sign-in-filled")
+        dismissKeyboard(in: app)
+
+        // AuthView disables Sign In while the password is empty.
+        let enabledDeadline = Date().addingTimeInterval(8)
+        while !submit.isEnabled, Date() < enabledDeadline {
+            RunLoop.current.run(until: Date().addingTimeInterval(0.25))
+        }
+        if !submit.isEnabled { shot(app, "00d-sign-in-disabled-FAIL") }
+        XCTAssertTrue(submit.isEnabled, "auth-sign-in is disabled after the fields were filled")
         submit.tap()
-        XCTAssertTrue(app.tabBars.firstMatch.waitForExistence(timeout: 40), "Sign-in did not reach the tabs")
+
+        // A fresh account may be shown onboarding after sign-in. Walk it only if it appears.
+        let reached = waitForTabsOrOnboarding(in: app, timeout: 40)
+        if !reached {
+            shot(app, "00-sign-in-FAILED")
+            let err = app.staticTexts["auth-error"]
+            if err.exists { attachText(err.label, name: "sign-in-error-text") }
+        }
+        XCTAssertTrue(reached, "Sign-in did not reach the tabs")
+    }
+
+    private func waitForTabsOrOnboarding(in app: XCUIApplication, timeout: TimeInterval) -> Bool {
+        let deadline = Date().addingTimeInterval(timeout)
+        var walked = false
+        while Date() < deadline {
+            if app.tabBars.firstMatch.exists { return true }
+            if !walked, app.staticTexts["Welcome to FitMunch"].exists {
+                walked = true
+                walkOnboardingIfShown(in: app, timeout: 2)
+            }
+            RunLoop.current.run(until: Date().addingTimeInterval(0.4))
+        }
+        return app.tabBars.firstMatch.exists
+    }
+
+    /// Puts a value into a field via the pasteboard (typeText would print it in the log),
+    /// then checks the field is no longer empty. Retries with a fresh focus.
+    /// Secure fields report bullets, so only non-emptiness is checked, never the value.
+    private func pasteVerified(_ secret: String, into field: XCUIElement, in app: XCUIApplication) -> Bool {
+        for attempt in 1...3 {
+            UIPasteboard.general.string = secret
+            RunLoop.current.run(until: Date().addingTimeInterval(0.5))
+            field.tap()
+            if !app.keyboards.firstMatch.waitForExistence(timeout: 3) { field.tap() }
+            RunLoop.current.run(until: Date().addingTimeInterval(0.4))
+            field.press(forDuration: 1.2)
+            let paste = app.menuItems["Paste"]
+            if !paste.waitForExistence(timeout: 3) {
+                field.tap()
+                field.press(forDuration: 1.5)
+            }
+            if paste.waitForExistence(timeout: 3) {
+                paste.tap()
+                acceptAllowPasteIfShown()
+                // The paste lands asynchronously. The pasteboard is cleared only after it did.
+                let landed = Date().addingTimeInterval(4)
+                while !fieldHasContent(field), Date() < landed {
+                    RunLoop.current.run(until: Date().addingTimeInterval(0.25))
+                }
+            }
+            if fieldHasContent(field) {
+                UIPasteboard.general.string = ""
+                return true
+            }
+            print("PROMISE_ROWS paste attempt \(attempt) left \(field.identifier) empty")
+            shot(app, "paste-retry-\(field.identifier)-\(attempt)")
+        }
+        UIPasteboard.general.string = ""
+        return false
+    }
+
+    /// iOS asks "Allow Paste" when a process reads another app's pasteboard.
+    private func acceptAllowPasteIfShown() {
+        let springboard = XCUIApplication(bundleIdentifier: "com.apple.springboard")
+        let allow = springboard.buttons["Allow Paste"]
+        if allow.waitForExistence(timeout: 1.5) { allow.tap() }
+    }
+
+    private func fieldHasContent(_ field: XCUIElement) -> Bool {
+        guard field.exists, let value = field.value as? String, !value.isEmpty else { return false }
+        if let placeholder = field.placeholderValue, value == placeholder { return false }
+        return !value.hasPrefix("Password (min") && value != "Email"
+    }
+
+    // MARK: - FM-64 StoreKit
+
+    private func startAustraliaCatalog() throws {
+        let url = try XCTUnwrap(
+            Bundle(for: PromiseRowsUITests.self)
+                .url(forResource: "FitMunchProducts", withExtension: "storekit"),
+            "FitMunchProducts.storekit is not in the UI test bundle"
+        )
+        let created = try SKTestSession(contentsOf: url)
+        created.disableDialogs = true
+        created.resetToDefaultState()
+        created.clearTransactions()
+        created.storefront = "AUS"
+        created.locale = Locale(identifier: "en_AU")
+        storeKit = created
+    }
+
+    /// First integer directly after `prefix`, or directly before `suffix`.
+    private func firstInt(in text: String, after prefix: String? = nil, before suffix: String? = nil) -> Int? {
+        if let prefix, let r = text.range(of: prefix) {
+            return Int(text[r.upperBound...].prefix { $0.isNumber })
+        }
+        if let suffix, let r = text.range(of: suffix) {
+            return Int(String(text[..<r.lowerBound].reversed().prefix { $0.isNumber }.reversed()))
+        }
+        return nil
     }
 
     // MARK: - Consent helpers
