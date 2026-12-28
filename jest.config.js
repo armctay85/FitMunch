@@ -11,6 +11,7 @@ module.exports = {
     '**/test_home_hero_shoulds.js',
     '**/test_trainer_prices_copy.js',
     '**/test_jest_testmatch_guard.js',
+    '**/test_fm_conv_ux_1229.js',
     '**/test_onboarding_billing_state.js',
     '**/test_item_name_case.js',
     '**/test_app_select_names.js',
