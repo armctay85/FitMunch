@@ -170,6 +170,118 @@ describe('3. progress card coach referral footer', () => {
   });
 });
 
+describe('4. progress card render with a real signed ref', () => {
+  const html = read('public/app.html');
+  function extractFn(name) {
+    let start = html.indexOf('function ' + name + '(');
+    if (start < 0) throw new Error('missing ' + name);
+    if (html.slice(Math.max(0, start - 6), start) === 'async ') start -= 6;
+    let i = html.indexOf('{', start);
+    let depth = 0;
+    let inStr = null;
+    for (; i < html.length; i += 1) {
+      const ch = html[i];
+      if (inStr) { if (ch === '\\') i += 1; else if (ch === inStr) inStr = null; continue; }
+      if (ch === "'" || ch === '"' || ch === '`') inStr = ch;
+      else if (ch === '{') depth += 1;
+      else if (ch === '}') { depth -= 1; if (depth === 0) return html.slice(start, i + 1); }
+    }
+    throw new Error('unterminated ' + name);
+  }
+  async function render(S, weights) {
+    const texts = [];
+    const ctx = {
+      createLinearGradient: () => ({ addColorStop() {} }),
+      fillRect() {}, beginPath() {}, moveTo() {}, lineTo() {}, stroke() {}, roundRect() {}, fill() {},
+      // Conservative width model: 0.6 em per character.
+      measureText(t) { return { width: String(t).length * parseInt(String(this.font).match(/(\d+)px/)[1], 10) * 0.6 }; },
+      fillText(t, x, y) { texts.push({ t: String(t), x, y, size: parseInt(String(this.font).match(/(\d+)px/)[1], 10), w: this.measureText(t).width }); },
+    };
+    const canvas = { getContext: () => ctx, toDataURL: () => 'data:' };
+    const document = { createElement: (tag) => (tag === 'canvas' ? canvas : { click() {} }) };
+    const src = ['loadProgressCoach', 'progressCardCoachName', 'progressCardCoachShareRef', 'calcStreak', 'downloadProgressCard'].map(extractFn).join('\n');
+    const win = { _lastProgressData: weights.map((w, i) => ({ date: '2026-12-0' + (i + 1), weight: String(w) })) };
+    // eslint-disable-next-line no-new-func
+    await new Function('S', 'document', 'window', 'toast', 'API', 'return (async () => {\nlet progressCoachPromise = null;\n' + src + '\nreturn downloadProgressCard();\n})();')(S, document, win, () => {}, async () => { throw new Error('offline'); });
+    return texts;
+  }
+  const signed = () => require('./lib/coach-referral-share').makeShareRef(PT);
+
+  it('keeps utm_source=referral, inside 960px, for a linked coach with a signed ref', async () => {
+    const ref = signed();
+    expect(ref).toMatch(/^[A-Za-z0-9_-]{22}\.[A-Za-z0-9_-]{16}$/);
+    const texts = await render({ portalData: { pt: { name: 'Sam Trainer', shareRef: ref } } }, [81, 78]);
+    const footer = texts.filter((x) => x.y >= 1000);
+    const joined = footer.map((x) => x.t).join('');
+    expect(joined).toContain('utm_source=referral');
+    expect(joined).toContain('?ref=' + ref);
+    expect(joined).toContain('fitmunch.com.au/coach-share');
+    footer.forEach((x) => { expect(x.w).toBeLessThanOrEqual(960); expect(x.y).toBeLessThanOrEqual(1044); });
+    texts.forEach((x) => expect(x.w).toBeLessThanOrEqual(1080));
+  });
+
+  it('keeps utm_source=referral for a linked coach with no ref, and omits it when unlinked', async () => {
+    const linked = await render({ portalData: { pt: { name: 'Sam Trainer' } } }, [81, 78]);
+    expect(linked.map((x) => x.t).join('')).toContain('?utm_source=referral');
+    const solo = await render({ portalData: null, progressPt: null }, [81, 78]);
+    expect(solo.map((x) => x.t).join('')).not.toContain('utm_source');
+  });
+
+  it('does not overlap the delta line with "Lost since start"', async () => {
+    const texts = await render({ portalData: { pt: { name: 'Sam Trainer', shareRef: signed() } } }, [81, 78]);
+    const delta = texts.find((x) => x.t === '-3kg');
+    const label = texts.find((x) => x.t === 'Lost since start');
+    expect(delta).toBeTruthy();
+    expect(label).toBeTruthy();
+    const deltaBottom = delta.y + delta.size * 0.25; // descender allowance
+    const labelTop = label.y - label.size * 0.8; // ascender allowance
+    expect(labelTop).toBeGreaterThan(deltaBottom);
+    const stats = texts.find((x) => x.t.indexOf('Start') === -1 && x.t.indexOf('kg') > -1 && x.y > label.y);
+    expect(stats.y - stats.size).toBeGreaterThan(label.y);
+  });
+});
+
+describe('5. coach invite gate and name hygiene', () => {
+  const billing = require('./lib/fitmunch-coach-billing');
+  it('blocks invites on a cancelled or unknown Coach tier only', () => {
+    ['coach-39', 'coach-79'].forEach((coachPlan) => {
+      expect(billing.evaluateCoachInviteGate({ coachPlan, coachTier: 'cancelled' }).allowed).toBe(false);
+      expect(billing.evaluateCoachInviteGate({ coachPlan, coachTier: null }).allowed).toBe(false);
+      expect(billing.evaluateCoachInviteGate({ coachPlan, coachTier: 'trial' }).allowed).toBe(true);
+      expect(billing.evaluateCoachInviteGate({ coachPlan, coachTier: 'active' }).allowed).toBe(true);
+    });
+    expect(billing.evaluateCoachInviteGate({ coachPlan: null, coachTier: null }).allowed).toBe(true);
+  });
+
+  it('POST /api/clients/invite returns 402 for a cancelled Coach plan and 200 for a live one', async () => {
+    const jwt = require('jsonwebtoken');
+    const token = jwt.sign({ userId: PT, email: 'pt@example.com', name: 'Sam', role: 'pt' }, process.env.JWT_SECRET);
+    let settings = { coach: { plan: 'coach-39', tier: 'cancelled' } };
+    Pool.prototype.query.mockImplementation(async (arg) => {
+      const sql = String(arg && arg.text ? arg.text : arg);
+      if (/SELECT role FROM users/i.test(sql)) return { rows: [{ role: 'pt' }] };
+      if (/SELECT settings FROM users/i.test(sql)) return { rows: [{ settings }] };
+      if (/COUNT\(\*\)/i.test(sql)) return { rows: [{ n: 1 }] };
+      return { rows: [], rowCount: 1 };
+    });
+    const blocked = await request(app).post('/api/clients/invite').set('Authorization', 'Bearer ' + token).send({});
+    expect(blocked.status).toBe(402);
+    expect(blocked.body.code).toBe('COACH_TIER_INACTIVE');
+    expect(blocked.body.error).toMatch(/not active/);
+    settings = { coach: { plan: 'coach-39', tier: 'active' } };
+    const ok = await request(app).post('/api/clients/invite').set('Authorization', 'Bearer ' + token).send({});
+    expect(ok.status).toBe(200);
+    expect(ok.body.success).toBe(true);
+  });
+
+  it('safePracticeName strips tags', () => {
+    const { safePracticeName } = require('./lib/coach-store');
+    expect(safePracticeName('<b>Studio</b> One')).toBe('Studio One');
+    expect(safePracticeName('<script>alert(1)</script>Gym')).toBe('alert(1)Gym');
+    expect(safePracticeName('<img src=x>')).toBeNull();
+  });
+});
+
 describe('hygiene on touched files', () => {
   const files = ['lib/coach-weekly-brief.js', 'api_server.js', 'public/app.html', 'test_fm_coach_b2b_v1.js'];
   it('test file is plain ASCII with no banned words', () => {

@@ -127,8 +127,8 @@ describe('FM-31 progress card bottom margin', () => {
   });
   it('keeps the horizontal clamp', () => {
     expect(html).toContain('ctx.measureText(line).width > 920');
-    expect(html).toContain('ctx.measureText(refLine).width > 960');
-    expect(html).toContain('ctx.measureText(refShown).width > 960');
+    expect(html).toContain('ctx.measureText(txt).width > 960');
+    expect(html).not.toContain("replace('&utm_source=referral', '')");
   });
 });
 

@@ -45,6 +45,7 @@ const { consumePasswordReset, resetExpiresAt, passwordResetUrl } = require('./li
 const {
   isCoachPlan,
   evaluateCoachClientGate,
+  evaluateCoachInviteGate,
   readCoachBilling,
   coachGateHttpBody,
   COACH_39_ACTIVE_CLIENT_LIMIT,
@@ -1445,6 +1446,12 @@ const crypto = require('crypto');
 // POST /api/clients/invite — PT creates invite link
 router.post('/clients/invite', authMiddleware, requireTrainer, async (req, res) => {
   try {
+    const billingRow = await _pool.query('SELECT settings FROM users WHERE id=$1', [req.user.userId]);
+    const billing = readCoachBilling(billingRow.rows[0] && billingRow.rows[0].settings);
+    const tierGate = evaluateCoachInviteGate({ coachPlan: billing.plan, coachTier: billing.tier });
+    if (!tierGate.allowed) {
+      return res.status(402).json({ success: false, error: tierGate.error, code: tierGate.code, renewUrl: tierGate.renewUrl });
+    }
     const gate = await coachGateForPt(req.user.userId);
     if (!gate.allowed) return res.status(409).json(coachGateHttpBody(gate));
     const { email } = req.body;
