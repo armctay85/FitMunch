@@ -35,8 +35,8 @@ html,body{max-width:100%;overflow-x:hidden}
 :focus-visible{outline:2px solid var(--leaf);outline-offset:3px}
 
 .pr-hero{
-  padding-top:calc(96px + clamp(24px,3vw,40px));
-  padding-bottom:clamp(24px,3vw,36px);
+  padding-top:88px;
+  padding-bottom:20px;
   background:
     radial-gradient(ellipse 70% 55% at 100% 0%, rgba(31,157,74,.22), transparent 58%),
     url("/assets/elite/ground.svg"),
@@ -103,6 +103,10 @@ html,body{max-width:100%;overflow-x:hidden}
   max-width:30ch;
 }
 @media(min-width:861px){
+  .pr-hero .kicker{margin-bottom:12px}
+  .pr-hero p{font-size:1rem;line-height:1.5}
+  .pr-hero .hero-food{width:46%}
+  .pr-hero .hero-app{max-height:300px}
   .pr-hero-grid{
     grid-template-columns:minmax(0,1.05fr) minmax(280px,.92fr);
     gap:48px;
@@ -131,7 +135,16 @@ html,body{max-width:100%;overflow-x:hidden}
   }
 }
 @media(max-width:640px){
-  .pr-hero{padding-top:152px}
+  .pr-hero{padding-top:84px;padding-bottom:12px}
+  .pr-hero .kicker{margin-bottom:10px}
+  .pr-hero h1{margin-bottom:10px}
+  .pr-hero .hero-shot{margin-top:0}
+  .pr-hero .hero-food{width:44%}
+  .pr-hero .hero-app{margin-top:-40%;width:min(100%,220px);max-height:260px}
+  .pr-hero .hero-shot figcaption{margin-top:6px}
+}
+@media(max-width:380px){
+  .pr-hero{padding-top:132px}
 }
 
 .plans{display:grid;grid-template-columns:repeat(3,1fr);gap:0;border:1px solid var(--line);background:var(--paper);border-radius:18px;overflow:hidden}
@@ -308,6 +321,8 @@ html,body{max-width:100%;overflow-x:hidden}
           <li>PT-branded share link or PDF</li>
         </ul>
         <p class="p-desc">For personal trainers and coaches managing clients.</p>
+        <a class="fm-btn fm-btn-leaf" href="/login.html?plan=coach-39&utm_source=pricing&utm_medium=plan_card&utm_campaign=coach_solo_trial#register" data-fm-auth="register" data-fm-plan="coach-39" style="width:100%;margin-bottom:8px">Start Coach Solo trial</a>
+        <a class="fm-btn fm-btn-leaf" href="/login.html?plan=coach-79&utm_source=pricing&utm_medium=plan_card&utm_campaign=coach_pro_trial#register" data-fm-auth="register" data-fm-plan="coach-79" style="width:100%;margin-bottom:8px">Start Coach Pro trial</a>
         <a class="fm-btn fm-btn-ink" href="/for-pts#coach" style="width:100%">See Coach plans</a>
         <p class="p-desc"><a href="/coach" style="color:var(--leaf2);font-weight:700;text-decoration:underline">See how Coach works for trainers</a></p>
       </article>
