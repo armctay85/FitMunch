@@ -124,3 +124,12 @@ describe('Coach tier links on SEO landers', () => {
     expect(1.05 / (lum + 0.05)).toBeGreaterThanOrEqual(4.5);
   });
 });
+
+describe('pricing.html mobile hero nav clearance (M-1)', () => {
+  it('clears the two-row mobile nav at <=640px with 152px top padding', () => {
+    const html = read('pricing.html');
+    const css = html.match(/<style>([\s\S]*?)<\/style>/)[1];
+    expect(css).toMatch(/@media\(max-width:640px\)\{\s*\.pr-hero\{padding-top:152px\}\s*\}/);
+    expect(css.lastIndexOf('padding-top:152px')).toBeGreaterThan(css.indexOf('padding-top:calc(72px + 20px)'));
+  });
+});
