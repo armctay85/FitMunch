@@ -72,6 +72,10 @@ const STATIC_PAGES = ['/login.html', '/app.html', '/success.html'];
 // session id) must not leak it in the Referer header.
 const NO_REFERRER_PATHS = ['/login', '/login.html', '/login-billing.html', '/success.html', '/checkout/success'];
 
+// The sign-in page must not be indexed. The CDN serves public/login.html
+// before Express, so the header has to live in vercel.json too.
+const NOINDEX_PATHS = ['/login', '/login.html'];
+
 function buildHeaderRules() {
   const rules = [
     {
@@ -99,6 +103,9 @@ function buildHeaderRules() {
     }
     if (NO_REFERRER_PATHS.includes(source)) {
       headers.push({ key: 'Referrer-Policy', value: 'no-referrer' });
+    }
+    if (NOINDEX_PATHS.includes(source)) {
+      headers.push({ key: 'X-Robots-Tag', value: 'noindex, nofollow' });
     }
     const priced = source.endsWith('.html') || source === '/' || source.endsWith('/');
     if (isPrivatePath(source) || isPriceDocument(source)) {
@@ -164,6 +171,7 @@ module.exports = {
   STATIC_PAGES,
   staticHtmlPaths,
   NO_REFERRER_PATHS,
+  NOINDEX_PATHS,
   buildHeaderRules,
   expectedVercelJson,
 };

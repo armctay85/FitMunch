@@ -518,6 +518,10 @@
           "value": "no-referrer"
         },
         {
+          "key": "X-Robots-Tag",
+          "value": "noindex, nofollow"
+        },
+        {
           "key": "Cache-Control",
           "value": "no-store"
         }
@@ -552,6 +556,10 @@
           "value": "no-referrer"
         },
         {
+          "key": "X-Robots-Tag",
+          "value": "noindex, nofollow"
+        },
+        {
           "key": "Cache-Control",
           "value": "no-store"
         }
@@ -559,6 +567,23 @@
     },
     {
       "source": "/lunches-for-work.html",
+      "headers": [
+        {
+          "key": "Access-Control-Allow-Origin",
+          "value": "https://www.fitmunch.com.au"
+        },
+        {
+          "key": "Cache-Control",
+          "value": "public, max-age=0, s-maxage=3600, stale-while-revalidate=86400"
+        },
+        {
+          "key": "Vercel-CDN-Cache-Control",
+          "value": "public, s-maxage=3600, stale-while-revalidate=86400"
+        }
+      ]
+    },
+    {
+      "source": "/macro-counting-grocery-list.html",
       "headers": [
         {
           "key": "Access-Control-Allow-Origin",

@@ -232,6 +232,10 @@ app.use(express.static(PUBLIC_DIR, {
     ) {
       res.setHeader('Referrer-Policy', 'no-referrer');
     }
+    // login.html is pinned byte-for-byte, so its noindex lives in a header, not a meta tag.
+    if (filePath.endsWith(`${path.sep}login.html`) || filePath.endsWith('/login.html')) {
+      res.setHeader('X-Robots-Tag', 'noindex, nofollow');
+    }
   }
 }));
 
@@ -502,6 +506,7 @@ app.get('/fitmunch-coach-vs-spreadsheets', (req, res) => res.sendFile('fitmunch-
 // SEO pack 3 landers (new routes only; do not retarget pack 1 or pack 2)
 app.get('/family-meal-plan', (req, res) => res.sendFile('family-meal-plan.html', { root: 'public' }));
 app.get('/macro-meal-planner', (req, res) => res.sendFile('macro-meal-planner.html', { root: 'public' }));
+app.get('/macro-counting-grocery-list', (req, res) => res.sendFile('macro-counting-grocery-list.html', { root: 'public' }));
 app.get('/meal-plan-for-one', (req, res) => res.sendFile('meal-plan-for-one.html', { root: 'public' }));
 // Answer pages. Slugs and copy live in lib/answer-pages.js.
 for (const page of require('./lib/answer-pages').PAGES) {
@@ -524,6 +529,7 @@ app.get('/login', (req, res) => {
   // Helmet's strict-origin-when-cross-origin wins over vercel.json on this 301.
   // Reset links hit /login, so the redirect itself must not send a referrer.
   res.setHeader('Referrer-Policy', 'no-referrer');
+  res.setHeader('X-Robots-Tag', 'noindex, nofollow');
   res.redirect(301, '/login.html' + authQuery(req));
 });
 app.get('/register', (req, res) => res.redirect(301, registerRedirectTarget(req)));
