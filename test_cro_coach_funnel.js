@@ -32,7 +32,7 @@ describe('Coach funnel CRO', () => {
     const html = read('pricing.html');
     expect(html).toContain('For personal trainers and coaches managing clients.');
     expect(html).toContain('href="/coach"');
-    expect(html).toContain('href="/for-pts.html#coach"');
+    expect(html).toContain('href="/for-pts#coach"');
   });
 
   it('SEO landers link to /coach with UTM and keep the /for-pts#coach CTA', () => {
