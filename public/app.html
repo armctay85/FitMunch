@@ -1313,7 +1313,7 @@ html.fm-guest #app-gate{align-items:flex-start;min-height:100vh;padding:24px 16p
  <div id="billing-premium-note" style="font-size:.72rem;color:var(--text3);text-align:center;margin-top:8px">Opens secure card payment</div>
  </div>
  </div>
- <div class="card">
+ <div class="card" id="billing-free-card">
  <div class="card-body">
  <div style="font-size:.75rem;font-weight:700;text-transform:uppercase;letter-spacing:.5px;color:var(--text3);margin-bottom:8px;font-family:'Bricolage Grotesque','Bricolage Grotesque Fallback',system-ui,sans-serif">Free</div>
  <div class="billing-price" style="font-size:1.8rem;font-weight:600;letter-spacing:-.04em;font-family:'IBM Plex Mono',monospace">A$0<span style="font-size:.85rem;font-weight:500;color:var(--text2)"> forever</span></div>
@@ -6561,6 +6561,7 @@ function paintBillingSubscriber() {
  const cta = document.getElementById('billing-premium-cta');
  const note = document.getElementById('billing-premium-note');
  const freeCta = document.getElementById('billing-free-cta');
+ const freeCard = document.getElementById('billing-free-card');
  const title = document.querySelector('#view-billing .view-title');
  const sub = document.querySelector('#view-billing .view-sub');
  if (!cta) return;
@@ -6576,6 +6577,7 @@ function paintBillingSubscriber() {
   cta.setAttribute('onclick', "startCheckout('premium', this)");
   if (note) note.hidden = false;
   if (freeCta) freeCta.style.display = 'block';
+  if (freeCard) freeCard.style.display = '';
   if (title && title.dataset.orig !== undefined) title.textContent = title.dataset.orig;
   if (sub && sub.dataset.orig !== undefined) sub.textContent = sub.dataset.orig;
   return;
@@ -6588,10 +6590,12 @@ function paintBillingSubscriber() {
  cta.removeAttribute('onclick');
  if (note) note.hidden = true;
  if (freeCta) freeCta.style.display = 'none';
- if (title) title.textContent = 'Your Premium plan';
+ if (freeCard) freeCard.style.display = 'none';
+ const isPremium = u.subscriptionTier === 'premium';
+ if (title) title.textContent = isPremium ? 'Your Premium plan' : 'Your current plan';
  if (sub) sub.textContent = trialing
   ? (phrase ? 'Your trial ends on ' + phrase + '. Cancel before then and you are not charged.' : 'Your trial is on. Manage or cancel any time.')
-  : 'Premium is on. Manage or cancel any time.';
+  : (isPremium ? 'Premium is on. Manage or cancel any time.' : 'Your plan is active. Manage or cancel any time.');
 }
 
 // ── AI COACH CHAT ────────────────────────────────────────────────────────────

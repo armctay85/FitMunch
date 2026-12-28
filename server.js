@@ -1295,6 +1295,12 @@ app.post('/api/stripe/claim-resend', claimResendLimiter, async (req, res) => {
   return res.status(200).json({ success: true, message: RESEND_GENERIC_REPLY });
 });
 
+// Billing interval of a live Stripe subscription: 'month', 'year' or null.
+function billingIntervalOf(live) {
+  const liveInterval = live?.items?.data?.[0]?.price?.recurring?.interval;
+  return liveInterval === 'month' || liveInterval === 'year' ? liveInterval : null;
+}
+
 // ── SUBSCRIPTION SYNC (webhook-independent) ───────────────────────────────────
 // Called by the app when returning from Stripe checkout (?subscribed=1) and
 // available any time from Billing. Reads the customer's subscriptions straight
@@ -1359,8 +1365,7 @@ app.post('/api/stripe/sync-subscription', async (req, res) => {
     } catch (err) {
       console.error('[sync-subscription] trial snapshot failed');
     }
-    const liveInterval = live?.items?.data[0]?.price?.recurring?.interval;
-    const billingInterval = liveInterval === 'month' || liveInterval === 'year' ? liveInterval : null;
+    const billingInterval = billingIntervalOf(live);
     return res.json({
       success: true,
       tier: accessTier,

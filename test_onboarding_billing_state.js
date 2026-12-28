@@ -31,6 +31,7 @@ function setup(user) {
     'billing-premium-cta': el('Start Premium trial'),
     'billing-premium-note': el('Opens secure card payment'),
     'billing-free-cta': el('Current free plan'),
+    'billing-free-card': el(''),
   };
   const title = el('Upgrade to Premium');
   const sub = el('Unlimited scans.');
@@ -54,18 +55,25 @@ describe('billing view for subscribers', () => {
     expect(cta.disabled).toBe(true);
     expect(cta.attrs.onclick).toBeUndefined();
     expect(t.els['billing-free-cta'].style.display).toBe('none');
+    expect(t.els['billing-free-card'].style.display).toBe('none');
     expect(t.title.textContent).toBe('Your Premium plan');
   });
 
-  it('treats legacy starter and pro tiers as subscribers', () => {
+  it('treats legacy starter and pro tiers as subscribers with neutral copy', () => {
     const s = setup({ subscriptionTier: 'starter', subscriptionStatus: 'active' });
     s.paint();
     expect(s.els['billing-premium-cta'].textContent).not.toBe('Start Premium trial');
     expect(s.els['billing-free-cta'].style.display).toBe('none');
+    expect(s.els['billing-free-card'].style.display).toBe('none');
+    expect(s.title.textContent).toBe('Your current plan');
+    expect(s.sub.textContent).not.toContain('Premium');
     const p = setup({ subscriptionTier: 'pro', subscriptionStatus: 'active' });
     p.paint();
     expect(p.els['billing-premium-cta'].textContent).not.toBe('Start Premium trial');
     expect(p.els['billing-free-cta'].style.display).toBe('none');
+    expect(p.els['billing-free-card'].style.display).toBe('none');
+    expect(p.title.textContent).toBe('Your current plan');
+    expect(p.sub.textContent).not.toContain('Premium');
   });
 
   it('keeps Start Premium trial for free users', () => {
@@ -77,6 +85,7 @@ describe('billing view for subscribers', () => {
     expect(cta.attrs.onclick).toContain('startCheckout');
     expect(t.title.textContent).toBe('Upgrade to Premium');
     expect(t.els['billing-free-cta'].style.display).toBe('block');
+    expect(t.els['billing-free-card'].style.display).not.toBe('none');
   });
 
   it('shows the trial end date when trialing', () => {
@@ -92,6 +101,14 @@ describe('billing view for subscribers', () => {
     t.S.user = { subscriptionTier: 'free' };
     t.paint();
     expect(t.els['billing-premium-cta'].textContent).toBe('Start Premium trial');
+    expect(t.els['billing-free-card'].style.display).not.toBe('none');
+  });
+
+  it('has the real markup ids the paint function targets', () => {
+    expect(html).toContain('id="billing-premium-cta"');
+    expect(html).toContain('id="billing-premium-note"');
+    expect(html).toContain('id="billing-free-cta"');
+    expect(html).toContain('id="billing-free-card"');
   });
 
   it('keeps the update-card path and the coach loader wired', () => {

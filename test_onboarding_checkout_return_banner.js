@@ -75,6 +75,24 @@ describe('showCheckoutReturn', () => {
     expect(out.text).not.toContain('Your trial has started');
   });
 
+  it('reads billingInterval from the live subscription in server.js', () => {
+    const serverSrc = fs.readFileSync(path.join(__dirname, 'server.js'), 'utf8');
+    const from = serverSrc.indexOf('function billingIntervalOf(');
+    expect(from).toBeGreaterThan(-1);
+    const body = serverSrc.slice(from, serverSrc.indexOf('\n}\n', from) + 3);
+    const billingIntervalOf = new Function(body + '\nreturn billingIntervalOf;')();
+    const sub = (interval) => ({ items: { data: [{ price: { recurring: { interval } } }] } });
+    expect(billingIntervalOf(sub('month'))).toBe('month');
+    expect(billingIntervalOf(sub('year'))).toBe('year');
+    expect(billingIntervalOf(sub('week'))).toBeNull();
+    expect(billingIntervalOf(sub(undefined))).toBeNull();
+    expect(billingIntervalOf(null)).toBeNull();
+    expect(billingIntervalOf({})).toBeNull();
+    expect(billingIntervalOf({ items: { data: [] } })).toBeNull();
+    expect(billingIntervalOf({ items: {} })).toBeNull();
+    expect(serverSrc).toContain('billingInterval = billingIntervalOf(live)');
+  });
+
   it('keeps the cancelled branch working', () => {
     const out = banner('cancelled');
     expect(out.text).toContain('No charge');
