@@ -278,9 +278,9 @@ describe('coach.html auth and plan CTAs', () => {
     expect(html).toContain('data-fm-auth="register" data-fm-plan="coach-39" href="/login.html?plan=coach-39#register"');
     expect(html).toContain('data-fm-auth="register" data-fm-plan="coach-79" href="/login.html?plan=coach-79#register"');
     expect(html).toContain('href="/login.html" data-fm-auth="login"');
-    // Each trial href appears once: the noscript block stays as the original single pricing link.
-    expect(html.split('href="/login.html?plan=coach-39#register"').length - 1).toBe(1);
-    expect(html.split('href="/login.html?plan=coach-79#register"').length - 1).toBe(1);
+    // Each trial href appears twice: a top button and a tier-card button. The noscript block stays as the original single pricing link.
+    expect(html.split('href="/login.html?plan=coach-39#register"').length - 1).toBe(2);
+    expect(html.split('href="/login.html?plan=coach-79#register"').length - 1).toBe(2);
     expect(html).toContain('<noscript><a href="/pricing">See current plans and prices</a></noscript>');
   });
 
@@ -291,7 +291,7 @@ describe('coach.html auth and plan CTAs', () => {
       }));
     });
     const plans = authLinks(w).filter(({ el }) => el.getAttribute('data-fm-plan'));
-    expect(plans.map(({ el }) => el.getAttribute('data-fm-plan')).sort()).toEqual(['coach-39', 'coach-79']);
+    expect(plans.map(({ el }) => el.getAttribute('data-fm-plan')).sort()).toEqual(['coach-39', 'coach-39', 'coach-79', 'coach-79']);
     for (const { el } of plans) {
       const u = new URL(el.href);
       expect(u.searchParams.get('plan')).toBe(el.getAttribute('data-fm-plan'));
