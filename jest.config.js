@@ -210,6 +210,7 @@ module.exports = {
     '**/test_onboarding_coach_return.js',
     '**/test_onboarding_success_fallback.js',
     '**/test_seo_indexing_mealplan.js',
+    '**/test_fm_attribution_preservation.js',
   ],
   testPathIgnorePatterns: ['/node_modules/', '/dist/'],
   collectCoverage: true,

@@ -87,26 +87,110 @@ button.btn,a.btn.primary{background:#0f7a32;color:#fff}
         <h3>Up to 10 active clients</h3>
         <p class="tier-price"><span data-fm-price="coach39Amount">A$39</span> <small>a month</small></p>
         <p><span data-fm-price="coach39Monthly">A$39 a month</span>. 14-day trial. Cancel anytime.</p>
-        <a class="btn primary" href="/login.html?plan=coach-39#register">Start Coach Solo trial</a>
+        <a class="btn primary" href="/login.html?plan=coach-39#register" data-fm-auth="register" data-fm-plan="coach-39">Start Coach Solo trial</a>
       </article>
       <article class="tier">
         <h3>Unlimited active clients</h3>
         <p class="tier-price"><span data-fm-price="coach79Amount">A$79</span> <small>a month</small></p>
         <p><span data-fm-price="coach79Monthly">A$79 a month</span>. 14-day trial. Cancel anytime.</p>
-        <a class="btn primary" href="/login.html?plan=coach-79#register">Start Coach Pro trial</a>
+        <a class="btn primary" href="/login.html?plan=coach-79#register" data-fm-auth="register" data-fm-plan="coach-79">Start Coach Pro trial</a>
       </article>
     </div>
     <div class="actions">
-      <a class="btn secondary" href="/login.html">Sign in</a>
+      <a class="btn secondary" href="/login.html" data-fm-auth="login">Sign in</a>
       <button type="button" class="btn" id="coach-preview">Preview the plan builder</button>
     </div>
-    <p>Preview uses the trainer preview session on this browser. <noscript><a href="/pricing">See current plans and prices</a></noscript></p>
+    <p>Preview uses the trainer preview session on this browser. <noscript><a href="/login.html?plan=coach-39#register">Start Coach Solo trial</a> <a href="/login.html?plan=coach-79#register">Start Coach Pro trial</a> <a href="/pricing">See current plans and prices</a></noscript></p>
   </section>
   <div id="coach-workspace"></div>
   <footer>
     <p>See a dietitian for medical nutrition.</p>
   </footer>
 </main>
+<script>
+/* fm-attr-capture:start */
+(function captureAttribution() {
+  var KEYS = ['utm_source', 'utm_medium', 'utm_campaign', 'utm_content', 'utm_term'];
+  function clean(v) {
+    v = v ? String(v).trim().slice(0, 80) : '';
+    if (!v || v.indexOf('@') !== -1) return '';
+    if (v.indexOf('?') !== -1 || v.indexOf('reset=') !== -1 || v.indexOf('token=') !== -1 || v.indexOf('claim=') !== -1) return '';
+    return v;
+  }
+  function read(name) {
+    try {
+      var o = JSON.parse(window[name].getItem('fm_attribution') || 'null');
+      if (!o || typeof o !== 'object') return null;
+      if (typeof o.ts === 'number' && isFinite(o.ts) && Date.now() - o.ts > 90 * 24 * 60 * 60 * 1000) return null;
+      return o;
+    } catch (e) { return null; }
+  }
+  try {
+    var q = new URLSearchParams(location.search);
+    var attr = {}, any = false;
+    KEYS.forEach(function (k) { var v = clean(q.get(k)); if (v) { attr[k] = v; any = true; } });
+    if (!any) return;
+    var prev = read('localStorage') || read('sessionStorage') || {};
+    if (KEYS.some(function (k) { return prev[k]; })) return;
+    if (document.referrer && !document.referrer.includes(location.hostname)) {
+      var r = clean(String(document.referrer).split('#')[0].split('?')[0]);
+      if (r) attr.referrer = r;
+    }
+    attr.landing = location.pathname;
+    attr.ts = Date.now();
+    var json = JSON.stringify(attr);
+    try { localStorage.setItem('fm_attribution', json); } catch (e) {}
+    try { sessionStorage.setItem('fm_attribution', json); } catch (e) {}
+  } catch (e) {}
+})();
+/* fm-attr-capture:end */
+
+/* fm-attr-preserve:start */
+(function preserveAuthUtms() {
+  var UTM = ['utm_source', 'utm_medium', 'utm_campaign', 'utm_content', 'utm_term'];
+  function clean(v) {
+    v = v ? String(v).trim().slice(0, 80) : '';
+    if (!v || v.indexOf('@') !== -1) return '';
+    if (v.indexOf('?') !== -1 || v.indexOf('reset=') !== -1 || v.indexOf('token=') !== -1 || v.indexOf('claim=') !== -1) return '';
+    return v;
+  }
+  function read(name) {
+    try {
+      var o = JSON.parse(window[name].getItem('fm_attribution') || 'null');
+      if (!o || typeof o !== 'object') return null;
+      if (typeof o.ts === 'number' && isFinite(o.ts) && Date.now() - o.ts > 90 * 24 * 60 * 60 * 1000) return null;
+      return o;
+    } catch (e) { return null; }
+  }
+  function pick(get) {
+    var out = {};
+    UTM.forEach(function (k) { var v = clean(get(k)); if (v) out[k] = v; });
+    return out;
+  }
+  var cur = {};
+  try { var q = new URLSearchParams(location.search); cur = pick(function (k) { return q.get(k); }); } catch (e) {}
+  var st = read('localStorage') || read('sessionStorage') || {};
+  var saved = pick(function (k) { return st[k]; });
+  // The visitor's real campaign (this URL first, then stored) beats link defaults.
+  var hasCur = UTM.some(function (k) { return cur[k]; });
+  var src = hasCur ? cur : saved;
+  var params = {};
+  UTM.forEach(function (k) { if (src[k]) params[k] = src[k]; });
+  if (!Object.keys(params).length) return;
+  var hasUtm = UTM.some(function (k) { return params[k]; });
+  document.querySelectorAll('a[data-fm-auth]').forEach(function (a) {
+    try {
+      var u = new URL(a.getAttribute('href'), location.origin);
+      if (hasUtm) UTM.forEach(function (k) { u.searchParams.delete(k); });
+      Object.keys(params).forEach(function (k) { u.searchParams.set(k, params[k]); });
+      var plan = a.getAttribute('data-fm-plan');
+      if (plan && !u.searchParams.get('plan')) u.searchParams.set('plan', plan);
+      a.href = u.pathname + u.search + u.hash;
+    } catch (e) {}
+  });
+})();
+/* fm-attr-preserve:end */
+</script>
 <script src="/js/fm-coach.js?v=7e484fa29736"></script>
 <script>window.va=window.va||function(){(window.vaq=window.vaq||[]).push(arguments);};
 window.va('beforeSend',function(e){try{var u=new URL(e.url);return Object.assign({},e,{url:u.origin+u.pathname});}catch(_){return null;}});</script>

@@ -458,18 +458,42 @@ html,body{max-width:100%;overflow-x:hidden}
 </footer>
 
 <script>
-try {
-  if (!localStorage.getItem('fm_attribution')) {
-    const p = new URLSearchParams(location.search);
-    const attr = {};
-    ['utm_source','utm_medium','utm_campaign','utm_content','utm_term'].forEach(k => {
-      const v = p.get(k); if (v) attr[k] = v;
-    });
-    if (document.referrer && !document.referrer.includes(location.hostname)) attr.referrer = document.referrer;
-    attr.landing = location.pathname;
-    if (attr.utm_source || attr.utm_medium || attr.utm_campaign || attr.utm_content || attr.utm_term) localStorage.setItem('fm_attribution', JSON.stringify(attr));
+/* fm-attr-capture:start */
+(function captureAttribution() {
+  var KEYS = ['utm_source', 'utm_medium', 'utm_campaign', 'utm_content', 'utm_term'];
+  function clean(v) {
+    v = v ? String(v).trim().slice(0, 80) : '';
+    if (!v || v.indexOf('@') !== -1) return '';
+    if (v.indexOf('?') !== -1 || v.indexOf('reset=') !== -1 || v.indexOf('token=') !== -1 || v.indexOf('claim=') !== -1) return '';
+    return v;
   }
-} catch {}
+  function read(name) {
+    try {
+      var o = JSON.parse(window[name].getItem('fm_attribution') || 'null');
+      if (!o || typeof o !== 'object') return null;
+      if (typeof o.ts === 'number' && isFinite(o.ts) && Date.now() - o.ts > 90 * 24 * 60 * 60 * 1000) return null;
+      return o;
+    } catch (e) { return null; }
+  }
+  try {
+    var q = new URLSearchParams(location.search);
+    var attr = {}, any = false;
+    KEYS.forEach(function (k) { var v = clean(q.get(k)); if (v) { attr[k] = v; any = true; } });
+    if (!any) return;
+    var prev = read('localStorage') || read('sessionStorage') || {};
+    if (KEYS.some(function (k) { return prev[k]; })) return;
+    if (document.referrer && !document.referrer.includes(location.hostname)) {
+      var r = clean(String(document.referrer).split('#')[0].split('?')[0]);
+      if (r) attr.referrer = r;
+    }
+    attr.landing = location.pathname;
+    attr.ts = Date.now();
+    var json = JSON.stringify(attr);
+    try { localStorage.setItem('fm_attribution', json); } catch (e) {}
+    try { sessionStorage.setItem('fm_attribution', json); } catch (e) {}
+  } catch (e) {}
+})();
+/* fm-attr-capture:end */
 // Monthly / yearly switch. Hidden unless the server has a yearly price.
 (function billingToggle() {
   const box = document.getElementById('billing-toggle');
@@ -557,24 +581,51 @@ try {
     })
     .catch(() => {});
 })();
+/* fm-attr-preserve:start */
 (function preserveAuthUtms() {
-  const keys = ['utm_source','utm_medium','utm_campaign','utm_content','utm_term'];
-  const fromUrl = new URLSearchParams(location.search);
-  let attr = {};
-  try { attr = JSON.parse(localStorage.getItem('fm_attribution') || '{}') || {}; } catch {}
-  const params = new URLSearchParams();
-  keys.forEach(k => { const v = fromUrl.get(k) || attr[k]; if (v) params.set(k, v); });
-  if (![...params.keys()].length) return;
-  document.querySelectorAll('a[data-fm-auth]').forEach(a => {
+  var UTM = ['utm_source', 'utm_medium', 'utm_campaign', 'utm_content', 'utm_term'];
+  function clean(v) {
+    v = v ? String(v).trim().slice(0, 80) : '';
+    if (!v || v.indexOf('@') !== -1) return '';
+    if (v.indexOf('?') !== -1 || v.indexOf('reset=') !== -1 || v.indexOf('token=') !== -1 || v.indexOf('claim=') !== -1) return '';
+    return v;
+  }
+  function read(name) {
     try {
-      const u = new URL(a.getAttribute('href'), location.origin);
-      keys.forEach(k => { if (params.get(k) && !u.searchParams.get(k)) u.searchParams.set(k, params.get(k)); });
-      const plan = a.getAttribute('data-fm-plan');
+      var o = JSON.parse(window[name].getItem('fm_attribution') || 'null');
+      if (!o || typeof o !== 'object') return null;
+      if (typeof o.ts === 'number' && isFinite(o.ts) && Date.now() - o.ts > 90 * 24 * 60 * 60 * 1000) return null;
+      return o;
+    } catch (e) { return null; }
+  }
+  function pick(get) {
+    var out = {};
+    UTM.forEach(function (k) { var v = clean(get(k)); if (v) out[k] = v; });
+    return out;
+  }
+  var cur = {};
+  try { var q = new URLSearchParams(location.search); cur = pick(function (k) { return q.get(k); }); } catch (e) {}
+  var st = read('localStorage') || read('sessionStorage') || {};
+  var saved = pick(function (k) { return st[k]; });
+  // The visitor's real campaign (this URL first, then stored) beats link defaults.
+  var hasCur = UTM.some(function (k) { return cur[k]; });
+  var src = hasCur ? cur : saved;
+  var params = {};
+  UTM.forEach(function (k) { if (src[k]) params[k] = src[k]; });
+  if (!Object.keys(params).length) return;
+  var hasUtm = UTM.some(function (k) { return params[k]; });
+  document.querySelectorAll('a[data-fm-auth]').forEach(function (a) {
+    try {
+      var u = new URL(a.getAttribute('href'), location.origin);
+      if (hasUtm) UTM.forEach(function (k) { u.searchParams.delete(k); });
+      Object.keys(params).forEach(function (k) { u.searchParams.set(k, params[k]); });
+      var plan = a.getAttribute('data-fm-plan');
       if (plan && !u.searchParams.get('plan')) u.searchParams.set('plan', plan);
       a.href = u.pathname + u.search + u.hash;
-    } catch {}
+    } catch (e) {}
   });
 })();
+/* fm-attr-preserve:end */
 </script>
 <script src="/js/fm-track.js?v=423670fb12f4" defer></script>
 <script>window.va=window.va||function(){(window.vaq=window.vaq||[]).push(arguments);};
