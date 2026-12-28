@@ -1,0 +1,36 @@
+/* Free macro grocery-list tool. Scoped to .gt-*; loaded only by /grocery-meal-planner. */
+.gt-wrap{width:min(900px,100%);margin:0 auto;box-sizing:border-box;min-width:0}
+.gt-wrap *{box-sizing:border-box;min-width:0}
+.gt-form{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px;margin:18px 0}
+.gt-field{display:flex;flex-direction:column;gap:6px}
+.gt-field.gt-wide{grid-column:1 / -1}
+.gt-field label{font-weight:700;font-size:.95rem}
+.gt-hint{font-size:.82rem;color:var(--mute2,#54655c);line-height:1.4}
+.gt-field input,.gt-field select,.gt-field textarea{width:100%;min-height:44px;padding:10px 12px;font:inherit;border:1px solid var(--border2,#b7c4bc);border-radius:10px;background:#fff;color:var(--ink,#0c1210)}
+.gt-field textarea{min-height:88px;resize:vertical}
+.gt-go{min-height:48px;width:100%;padding:12px 18px;font:inherit;font-weight:800;border:0;border-radius:12px;background:var(--leaf2,#0c6428);color:#fff;cursor:pointer}
+.gt-go[disabled]{opacity:.6;cursor:wait}
+.gt-msg{min-height:1.4em;margin:12px 0 0;font-weight:600}
+.gt-msg.gt-err{color:#a11d1d}
+.gt-results{margin-top:18px}
+.gt-macros{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px;margin:0 0 16px;padding:0;list-style:none}
+.gt-macros li{border:1px solid var(--line,#cfd9d2);border-radius:12px;padding:10px;background:#fff;text-align:center;overflow-wrap:anywhere}
+.gt-macros b{display:block;font-size:1.2rem}
+.gt-macros span{font-size:.8rem;color:var(--mute2,#54655c)}
+.gt-aisle{border:1px solid var(--line,#cfd9d2);border-radius:12px;background:#fff;margin:0 0 12px;padding:12px 14px}
+.gt-aisle h3{margin:0 0 8px;font-size:1.05rem}
+.gt-aisle ul{list-style:none;margin:0;padding:0}
+.gt-aisle li{display:flex;justify-content:space-between;gap:12px;padding:8px 0;border-top:1px solid var(--line,#cfd9d2);overflow-wrap:anywhere}
+.gt-aisle li:first-child{border-top:0}
+.gt-aisle li em{font-style:normal;font-weight:700;white-space:nowrap}
+.gt-note{font-size:.88rem;line-height:1.5;color:var(--mute2,#54655c);margin:8px 0}
+.gt-cta{margin-top:20px;padding:16px;border:1px solid var(--line,#cfd9d2);border-radius:14px;background:#fff}
+.gt-cta .fm-btn{display:flex;align-items:center;justify-content:center;min-height:48px;text-align:center;white-space:normal}
+.gt-actions{display:flex;flex-wrap:wrap;gap:10px;margin:12px 0}
+.gt-act{min-height:44px;padding:10px 18px;border:1px solid var(--line,#cfd9d2);border-radius:12px;background:#fff;font:inherit;font-weight:700;cursor:pointer}
+.gt-act:focus-visible{outline:3px solid #1f6f4a;outline-offset:2px}
+@media print{body *{visibility:hidden}#gt-results,#gt-results *{visibility:visible}#gt-results{position:absolute;left:0;top:0;width:100%}.gt-actions{display:none}}
+@media (max-width:520px){
+  .gt-form{grid-template-columns:minmax(0,1fr)}
+  .gt-macros{grid-template-columns:repeat(2,minmax(0,1fr))}
+}
