@@ -103,6 +103,9 @@
     var trial = root.querySelector('[data-fs-trial]');
     if (trial) {
       trial.href = PREMIUM_HREF;
+      try {
+        if (typeof window.FMPreserveAuthUtms === 'function') window.FMPreserveAuthUtms(trial);
+      } catch (e) {}
     }
     storeHaul(data);
     if (window.FMTrack && FMTrack.send) {

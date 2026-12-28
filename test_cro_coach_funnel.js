@@ -16,6 +16,8 @@ describe('Coach funnel CRO', () => {
   it('coach.html has distinct Coach 39 and Coach 79 trial CTAs with register links', () => {
     const html = read('coach.html');
     expect(html).toContain('href="/login.html?plan=coach-39#register">Start Coach Solo trial</a>');
+    expect(html).toMatch(/<a [^>]*data-fm-plan="coach-39"[^>]*>Start Coach Solo trial<\/a>/);
+    expect(html).toMatch(/<a [^>]*data-fm-plan="coach-79"[^>]*>Start Coach Pro trial<\/a>/);
     expect(html).not.toContain('Coach Starter');
     expect(html).toContain('href="/login.html?plan=coach-79#register">Start Coach Pro trial</a>');
     expect(html).not.toContain('>Start 14-day trial<');

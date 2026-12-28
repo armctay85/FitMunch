@@ -120,6 +120,14 @@ describe('narrow screen layout and list copy', () => {
     expect(html).toContain('<td data-label="Fat g">1</td>');
   });
 
+  it('states the per 100 g basis in a visible line before the table', () => {
+    const line = html.indexOf('<p class="ln-note mg-basis">Macros in this table are grams per 100 g.</p>');
+    const table = html.indexOf('<table class="mg-table"');
+    expect(line).toBeGreaterThan(-1);
+    expect(table).toBeGreaterThan(-1);
+    expect(line).toBeLessThan(table);
+  });
+
   it('lists brown rice with one weight, not mixed cooked and dry weights', () => {
     expect(html).toContain('Brown rice <em>1 kg</em>');
     expect(html).not.toMatch(/cooked weight in table|1 kg dry/);

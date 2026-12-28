@@ -1470,40 +1470,128 @@ html.fm-motion .plan-meals li{animation:mealIn .45s cubic-bezier(.2,.7,.3,1) bot
 </footer>
 
 <script>
-try {
-  if (!localStorage.getItem('fm_attribution')) {
-    const p = new URLSearchParams(location.search);
-    const attr = {};
-    ['utm_source','utm_medium','utm_campaign','utm_content','utm_term'].forEach(k => {
-      const v = p.get(k); if (v) attr[k] = v;
-    });
-    if (document.referrer && !document.referrer.includes(location.hostname)) attr.referrer = document.referrer;
-    attr.landing = location.pathname;
-    if (attr.utm_source || attr.utm_medium || attr.utm_campaign || attr.utm_content || attr.utm_term) localStorage.setItem('fm_attribution', JSON.stringify(attr));
+/* fm-attr-capture:start */
+(function captureAttribution() {
+  var KEYS = ['utm_source', 'utm_medium', 'utm_campaign', 'utm_content', 'utm_term'];
+  function clean(v) {
+    v = v ? String(v).trim().slice(0, 80) : '';
+    if (!v || v.indexOf('@') !== -1) return '';
+    if (v.indexOf('?') !== -1 || v.indexOf('reset=') !== -1 || v.indexOf('token=') !== -1 || v.indexOf('claim=') !== -1) return '';
+    return v;
   }
-} catch {}
-
-(function preserveAuthUtms() {
-  const keys = ['utm_source','utm_medium','utm_campaign','utm_content','utm_term'];
-  const fromUrl = new URLSearchParams(location.search);
-  let attr = {};
-  try { attr = JSON.parse(localStorage.getItem('fm_attribution') || '{}') || {}; } catch {}
-  const params = new URLSearchParams();
-  keys.forEach(k => {
-    const v = fromUrl.get(k) || attr[k];
-    if (v) params.set(k, v);
-  });
-  if (![...params.keys()].length) return;
-  document.querySelectorAll('a[data-fm-auth]').forEach(a => {
+  function read(name) {
     try {
-      const u = new URL(a.getAttribute('href'), location.origin);
-      keys.forEach(k => { if (params.get(k) && !u.searchParams.get(k)) u.searchParams.set(k, params.get(k)); });
-      const plan = a.getAttribute('data-fm-plan');
+      var o = JSON.parse(window[name].getItem('fm_attribution') || 'null');
+      if (!o || typeof o !== 'object') return null;
+      if (typeof o.ts === 'number' && isFinite(o.ts) && Date.now() - o.ts > 90 * 24 * 60 * 60 * 1000) return null;
+      return o;
+    } catch (e) { return null; }
+  }
+  // Drop utm_* values that clean() rejects from the address bar, before any later script reads it.
+  function cleanUrl() {
+    try {
+      var parts = location.search.replace(/^\?/, '').split('&'), kept = [], removed = false;
+      parts.forEach(function (part) {
+        if (!part) return;
+        var k = '', v = '';
+        new URLSearchParams(part).forEach(function (val, key) { if (!k) { k = key; v = val; } });
+        if (k.indexOf('utm_') === 0 && !clean(v)) { removed = true; return; }
+        kept.push(part);
+      });
+      if (!removed) return;
+      history.replaceState(history.state, '', location.pathname + (kept.length ? '?' + kept.join('&') : '') + location.hash);
+    } catch (e) {}
+  }
+  // Scrub a stored record: remove it when older than 90 days, delete rejected utm_* values.
+  function scrub(name) {
+    try {
+      var store = window[name], raw = store.getItem('fm_attribution');
+      if (!raw) return;
+      var o = JSON.parse(raw);
+      if (!o || typeof o !== 'object') return;
+      if (typeof o.ts === 'number' && isFinite(o.ts) && Date.now() - o.ts > 90 * 24 * 60 * 60 * 1000) { store.removeItem('fm_attribution'); return; }
+      var changed = false, left = false;
+      Object.keys(o).forEach(function (k) {
+        if (k.indexOf('utm_') !== 0) return;
+        if (typeof o[k] === 'string' && clean(o[k])) { left = true; return; }
+        delete o[k];
+        changed = true;
+      });
+      if (!changed) return;
+      if (left) store.setItem('fm_attribution', JSON.stringify(o)); else store.removeItem('fm_attribution');
+    } catch (e) {}
+  }
+  cleanUrl();
+  scrub('localStorage');
+  scrub('sessionStorage');
+  try {
+    var q = new URLSearchParams(location.search);
+    var attr = {}, any = false;
+    KEYS.forEach(function (k) { var v = clean(q.get(k)); if (v) { attr[k] = v; any = true; } });
+    if (!any) return;
+    var prev = read('localStorage') || read('sessionStorage') || {};
+    if (KEYS.some(function (k) { return prev[k]; })) return;
+    if (document.referrer && !document.referrer.includes(location.hostname)) {
+      var r = clean(String(document.referrer).split('#')[0].split('?')[0]);
+      if (r) attr.referrer = r;
+    }
+    attr.landing = location.pathname;
+    attr.ts = Date.now();
+    var json = JSON.stringify(attr);
+    try { localStorage.setItem('fm_attribution', json); } catch (e) {}
+    try { sessionStorage.setItem('fm_attribution', json); } catch (e) {}
+  } catch (e) {}
+})();
+/* fm-attr-capture:end */
+
+/* fm-attr-preserve:start */
+(function preserveAuthUtms() {
+  var UTM = ['utm_source', 'utm_medium', 'utm_campaign', 'utm_content', 'utm_term'];
+  function clean(v) {
+    v = v ? String(v).trim().slice(0, 80) : '';
+    if (!v || v.indexOf('@') !== -1) return '';
+    if (v.indexOf('?') !== -1 || v.indexOf('reset=') !== -1 || v.indexOf('token=') !== -1 || v.indexOf('claim=') !== -1) return '';
+    return v;
+  }
+  function read(name) {
+    try {
+      var o = JSON.parse(window[name].getItem('fm_attribution') || 'null');
+      if (!o || typeof o !== 'object') return null;
+      if (typeof o.ts === 'number' && isFinite(o.ts) && Date.now() - o.ts > 90 * 24 * 60 * 60 * 1000) return null;
+      return o;
+    } catch (e) { return null; }
+  }
+  function pick(get) {
+    var out = {};
+    UTM.forEach(function (k) { var v = clean(get(k)); if (v) out[k] = v; });
+    return out;
+  }
+  var cur = {};
+  try { var q = new URLSearchParams(location.search); cur = pick(function (k) { return q.get(k); }); } catch (e) {}
+  var st = read('localStorage') || read('sessionStorage') || {};
+  var saved = pick(function (k) { return st[k]; });
+  // The visitor's real campaign (this URL first, then stored) beats link defaults.
+  var hasCur = UTM.some(function (k) { return cur[k]; });
+  var src = hasCur ? cur : saved;
+  var params = {};
+  UTM.forEach(function (k) { if (src[k]) params[k] = src[k]; });
+  var hasUtm = UTM.some(function (k) { return params[k]; });
+  function applyTo(a) {
+    try {
+      var u = new URL(a.getAttribute('href'), location.origin);
+      if (hasUtm) UTM.forEach(function (k) { u.searchParams.delete(k); });
+      Object.keys(params).forEach(function (k) { u.searchParams.set(k, params[k]); });
+      var plan = a.getAttribute('data-fm-plan');
       if (plan && !u.searchParams.get('plan')) u.searchParams.set('plan', plan);
       a.href = u.pathname + u.search + u.hash;
-    } catch {}
-  });
+    } catch (e) {}
+  }
+  // Lets a later script re-apply the visitor campaign to one link it just changed.
+  window.FMPreserveAuthUtms = function (a) { if (a && hasUtm) applyTo(a); };
+  if (!hasUtm) return;
+  document.querySelectorAll('a[data-fm-auth]').forEach(applyTo);
 })();
+/* fm-attr-preserve:end */
 
 (function revealLoop() {
   const steps = document.querySelectorAll('.step');
@@ -1548,7 +1636,7 @@ try {
 })();
 </script>
 <script src="/js/fm-item-name.js?v=e88e8ebb27f3" defer></script>
-<script src="/js/fm-first-scan.js?v=45b0d4e7982d" defer></script>
+<script src="/js/fm-first-scan.js?v=317328d01e47" defer></script>
 <script src="/js/fm-track.js?v=423670fb12f4" defer></script>
 <script>window.va=window.va||function(){(window.vaq=window.vaq||[]).push(arguments);};
 window.va('beforeSend',function(e){try{var u=new URL(e.url);return Object.assign({},e,{url:u.origin+u.pathname});}catch(_){return null;}});</script>

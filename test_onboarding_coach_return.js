@@ -50,7 +50,7 @@ function expectNeutral(doc) {
   expect(shown(doc, 'started')).toBe(false);
   expect(shown(doc, 'cancelled')).toBe(false);
   expect(shown(doc, 'started-neutral')).toBe(true);
-  expect(doc.getElementById('neutral-title').textContent).toBe('We are confirming your Coach plan');
+  expect(doc.getElementById('neutral-title').textContent).toBe('Check your Coach plan');
   expect(doc.getElementById('started-neutral').textContent).not.toMatch(/14-day Coach trial/i);
   expect(doc.getElementById('started-neutral').textContent).not.toMatch(/takes a moment/i);
   expect(doc.getElementById('neutral-body').textContent).toMatch(/Billing/);
