@@ -926,6 +926,40 @@ app.post('/api/first-run/preview', firstRunLimiter, (req, res) => {
   }
 });
 
+// Free macro grocery-list tool. No account, no AI, no Stripe. Own limiter, same 429 copy style.
+const { previewGroceryWeek } = require('./lib/first-run-plan');
+const { neutralise: groceryNeutral } = require('./lib/store-neutral');
+const groceryToolLimiter = rateLimit({
+  windowMs: 15 * 60 * 1000,
+  limit: 30,
+  keyGenerator: rateLimitKey,
+  standardHeaders: true,
+  legacyHeaders: false,
+  message: { success: false, error: 'Too many lists. Please try again later.' },
+});
+app.post('/api/grocery-tool/generate', groceryToolLimiter, (req, res) => {
+  res.set('Cache-Control', 'no-store');
+  try {
+    const body = req.body || {};
+    const out = previewGroceryWeek({
+      goal: body.goal,
+      weightKg: body.weightKg,
+      targetWeightKg: body.targetWeightKg,
+      training: body.training,
+      allergies: body.allergies,
+      excludeOwned: body.excludeOwned,
+    });
+    res.json(groceryNeutral(out));
+  } catch (err) {
+    const status = Number(err && err.status) || 500;
+    if (status >= 500) {
+      console.error('[grocery-tool] generate failed');
+      return res.status(500).json({ success: false, error: 'Could not build your list. Try again.' });
+    }
+    res.status(status).json({ success: false, error: err.message || 'Check those numbers and try again.' });
+  }
+});
+
 // ── PUBLIC CHECKOUT (no auth, creates customer on the fly, 14-day trial) ──────
 app.post('/api/quick-checkout', async (req, res) => {
   if (!stripe) return res.status(503).json({ success: false, error: 'Stripe not configured.' });
