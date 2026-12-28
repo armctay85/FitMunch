@@ -65,12 +65,12 @@ describe('SEO ship pack 1: title / H1 / meta / canonical', () => {
 
   it('/high-protein-staples-meal-plan has its title, H1, meta, canonical and OG tags, and links out', async () => {
     const res = await request(app).get('/high-protein-staples-meal-plan').expect(200);
-    expect(title(res.text)).toBe('High Protein Staples Meal Plan for Your Week | FitMunch');
-    expect(h1(res.text)).toBe('A high protein week built from everyday staples');
-    expect(metaDescription(res.text)).toBe('Plan a high protein week around everyday staples. FitMunch writes 7 days to your calorie and protein targets, then turns them into 1 shopping list.');
+    expect(title(res.text)).toBe('High Protein Staples Meal Plan | 7 Days, One List | FitMunch');
+    expect(h1(res.text)).toBe('High protein staples meal plan: 7 days, one shopping list');
+    expect(metaDescription(res.text)).toBe('A high protein staples meal plan from eggs, chicken, tuna, yoghurt, lentils, tofu and oats. FitMunch writes 7 days to your targets and one shopping list.');
     expect(canonical(res.text)).toBe('https://www.fitmunch.com.au/high-protein-staples-meal-plan');
     expect(res.text).toContain('<meta property="og:url" content="https://www.fitmunch.com.au/high-protein-staples-meal-plan"/>');
-    expect(res.text).toContain('<meta property="og:title" content="High Protein Staples Meal Plan for Your Week | FitMunch"/>');
+    expect(res.text).toContain('<meta property="og:title" content="High Protein Staples Meal Plan | 7 Days, One List | FitMunch"/>');
     expect(res.text).toContain('href="/ai-meal-planner-australia"');
     expect(res.text).toContain('href="/haul-teardown"');
     expect(res.text).not.toContain('href="/shopper"');
@@ -143,8 +143,8 @@ describe('SEO ship pack 1: title / H1 / meta / canonical', () => {
 
   it('/receipt-nutrition-scanner uses www canonical and haul-score positioning', async () => {
     const res = await request(app).get('/receipt-nutrition-scanner').expect(200);
-    expect(title(res.text)).toBe('Receipt Nutrition Scanner Australia | FitMunch');
-    expect(h1(res.text)).toBe('Scan your supermarket receipt. Get the haul score.');
+    expect(title(res.text)).toBe('Receipt Nutrition Scanner Australia | Haul Score | FitMunch');
+    expect(h1(res.text)).toBe('Receipt nutrition scanner: macros and a haul score from one photo');
     expect(metaDescription(res.text)).toBe('Photograph an Australian supermarket receipt for macros and haul score, then turn it into the next plan. Free to try. Premium A$19.99 after 14-day trial.');
     expect(canonical(res.text)).toBe('https://www.fitmunch.com.au/receipt-nutrition-scanner');
     expect(res.text).not.toContain('https://fitmunch.com.au/receipt-nutrition-scanner');

@@ -218,6 +218,7 @@ module.exports = {
     '**/test_fm_pricing_coach_search.js',
     '**/test_fm113_retention_pg.js',
     '**/test_fm_grocery_tool_v1.js',
+    '**/test_fm_b14_impressions_refresh.js',
   ],
   testPathIgnorePatterns: ['/node_modules/', '/dist/'],
   collectCoverage: true,
