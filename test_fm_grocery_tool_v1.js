@@ -145,6 +145,93 @@ describe('grocery list engine', () => {
   });
 });
 
+describe('ALG-R7 coconut, rice and product-word sweep', () => {
+  const COCONUT_LINES = ['Coconut yoghurt with pea protein (vanilla)', 'Coconut', 'Desiccated coconut', 'Coconut water', 'Coconut cream', 'Coconut milk', 'Coconut flour', 'Coconut oil'];
+  test.each(COCONUT_LINES)('declared coconut allergy flags "%s"', (line) => {
+    expect(has(line, 'coconut')).toBe(true);
+    expect(has(line, 'Coconuts')).toBe(true);
+    expect(has(line, 'coconut allergy')).toBe(true);
+  });
+  test.each(COCONUT_LINES)('nut and tree nut allergies do not flag "%s"', (line) => {
+    for (const a of ['nut', 'nuts', 'tree nut', 'tree nuts', 'peanut']) expect(has(line, a)).toBe(false);
+  });
+  test('coconut allergy leaves coconut off a built list and says so', () => {
+    const plan = buildPlan({ calories: 2000, protein: 140, days: 7, goal: 'maintain', diet: 'vegan' });
+    const list = buildList(plan, { allergies: ['coconut'] });
+    const kept = list.aisles.flatMap((a) => a.items.map((i) => i.name));
+    expect(kept.filter((n) => /coconut/i.test(n))).toEqual([]);
+    const all = require('./lib/meal-plan-engine').aggregateShoppingList(plan).map((l) => l.name);
+    if (all.some((n) => /coconut/i.test(n))) expect(list.removedForAllergy.length).toBeGreaterThan(0);
+  });
+  test('coconut allergy through the free tool leaves coconut off and returns the Left off lines', () => {
+    for (const goal of ['lose_weight', 'maintain', 'muscle_gain', 'general_fitness']) {
+      const out = previewGroceryWeek({ ...BASE, goal, targetWeightKg: goal === 'lose_weight' ? 72 : 85, allergies: ['coconut'] });
+      const names = out.list.aisles.flatMap((x) => x.items.map((i) => i.name));
+      expect(names.filter((n) => /coconut/i.test(n))).toEqual([]);
+      for (const n of out.removedForAllergy) expect(has(n, 'coconut')).toBe(true);
+    }
+  });
+  test('the page script prints the Left off note and offers Copy list and Print list', () => {
+    const js = read('public/js/grocery-tool.js');
+    expect(js).toContain('Left off for your allergies');
+    expect(js).toContain("'Copy list'");
+    expect(js).toContain("'Print list'");
+  });
+  test.each(['Rice cakes', 'Rice cake', 'Brown rice', 'Rice crackers', 'Rice noodles', 'Rice milk', 'Rice flour', 'Rice bran oil', 'White rice (cooked)', 'Puffed rice', 'ricecakes'])('declared rice allergy flags "%s"', (line) => {
+    expect(has(line, 'rice')).toBe(true);
+  });
+  test.each([
+    ['egg', 'Egg noodles'], ['egg', 'Egg wraps'], ['wheat', 'Wheat crackers'], ['wheat', 'Wheat flakes'], ['oat', 'Oat cakes'], ['oat', 'Oat bars'],
+    ['corn', 'Corn chips'], ['corn', 'Corn wraps'], ['almond', 'Almond cream'], ['soy', 'Soy sauce'], ['soy', 'Soy protein powder'], ['pea', 'Pea protein'],
+    ['sesame', 'Sesame wraps'], ['chickpea', 'Chickpea pasta'], ['lentil', 'Lentil chips'], ['cashew', 'Cashew cream'], ['quinoa', 'Quinoa flakes'],
+  ])('declared %s flags "%s"', (a, line) => {
+    expect(has(line, a)).toBe(true);
+  });
+  test('safe lookalikes stay unflagged', () => {
+    expect(has('Eggplant', 'egg')).toBe(false);
+    expect(has('Buckwheat', 'wheat')).toBe(false);
+    expect(has('Butternut pumpkin', 'nut')).toBe(false);
+    expect(has('Nutmeg', 'nut')).toBe(false);
+  });
+  test('no declared allergen word leaks onto any list built across goals, training and weights', () => {
+    const SKIP = new Set(['milk', 'butter', 'oil', 'flour', 'cream', 'water', 'sauce', 'powder', 'protein', 'bread', 'pasta', 'cake', 'cakes', 'cracker', 'crackers', 'noodle', 'noodles', 'chip', 'chips', 'bar', 'bars', 'wrap', 'wraps', 'flake', 'flakes', 'meal', 'paste', 'spread', 'yoghurt', 'yogurt', 'cereal', 'juice', 'syrup', 'allergy', 'allergic', 'allergies', 'intolerance', 'intolerant', 'free', 'tree', 'and', 'the', 'any', 'all', 'with', 'from']);
+    const engine = require('./lib/meal-plan-engine');
+    const plans = [];
+    for (const goal of ['lose_weight', 'maintain', 'muscle_gain', 'general_fitness']) {
+      for (const calories of [1500, 2000, 2600, 3200]) {
+        for (const diet of [undefined, 'vegan', 'vegetarian']) plans.push(buildPlan({ calories, protein: Math.round(calories / 14), days: 7, goal, diet }));
+      }
+    }
+    const names = new Set();
+    for (const pl of plans) for (const l of engine.aggregateShoppingList(pl)) names.add(l.name);
+    const candidates = new Set();
+    for (const n of names) for (const w of n.toLowerCase().replace(/[^a-z]+/g, ' ').trim().split(' ')) if (w.length >= 3 && !SKIP.has(w)) candidates.add(w);
+    expect(candidates.has('coconut')).toBe(true);
+    expect(candidates.has('rice')).toBe(true);
+    const sing = (w) => (w.length > 3 && w.endsWith('s') && !w.endsWith('ss') ? w.slice(0, -1) : w);
+    const leaks = [];
+    for (const a of candidates) {
+      for (const pl of plans) {
+        const list = buildList(pl, { allergies: [a] });
+        for (const it of list.aisles.flatMap((x) => x.items)) {
+          const ws = it.name.toLowerCase().replace(/[^a-z]+/g, ' ').trim().split(' ').map(sing);
+          if (ws.includes(sing(a))) leaks.push(`${a} -> ${it.name}`);
+        }
+      }
+    }
+    expect([...new Set(leaks)]).toEqual([]);
+  });
+});
+
+describe('plant yoghurt aisle', () => {
+  test('coconut and other plant yoghurts are Pantry, dairy yoghurt stays Dairy & Eggs', () => {
+    expect(aisleFor('Coconut yoghurt with pea protein (vanilla)')).toBe('Pantry');
+    expect(aisleFor('Soy yoghurt')).toBe('Pantry');
+    expect(aisleFor('Greek yoghurt')).toBe('Dairy & Eggs');
+    expect(AISLE_ORDER).toContain('Pantry');
+  });
+});
+
 describe('previewGroceryWeek', () => {
   test('is deterministic and builds a full week', () => {
     const a = previewGroceryWeek(BASE);
@@ -230,7 +317,7 @@ describe('/grocery-meal-planner page', () => {
     expect(res.text).toContain('<link rel="canonical" href="https://www.fitmunch.com.au/grocery-meal-planner"/>');
     expect(res.text).toContain('id="gt-form"');
     expect(res.text).toContain('/js/grocery-tool.js');
-    expect(res.text).toContain('Grocery meal planner: 7 days, 1 draft grocery list');
+    expect(res.text).toContain('Grocery meal planner: 7 days, one grocery list');
   });
 
   test('keeps the utm_source=seo links and adds the tool CTA with src=tool', () => {
@@ -247,7 +334,7 @@ describe('/grocery-meal-planner page', () => {
       expect(t).not.toMatch(/\b(saving|savings|cheap|special|specials|budget)\b/i);
       expect(t).not.toMatch(/woolworths|woolies|coles|aldi|\biga\b|costco|grok|google|gemini|xai/i);
     }
-    const form = html.slice(html.indexOf('id="tool"'), html.indexOf('How the supermarket week works'));
+    const form = html.slice(html.indexOf('id="tool"'), html.indexOf('How the grocery list is written'));
     expect(/[^\x00-\x7F]/.test(form)).toBe(false);
     expect(form).not.toMatch(/\b(saving|savings|cheap|special|specials|budget)\b/i);
     expect(form).not.toMatch(/woolworths|woolies|coles|aldi|\biga\b|costco|grok|google|gemini|xai|supermarket|trolley/i);

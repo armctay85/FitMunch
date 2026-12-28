@@ -20,6 +20,48 @@
     msg.textContent = text || '';
     msg.className = 'gt-msg' + (isErr ? ' gt-err' : '');
   }
+  function listText(d) {
+    var lines = [];
+    (d.list.aisles || []).forEach(function (a) {
+      lines.push(a.aisle);
+      a.items.forEach(function (it) { lines.push('- ' + it.name + ' (' + it.qty + ')'); });
+      lines.push('');
+    });
+    return lines.join('\n').trim();
+  }
+  function copyText(text) {
+    if (navigator.clipboard && navigator.clipboard.writeText) return navigator.clipboard.writeText(text);
+    return new Promise(function (resolve, reject) {
+      var ta = document.createElement('textarea');
+      ta.value = text;
+      ta.setAttribute('readonly', '');
+      ta.style.position = 'fixed';
+      ta.style.opacity = '0';
+      document.body.appendChild(ta);
+      ta.select();
+      var ok = false;
+      try { ok = document.execCommand('copy'); } catch (e) { ok = false; }
+      document.body.removeChild(ta);
+      if (ok) resolve(); else reject(new Error('copy failed'));
+    });
+  }
+  function actions(d) {
+    var bar = el('div', 'gt-actions');
+    var copy = el('button', 'gt-act', 'Copy list');
+    copy.type = 'button';
+    copy.addEventListener('click', function () {
+      copyText(listText(d)).then(
+        function () { say('List copied.'); },
+        function () { say('Could not copy. Select the list and copy it by hand.', true); }
+      );
+    });
+    var print = el('button', 'gt-act', 'Print list');
+    print.type = 'button';
+    print.addEventListener('click', function () { window.print(); });
+    bar.appendChild(copy);
+    bar.appendChild(print);
+    return bar;
+  }
   function render(d) {
     out.textContent = '';
     var m = d.macros || { perDay: {}, week: {} };
@@ -32,6 +74,7 @@
     });
     out.appendChild(tiles);
     out.appendChild(el('p', 'gt-note', 'Week total: ' + m.week.calories + ' kcal, ' + m.week.protein + ' g protein, ' + m.week.carbs + ' g carbs, ' + m.week.fat + ' g fat.'));
+    out.appendChild(actions(d));
     (d.list.aisles || []).forEach(function (a) {
       var box = el('section', 'gt-aisle');
       box.appendChild(el('h3', null, a.aisle));
