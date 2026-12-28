@@ -13,8 +13,11 @@
 <title>Coach plan builder | FitMunch</title>
 <meta name="description" content="FitMunch Coach for personal trainers: client meal plans, a supermarket draft list, and a branded share link or PDF. Two Coach plans with a 14-day trial."/>
 <link rel="canonical" href="https://www.fitmunch.com.au/coach"/>
+<link rel="preload" href="/fonts/bricolage-grotesque-800.woff2" as="font" type="font/woff2" crossorigin/>
+<link rel="preload" href="/fonts/literata-400.woff2" as="font" type="font/woff2" crossorigin/>
 <link rel="stylesheet" href="/css/fm-tokens.css?v=39dcf7777ed5"/>
-<link rel="stylesheet" href="/css/fm-coach.css?v=fd9ae543fbef"/>
+<link rel="stylesheet" href="/css/fm-fonts.css?v=b02c36607739"/>
+<link rel="stylesheet" href="/css/fm-coach.css?v=3928e74209a7"/>
 <style>
 [hidden]{display:none!important}
 .pitch{display:grid;gap:14px}
@@ -28,7 +31,9 @@ header h1{font-family:'Bricolage Grotesque','Bricolage Grotesque Fallback',syste
 .sample figcaption{font-size:1rem;line-height:1.5;margin-top:8px;max-width:65ch}
 .brandrow{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}
 .brand{display:inline-flex;align-items:center;gap:8px;font-weight:800;color:inherit;text-decoration:none}
-.pitch-cta{display:flex;flex-wrap:wrap;gap:10px}
+.pitch-cta{display:flex;flex-wrap:wrap;align-items:center;gap:10px}
+.pitch-cta>a:not(.btn),.pitch a:not(.btn){color:var(--leaf2);text-decoration:underline;text-underline-offset:3px;font-weight:600}
+.pitch a:not(.btn):hover{color:var(--ink)}
 .tiers{display:grid;grid-template-columns:1fr 1fr;gap:12px}
 .tier{background:#fff;border:1px solid var(--line);border-radius:18px;padding:14px}
 .tier h3{margin:0 0 6px;font-size:1rem}
@@ -47,6 +52,11 @@ button.btn,a.btn.primary{background:#0f7a32;color:#fff}
 #coach-loading::before{content:"";flex:0 0 auto;width:18px;height:18px;border:2px solid #cfd9d2;border-top-color:#0f7a32;border-radius:50%;animation:coach-spin .8s linear infinite}
 @keyframes coach-spin{to{transform:rotate(360deg)}}
 @media(prefers-reduced-motion:reduce){#coach-loading::before{animation:none}}
+@media(min-width:900px){
+  .sample{display:grid;justify-items:center}
+  .sample img{width:100%;max-width:560px;height:auto;object-fit:contain}
+  .sample figcaption{text-align:center}
+}
 @media(max-width:640px){
   .tiers{grid-template-columns:1fr}
 }

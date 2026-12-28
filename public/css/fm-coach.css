@@ -14,12 +14,12 @@
 
 html, body { margin: 0; max-width: 100%; overflow-x: hidden; }
 body {
-  font-family: Georgia, "Iowan Old Style", serif;
+  font-family: var(--fm-font-body, "Literata", serif);
   background: var(--paper);
   color: var(--ink);
 }
-h1, h2, h3, button, label, .ui, .status, .price, .total {
-  font-family: system-ui, sans-serif;
+h1, h2, h3, button, .btn, label, .ui, .status, .price, .total {
+  font-family: var(--fm-font-display, "Bricolage Grotesque", "Bricolage Grotesque Fallback", system-ui, sans-serif);
 }
 header {
   background: var(--fridge);
@@ -67,7 +67,7 @@ button, .btn {
   width: 100%;
   min-height: 48px;
   border: 0;
-  border-radius: 4px;
+  border-radius: 999px;
   background: var(--accent);
   color: #fff;
   font-weight: 800;
@@ -75,6 +75,7 @@ button, .btn {
   cursor: pointer;
 }
 button.secondary, a.secondary {
+  border-radius: 999px;
   background: transparent;
   color: var(--ink);
   border: 1px solid var(--line);

@@ -339,3 +339,32 @@ describe('Defect 3: diet filter save UI', () => {
     for (const s of ['Filters saved.', 'Filters not saved.', 'Saving...']) expect(html).toContain(s);
   });
 });
+
+// fm-ff-1229: coach page shell fonts, radius, link colour, sample image
+describe('coach page shell (fm-ff-1229)', () => {
+  const coachHtml = fs.readFileSync(path.join(__dirname, 'public', 'coach.html'), 'utf8');
+  const coachCss = fs.readFileSync(path.join(__dirname, 'public', 'css', 'fm-coach.css'), 'utf8');
+
+  test('S-1 links the font stylesheet and preloads Bricolage', () => {
+    expect(coachHtml).toMatch(/<link rel="stylesheet" href="\/css\/fm-fonts\.css\?v=[0-9a-f]+"\/>/);
+    expect(coachHtml).toMatch(/rel="preload" href="\/fonts\/bricolage-grotesque-800\.woff2"/);
+    expect(fs.existsSync(path.join(__dirname, 'public', 'fonts', 'bricolage-grotesque-800.woff2'))).toBe(true);
+  });
+
+  test('S-2 no Georgia in fm-coach.css, shell fonts and pill radius on buttons', () => {
+    expect(coachCss).not.toMatch(/Georgia/i);
+    expect(coachCss.match(/\nbody \{[^}]*\}/)[0]).toMatch(/--fm-font-body/);
+    expect(coachCss.match(/\nbutton, \.btn \{[^}]*\}/)[0]).toMatch(/border-radius: 999px/);
+    expect(coachCss).toMatch(/h1, h2, h3, button, \.btn[^{]*\{\s*font-family: var\(--fm-font-display/);
+  });
+
+  test('S-3 compare link uses the shell link colour', () => {
+    expect(coachHtml).toMatch(/\.pitch a:not\(\.btn\)\{color:var\(--leaf2\)/);
+    expect(coachHtml).toContain('href="#coach-tiers">Compare the 14-day trial plans</a>');
+  });
+
+  test('S-4 desktop sample image is sized, not clipped', () => {
+    expect(coachHtml).toMatch(/@media\(min-width:900px\)\{[^}]*\.sample/);
+    expect(coachHtml).not.toMatch(/\.sample img\{[^}]*(max-height|object-fit:cover)/);
+  });
+});
