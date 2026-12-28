@@ -106,7 +106,7 @@ html,body{max-width:100%;overflow-x:hidden}
   .pr-hero .kicker{margin-bottom:12px}
   .pr-hero p{font-size:1rem;line-height:1.5}
   .pr-hero .hero-food{width:46%}
-  .pr-hero .hero-app{max-height:300px}
+  .pr-hero .hero-app{max-height:none;object-fit:contain}
   .pr-hero-grid{
     grid-template-columns:minmax(0,1.05fr) minmax(280px,.92fr);
     gap:48px;
@@ -118,6 +118,9 @@ html,body{max-width:100%;overflow-x:hidden}
 @media(max-height:760px){
   .pr-hero .hero-food{width:58%;height:auto}
   .pr-hero .hero-app{max-height:min(42vh,340px)}
+}
+@media(min-width:861px) and (max-height:760px){
+  .pr-hero .hero-app{max-height:none}
 }
 @media(max-width:860px){
   .pr-hero{padding-top:calc(72px + 12px);padding-bottom:16px}

@@ -363,8 +363,11 @@ describe('coach page shell (fm-ff-1229)', () => {
     expect(coachHtml).toContain('href="#coach-tiers">Compare the 14-day trial plans</a>');
   });
 
-  test('S-4 desktop sample image is sized, not clipped', () => {
-    expect(coachHtml).toMatch(/@media\(min-width:900px\)\{[^}]*\.sample/);
-    expect(coachHtml).not.toMatch(/\.sample img\{[^}]*(max-height|object-fit:cover)/);
+  test('S-4 pricing desktop hero image is shown uncropped', () => {
+    const pricingHtml = fs.readFileSync(path.join(__dirname, 'public', 'pricing.html'), 'utf8');
+    const desk = pricingHtml.match(/@media\(min-width:861px\)\{[\s\S]*?\n\}/)[0];
+    expect(desk).toMatch(/\.pr-hero \.hero-app\{max-height:none;object-fit:contain\}/);
+    expect(desk).not.toMatch(/\.hero-app\{[^}]*max-height:300px/);
+    expect(pricingHtml).toMatch(/@media\(min-width:861px\) and \(max-height:760px\)\{\s*\.pr-hero \.hero-app\{max-height:none\}/);
   });
 });
