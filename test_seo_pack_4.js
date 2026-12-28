@@ -14,8 +14,8 @@ const PAGES = [
   },
   {
     route: '/high-protein-staples-meal-plan',
-    title: 'High Protein Staples Meal Plan for Your Week | FitMunch',
-    h1: 'A high protein week built from everyday staples',
+    title: 'High Protein Staples Meal Plan | 7 Days, One List | FitMunch',
+    h1: 'High protein staples meal plan: 7 days, one shopping list',
   },
   {
     route: '/ai-meal-plan-shopping-list',
@@ -110,8 +110,8 @@ describe('SEO pack 4: generic shopping list, budget and AI landers', () => {
   });
 
   it('keeps the existing supermarket, grocery and AI landers on their own topics', async () => {
-    expect((await request(app).get('/grocery-meal-planner').expect(200)).text).toContain('Grocery meal planner: 7 days, 1 draft grocery list');
-    expect((await request(app).get('/supermarket-meal-planner').expect(200)).text).toContain('Supermarket meal planner: a week drafted into a trolley');
+    expect((await request(app).get('/grocery-meal-planner').expect(200)).text).toContain('Grocery meal planner: 7 days, one grocery list');
+    expect((await request(app).get('/supermarket-meal-planner').expect(200)).text).toContain('Supermarket meal planner: 7 days, one draft trolley');
     expect((await request(app).get('/ai-meal-planner-australia').expect(200)).text).toContain('AI meal planner Australia');
   });
 });

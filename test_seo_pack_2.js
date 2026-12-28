@@ -8,13 +8,13 @@ const app = require('./server.js');
 const PAGES = [
   {
     route: '/supermarket-meal-planner',
-    title: 'Supermarket Meal Planner | Weekly Draft Trolley | FitMunch',
-    h1: 'Supermarket meal planner: a week drafted into a trolley',
+    title: 'Supermarket Meal Planner Australia | FitMunch',
+    h1: 'Supermarket meal planner: 7 days, one draft trolley',
   },
   {
     route: '/grocery-meal-planner',
-    title: 'Grocery Meal Planner | 7 Days, 1 List | FitMunch',
-    h1: 'Grocery meal planner: 7 days, 1 draft grocery list',
+    title: 'Grocery Meal Planner | One Weekly Shopping List | FitMunch',
+    h1: 'Grocery meal planner: 7 days, one grocery list',
   },
   {
     route: '/meal-prep-shopping-list',
