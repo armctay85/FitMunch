@@ -1470,7 +1470,8 @@ router.get('/clients/invite/:token', async (req, res) => {
     // Public branding subset for the invite page. Any failure leaves branding null.
     let branding = null;
     try { branding = await require('./lib/coach-store').publicInviteBranding(r.rows[0].pt_id); } catch (_) { branding = null; }
-    res.json({ valid: true, ptName: r.rows[0].pt_name, email: r.rows[0].email, branding });
+    const practiceName = branding && branding.practiceName ? branding.practiceName : null;
+    res.json({ valid: true, ptName: r.rows[0].pt_name, practiceName, email: r.rows[0].email, branding });
   } catch (err) { sendApiError(res, err); }
 });
 
