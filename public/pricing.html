@@ -35,8 +35,8 @@ html,body{max-width:100%;overflow-x:hidden}
 :focus-visible{outline:2px solid var(--leaf);outline-offset:3px}
 
 .pr-hero{
-  padding-top:calc(96px + clamp(48px,7vw,80px));
-  padding-bottom:clamp(48px,7vw,72px);
+  padding-top:calc(96px + clamp(24px,3vw,40px));
+  padding-bottom:clamp(24px,3vw,36px);
   background:
     radial-gradient(ellipse 70% 55% at 100% 0%, rgba(31,157,74,.22), transparent 58%),
     url("/assets/elite/ground.svg"),
@@ -116,8 +116,8 @@ html,body{max-width:100%;overflow-x:hidden}
   .pr-hero .hero-app{max-height:min(42vh,340px)}
 }
 @media(max-width:860px){
-  .pr-hero{padding-top:calc(72px + 20px);padding-bottom:28px}
-  .pr-hero .trust-strip{grid-template-columns:1fr 1fr;margin-top:16px}
+  .pr-hero{padding-top:calc(72px + 12px);padding-bottom:16px}
+  .pr-hero .trust-strip{grid-template-columns:1fr 1fr;margin-top:12px}
   .pr-hero .hero-shot{max-width:min(30rem,100%)}
   .pr-hero .hero-food{width:60%;max-width:100%;height:auto}
   .pr-hero .hero-app{
@@ -160,9 +160,10 @@ html,body{max-width:100%;overflow-x:hidden}
 .check span{font-size:.78rem;color:var(--mute);line-height:1.45}
 .footnote{font-size:.8rem;color:var(--mute);margin-top:28px}
 
+.pr-hero .hero-note{font-size:.85rem;line-height:1.45;margin-top:12px;max-width:46ch}
 .trust-strip{
   display:grid;grid-template-columns:repeat(4,1fr);gap:14px;
-  margin:28px 0 8px;
+  margin:16px 0 0;
 }
 .trust-strip .t{
   border-left:2px solid var(--leaf);padding:4px 0 4px 12px;
@@ -235,16 +236,17 @@ html,body{max-width:100%;overflow-x:hidden}
     <div class="pr-hero-copy">
       <div class="kicker">Your body wrote the trolley</div>
       <h1>The full week. <span id="premium-hero-price" data-fm-price="premiumMonthly">A$19.99 a month</span>.</h1>
-      <p>Commit to the week. FitMunch plans meals, training, and the shop from the body you log. 14-day free trial. Cancel anytime. <span id="hero-reused-charge">Premium: if this email or this card has already had a FitMunch trial, you'll be charged A$19.99 today.</span></p>
+      <p>Commit to the week. FitMunch plans meals, training, and the shop from the body you log. 14-day free trial. Cancel anytime.</p>
       <div style="display:flex;flex-wrap:wrap;gap:10px;margin-top:22px">
         <a class="fm-btn fm-btn-leaf" href="/login.html?plan=premium&utm_source=pricing&utm_medium=hero&utm_campaign=premium_trial#register" data-fm-auth="register" data-fm-plan="premium">Start the 14-day trial</a>
         <a class="fm-btn fm-btn-ghost" href="/#loop">See how the week works</a>
       </div>
+      <p class="hero-note"><span id="hero-reused-charge">Premium: if this email or this card has already had a FitMunch trial, you'll be charged A$19.99 today.</span></p>
       <div class="trust-strip" aria-label="Product proof">
         <div class="t"><strong>Eat + train + shop</strong>The engine writes the day from your body.</div>
         <div class="t"><strong>14-day trial</strong>Cancel anytime.</div>
         <div class="t"><strong>Your receipt</strong>The score comes from the shop you photograph.</div>
-        <div class="t"><strong>AU-built</strong>Any Australian supermarket.</div>
+        <div class="t"><strong>AU-built</strong>Scan a receipt from your supermarket. Take the list to any store.</div>
       </div>
     </div>
     <figure class="hero-shot">

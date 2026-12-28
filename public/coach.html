@@ -25,6 +25,9 @@
 .sample{margin:0}
 .sample img{display:block;width:100%;max-width:780px;height:auto;border:1px solid var(--line);border-radius:8px;background:#fff}
 .sample figcaption{font-size:1rem;line-height:1.5;margin-top:8px;max-width:65ch}
+.brandrow{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}
+.brand{display:inline-flex;align-items:center;gap:8px;font-weight:800;color:inherit;text-decoration:none}
+.pitch-cta{display:flex;flex-wrap:wrap;gap:10px}
 .tiers{display:grid;grid-template-columns:1fr 1fr;gap:12px}
 .tier{background:#fff;border:1px solid var(--line);border-radius:8px;padding:14px}
 .tier h3{margin:0 0 6px;font-size:1rem}
@@ -50,7 +53,10 @@ button.btn,a.btn.primary{background:#0f7a32;color:#fff}
 </head>
 <body>
 <header>
-  <a href="/app.html">Trainer dashboard</a>
+  <div class="brandrow">
+    <a class="brand" href="/for-pts" aria-label="FitMunch"><img src="/assets/logo.svg" alt="" width="32" height="32"/>FitMunch</a>
+    <a href="/app.html">Trainer dashboard</a>
+  </div>
   <h1>Coach plan builder</h1>
   <p>Pick a client, set targets, and draft a 7-day plan with a supermarket list.</p>
 </header>
@@ -59,7 +65,7 @@ button.btn,a.btn.primary{background:#0f7a32;color:#fff}
   <section class="pitch" id="coach-pitch">
     <h2>FitMunch Coach for personal trainers</h2>
     <p class="outcome">Client meal plans, a draft supermarket list, and a branded share link or PDF. Try it free for 14 days with Coach Solo (up to 10 clients) or Coach Pro (unlimited). Card required. Cancel before the trial ends and you are not charged.</p>
-    <p><a class="btn primary" href="#coach-tiers">See the 14-day trial plans</a></p>
+    <p class="pitch-cta"><a class="btn primary" data-fm-auth="register" data-fm-plan="coach-39" href="/login.html?plan=coach-39#register">Start Coach Solo trial</a> <a class="btn primary" data-fm-auth="register" data-fm-plan="coach-79" href="/login.html?plan=coach-79#register">Start Coach Pro trial</a> <a href="#coach-tiers">Compare the 14-day trial plans</a></p>
     <h2>What a trainer gets</h2>
     <p class="outcome">The trainer gets a meal plan for that client, a draft supermarket list, and a share link or PDF.</p>
     <p>FitMunch Coach is the plan builder for a personal trainer. You work from your client roster, not a blank spreadsheet.</p>
