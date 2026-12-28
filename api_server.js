@@ -708,7 +708,7 @@ router.post('/auth/register', async (req, res) => {
           }
           if (UTM_KEYS.includes(k)) {
             const value = a[k].trim().slice(0, 80);
-            if (value && !value.includes('?') && !/reset=|token=/i.test(value)) clean[k] = value;
+            if (value && !value.includes('?') && !value.includes('@') && !/reset=|token=|claim=/i.test(value)) clean[k] = value;
           }
         }
         if (Object.keys(clean).length) {

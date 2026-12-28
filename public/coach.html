@@ -87,20 +87,20 @@ button.btn,a.btn.primary{background:#0f7a32;color:#fff}
         <h3>Up to 10 active clients</h3>
         <p class="tier-price"><span data-fm-price="coach39Amount">A$39</span> <small>a month</small></p>
         <p><span data-fm-price="coach39Monthly">A$39 a month</span>. 14-day trial. Cancel anytime.</p>
-        <a class="btn primary" href="/login.html?plan=coach-39#register" data-fm-auth="register" data-fm-plan="coach-39">Start Coach Solo trial</a>
+        <a class="btn primary" data-fm-auth="register" data-fm-plan="coach-39" href="/login.html?plan=coach-39#register">Start Coach Solo trial</a>
       </article>
       <article class="tier">
         <h3>Unlimited active clients</h3>
         <p class="tier-price"><span data-fm-price="coach79Amount">A$79</span> <small>a month</small></p>
         <p><span data-fm-price="coach79Monthly">A$79 a month</span>. 14-day trial. Cancel anytime.</p>
-        <a class="btn primary" href="/login.html?plan=coach-79#register" data-fm-auth="register" data-fm-plan="coach-79">Start Coach Pro trial</a>
+        <a class="btn primary" data-fm-auth="register" data-fm-plan="coach-79" href="/login.html?plan=coach-79#register">Start Coach Pro trial</a>
       </article>
     </div>
     <div class="actions">
       <a class="btn secondary" href="/login.html" data-fm-auth="login">Sign in</a>
       <button type="button" class="btn" id="coach-preview">Preview the plan builder</button>
     </div>
-    <p>Preview uses the trainer preview session on this browser. <noscript><a href="/login.html?plan=coach-39#register">Start Coach Solo trial</a> <a href="/login.html?plan=coach-79#register">Start Coach Pro trial</a> <a href="/pricing">See current plans and prices</a></noscript></p>
+    <p>Preview uses the trainer preview session on this browser. <noscript><a href="/pricing">See current plans and prices</a></noscript></p>
   </section>
   <div id="coach-workspace"></div>
   <footer>
@@ -125,6 +125,43 @@ button.btn,a.btn.primary{background:#0f7a32;color:#fff}
       return o;
     } catch (e) { return null; }
   }
+  // Drop utm_* values that clean() rejects from the address bar, before any later script reads it.
+  function cleanUrl() {
+    try {
+      var parts = location.search.replace(/^\?/, '').split('&'), kept = [], removed = false;
+      parts.forEach(function (part) {
+        if (!part) return;
+        var k = '', v = '';
+        new URLSearchParams(part).forEach(function (val, key) { if (!k) { k = key; v = val; } });
+        if (k.indexOf('utm_') === 0 && !clean(v)) { removed = true; return; }
+        kept.push(part);
+      });
+      if (!removed) return;
+      history.replaceState(history.state, '', location.pathname + (kept.length ? '?' + kept.join('&') : '') + location.hash);
+    } catch (e) {}
+  }
+  // Scrub a stored record: remove it when older than 90 days, delete rejected utm_* values.
+  function scrub(name) {
+    try {
+      var store = window[name], raw = store.getItem('fm_attribution');
+      if (!raw) return;
+      var o = JSON.parse(raw);
+      if (!o || typeof o !== 'object') return;
+      if (typeof o.ts === 'number' && isFinite(o.ts) && Date.now() - o.ts > 90 * 24 * 60 * 60 * 1000) { store.removeItem('fm_attribution'); return; }
+      var changed = false, left = false;
+      Object.keys(o).forEach(function (k) {
+        if (k.indexOf('utm_') !== 0) return;
+        if (typeof o[k] === 'string' && clean(o[k])) { left = true; return; }
+        delete o[k];
+        changed = true;
+      });
+      if (!changed) return;
+      if (left) store.setItem('fm_attribution', JSON.stringify(o)); else store.removeItem('fm_attribution');
+    } catch (e) {}
+  }
+  cleanUrl();
+  scrub('localStorage');
+  scrub('sessionStorage');
   try {
     var q = new URLSearchParams(location.search);
     var attr = {}, any = false;
@@ -176,9 +213,8 @@ button.btn,a.btn.primary{background:#0f7a32;color:#fff}
   var src = hasCur ? cur : saved;
   var params = {};
   UTM.forEach(function (k) { if (src[k]) params[k] = src[k]; });
-  if (!Object.keys(params).length) return;
   var hasUtm = UTM.some(function (k) { return params[k]; });
-  document.querySelectorAll('a[data-fm-auth]').forEach(function (a) {
+  function applyTo(a) {
     try {
       var u = new URL(a.getAttribute('href'), location.origin);
       if (hasUtm) UTM.forEach(function (k) { u.searchParams.delete(k); });
@@ -187,7 +223,11 @@ button.btn,a.btn.primary{background:#0f7a32;color:#fff}
       if (plan && !u.searchParams.get('plan')) u.searchParams.set('plan', plan);
       a.href = u.pathname + u.search + u.hash;
     } catch (e) {}
-  });
+  }
+  // Lets a later script re-apply the visitor campaign to one link it just changed.
+  window.FMPreserveAuthUtms = function (a) { if (a && hasUtm) applyTo(a); };
+  if (!hasUtm) return;
+  document.querySelectorAll('a[data-fm-auth]').forEach(applyTo);
 })();
 /* fm-attr-preserve:end */
 </script>

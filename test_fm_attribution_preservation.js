@@ -27,7 +27,7 @@ function block(html, name) {
 
 // Boot the real page markup without running its own scripts, then run only
 // the attribution blocks so the page's fetch and widget code cannot interfere.
-function boot(page, query, prepare, referrer) {
+function boot(page, query, prepare, referrer, withTrack) {
   const html = pageHtml(page);
   const dom = new JSDOM(html, {
     url: `${BASE}/${page === 'index' ? '' : page}${query || ''}`,
@@ -38,7 +38,17 @@ function boot(page, query, prepare, referrer) {
   if (prepare) prepare(w);
   w.eval(block(html, 'capture'));
   w.eval(block(html, 'preserve'));
+  if (withTrack) {
+    // The real deferred beacon script runs after the inline blocks, as in the browser.
+    w.fetch = () => Promise.resolve({ ok: true });
+    w.navigator.sendBeacon = () => true;
+    w.eval(fs.readFileSync(path.join(__dirname, 'public', 'js', 'fm-track.js'), 'utf8'));
+  }
   return w;
+}
+
+function bootTracked(page, query, prepare) {
+  return boot(page, query, prepare, undefined, true);
 }
 
 function stored(w, which = 'localStorage') {
@@ -265,9 +275,13 @@ describe('hardcoded defaults stay as the no-campaign fallback', () => {
 describe('coach.html auth and plan CTAs', () => {
   it('marks both plan CTAs and sign in for attribution', () => {
     const html = pageHtml('coach');
-    expect(html).toContain('href="/login.html?plan=coach-39#register" data-fm-auth="register" data-fm-plan="coach-39"');
-    expect(html).toContain('href="/login.html?plan=coach-79#register" data-fm-auth="register" data-fm-plan="coach-79"');
+    expect(html).toContain('data-fm-auth="register" data-fm-plan="coach-39" href="/login.html?plan=coach-39#register"');
+    expect(html).toContain('data-fm-auth="register" data-fm-plan="coach-79" href="/login.html?plan=coach-79#register"');
     expect(html).toContain('href="/login.html" data-fm-auth="login"');
+    // Each trial href appears once: the noscript block stays as the original single pricing link.
+    expect(html.split('href="/login.html?plan=coach-39#register"').length - 1).toBe(1);
+    expect(html.split('href="/login.html?plan=coach-79#register"').length - 1).toBe(1);
+    expect(html).toContain('<noscript><a href="/pricing">See current plans and prices</a></noscript>');
   });
 
   it('carries fm_attribution onto the coach plan CTAs', () => {
@@ -305,5 +319,154 @@ describe('static guards on the attribution blocks', () => {
     // The reject list may name reset=, token= and claim=; nothing else may mention them.
     const withoutRejects = (cap + pre).replace(/indexOf\('(reset|token|claim)='\)/g, '');
     expect(withoutRejects).not.toMatch(/email|password|token/i);
+  });
+});
+
+// R1 follow-up: the deferred fm-track.js does not reject '@', so the inline blocks
+// must clean the URL and any stored record before it runs.
+const AT = 'jane%40example.com';
+const TRACKED = ['index', 'pricing'];
+
+describe.each(TRACKED)('%s.html with the real fm-track.js: @ in a utm value', (page) => {
+  it('stores nothing when the only utm value holds an @', () => {
+    const w = bootTracked(page, `?utm_source=${AT}`);
+    expect(stored(w)).toBeNull();
+    expect(stored(w, 'sessionStorage')).toBeNull();
+    expect(w.location.search).toBe('');
+  });
+
+  it('keeps only the valid utm value in a mixed visit', () => {
+    const w = bootTracked(page, `?utm_source=${AT}&utm_campaign=ok`);
+    for (const which of ['localStorage', 'sessionStorage']) {
+      const attr = stored(w, which);
+      expect(attr.utm_campaign).toBe('ok');
+      expect(attr.utm_source).toBeUndefined();
+      expect(JSON.stringify(attr)).not.toContain('@');
+      expect(JSON.stringify(attr)).not.toContain('jane');
+    }
+    expect(w.location.search).toBe('?utm_campaign=ok');
+  });
+
+  it('scrubs a stored record that holds only an @ value, then stores a valid campaign', () => {
+    const bad = JSON.stringify({ utm_source: 'jane@example.com', landing: '/', ts: Date.now() });
+    const seed = (win) => {
+      win.localStorage.setItem('fm_attribution', bad);
+      win.sessionStorage.setItem('fm_attribution', bad);
+    };
+    const none = bootTracked(page, '', seed);
+    expect(stored(none)).toBeNull();
+    expect(stored(none, 'sessionStorage')).toBeNull();
+    const w = bootTracked(page, '?utm_source=good&utm_medium=social', seed);
+    for (const which of ['localStorage', 'sessionStorage']) {
+      expect(stored(w, which)).toMatchObject({ utm_source: 'good', utm_medium: 'social' });
+    }
+  });
+
+  it('deletes only the rejected value from a stored record and keeps the rest', () => {
+    const w = bootTracked(page, '', (win) => {
+      win.localStorage.setItem('fm_attribution', JSON.stringify({
+        utm_source: 'jane@example.com', utm_campaign: 'keep', landing: '/', ts: Date.now(),
+      }));
+    });
+    const attr = stored(w);
+    expect(attr.utm_campaign).toBe('keep');
+    expect(attr.utm_source).toBeUndefined();
+  });
+
+  it('keeps other query parameters, repeated keys and the hash when it rewrites the URL', () => {
+    const w = boot(page, `?a=1&utm_source=${AT}&b=two%20words&utm_source=ok&utm_term=claim%3D1&c=3#frag`);
+    expect(w.location.search).toBe('?a=1&b=two%20words&utm_source=ok&c=3');
+    expect(w.location.hash).toBe('#frag');
+    expect(w.location.pathname).toBe(page === 'index' ? '/' : `/${page}`);
+    expect(stored(w).utm_source).toBe('ok');
+  });
+
+  it('does not touch history when every utm value is acceptable', () => {
+    let calls = 0;
+    const w = boot(page, '?utm_source=x&a=1#h', (win) => {
+      const orig = win.history.replaceState.bind(win.history);
+      win.history.replaceState = (...args) => { calls += 1; return orig(...args); };
+    });
+    expect(calls).toBe(0);
+    expect(w.location.search).toBe('?utm_source=x&a=1');
+  });
+});
+
+describe.each(PAGES)('%s.html removes a stored record older than 90 days', (page) => {
+  it('drops it from both stores even when the URL has no utm value', () => {
+    const old = JSON.stringify({ utm_source: 'stale', landing: '/', ts: Date.now() - 91 * 24 * 60 * 60 * 1000 });
+    const w = boot(page, '', (win) => {
+      win.localStorage.setItem('fm_attribution', old);
+      win.sessionStorage.setItem('fm_attribution', old);
+    });
+    expect(stored(w)).toBeNull();
+    expect(stored(w, 'sessionStorage')).toBeNull();
+  });
+});
+
+describe('first-scan trial link keeps the visitor campaign', () => {
+  const FIRST_SCAN = fs.readFileSync(path.join(__dirname, 'public', 'js', 'fm-first-scan.js'), 'utf8');
+  const RESULT = { haulScore: 80, weeklyTotals: { protein: 100 }, itemCount: 3, tonightDinner: { meal: 'Chicken' }, items: [] };
+
+  function scan(query) {
+    const w = boot('index', query);
+    w.eval(FIRST_SCAN);
+    w.FMFirstScan.renderResult(w.document, RESULT);
+    return new URL(w.document.querySelector('[data-fs-trial]').href);
+  }
+
+  it('re-applies the visitor campaign after the result paints', () => {
+    const u = scan('?utm_source=x&utm_campaign=drewcci');
+    expect(u.searchParams.get('utm_source')).toBe('x');
+    expect(u.searchParams.get('utm_campaign')).toBe('drewcci');
+    expect(u.searchParams.get('utm_medium')).toBeNull();
+    expect(u.searchParams.get('plan')).toBe('premium');
+    expect(u.hash).toBe('#register');
+  });
+
+  it('keeps the PREMIUM_HREF default when there is no campaign', () => {
+    const u = scan('');
+    expect(u.pathname + u.search + u.hash).toBe('/login.html?plan=premium&utm_source=homepage&utm_medium=first_scan&utm_campaign=receipt_demo#register');
+  });
+
+  it('keeps the default when the only campaign value holds an @', () => {
+    const u = scan(`?utm_source=${AT}`);
+    expect(u.searchParams.get('utm_source')).toBe('homepage');
+  });
+
+  it('guards access, so a bare window object does not throw', () => {
+    const src = FIRST_SCAN;
+    expect(src).toMatch(/typeof window\.FMPreserveAuthUtms === 'function'/);
+    expect(src.indexOf('trial.href = PREMIUM_HREF;')).toBeLessThan(src.indexOf('window.FMPreserveAuthUtms(trial)'));
+  });
+});
+
+describe('server and analytics filters drop an @ in a utm value', () => {
+  const { sanitizeAnalyticsPayload, sanitizeUrlField } = require('./lib/url-redact');
+
+  it('sanitizeAnalyticsPayload drops an @ utm value and keeps a clean one', () => {
+    const out = sanitizeAnalyticsPayload({ utm_source: 'jane@example.com', utm_campaign: 'ok' });
+    expect(JSON.stringify(out)).not.toContain('@');
+    expect(JSON.stringify(out)).not.toContain('jane');
+    expect(JSON.stringify(out)).toContain('ok');
+  });
+
+  it('a URL field drops an @ utm value', () => {
+    const out = sanitizeUrlField('https://www.fitmunch.com.au/?utm_source=jane%40example.com&utm_campaign=ok');
+    expect(out).not.toMatch(/jane|%40|@/);
+  });
+
+  it('the register attribution filter rejects @ and claim= values', () => {
+    const api = fs.readFileSync(path.join(__dirname, 'api_server.js'), 'utf8');
+    const at = api.indexOf("if (UTM_KEYS.includes(k)) {\n            const value = a[k].trim().slice(0, 80);");
+    expect(at).toBeGreaterThan(-1);
+    const line = api.slice(at, api.indexOf('\n', api.indexOf('clean[k] = value', at)));
+    expect(line).toContain("!value.includes('@')");
+    expect(line).toMatch(/\/reset=\|token=\|claim=\/i\.test\(value\)/);
+    // Run the same expression on real inputs.
+    const keep = (value) => !!value && !value.includes('?') && !value.includes('@') && !/reset=|token=|claim=/i.test(value);
+    expect(keep('jane@example.com')).toBe(false);
+    expect(keep('CLAIM=abc')).toBe(false);
+    expect(keep('drewcci')).toBe(true);
   });
 });
