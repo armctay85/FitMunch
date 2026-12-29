@@ -3071,6 +3071,15 @@ router.get('/portal/me', authMiddleware, async (req, res) => {
       _pool.query("SELECT u.name, u.email, pc.pt_id FROM pt_clients pc JOIN users u ON u.id=pc.pt_id WHERE pc.client_id=$1 AND COALESCE(pc.status,'active')='active' ORDER BY pc.joined_at DESC NULLS LAST LIMIT 1", [userId]),
     ]);
     if (!user) return res.status(401).json({ success: false, error: 'User not found.' });
+    // Coach practice name (sanitised by safePracticeName); the card falls back to the account name when empty.
+    let ptPracticeName = '';
+    if (ptRow.rows[0]) {
+      try {
+        const cs = require('./lib/coach-store');
+        const br = await cs.publicInviteBranding(ptRow.rows[0].pt_id);
+        ptPracticeName = (br && cs.safePracticeName(br.practiceName)) || '';
+      } catch (_) { ptPracticeName = ''; }
+    }
     const mealAssignment = assigned.rows.find(r => r.plan_type === 'meal');
     // An assignment still wins. The own-program read is the same user id, never another user's row.
     const workoutPlan = assigned.rows.find(r => r.plan_type === 'workout') || ownWorkout.rows[0] || null;
@@ -3090,6 +3099,7 @@ router.get('/portal/me', authMiddleware, async (req, res) => {
         const row = ptRow.rows[0];
         if (!row) return null;
         const pt = { name: row.name, email: row.email };
+        if (ptPracticeName) pt.practiceName = ptPracticeName;
         try { pt.shareRef = require('./lib/coach-referral-share').makeShareRef(String(row.pt_id)); } catch (_) { /* omit shareRef */ }
         return pt;
       })(),

@@ -94,6 +94,17 @@ describe('FM-B14 page specifics', () => {
     const changed = execSync('git diff --name-only HEAD', { cwd: __dirname }).toString().split('\n');
     const staged = execSync('git diff --name-only --cached', { cwd: __dirname }).toString().split('\n');
     const prot = /^(eqa\/|test_eqa_|public\/(login|privacy|terms|for-pts|pricing)\.html$|public\/js\/fm-track\.js$|package\.json$|vercel\.json$)/;
-    expect([...changed, ...staged].filter((f) => prot.test(f))).toEqual([]);
+    // Drew approved exactly these two edits on 30 Dec 2026 7:36am AEDT (login.html: invalid-invite
+    // warning + 320px badge; test_eqa_round_h.js: brand page green #0F7A32 pin). Each is accepted
+    // only while its content matches the approved sha256; any further edit is flagged again.
+    const crypto = require('crypto');
+    const approved = {
+      'public/login.html': 'f71b24e7dae0225afdc8ca769e37b5b2af3e7ebd79035360ee533eecb3be0fde',
+      'test_eqa_round_h.js': 'a0a3925e2b267d43ea52a27c63c761f75d940ee8cbd6f25c6f8fbb8ad2421e94',
+    };
+    const sha = (f) => crypto.createHash('sha256').update(require('fs').readFileSync(require('path').join(__dirname, f))).digest('hex');
+    const flagged = [...changed, ...staged].filter((f) => prot.test(f))
+      .filter((f) => !(approved[f] && sha(f) === approved[f]));
+    expect(flagged).toEqual([]);
   });
 });
