@@ -116,7 +116,10 @@
  .invite-brand { display: flex; flex-direction: column; align-items: center; gap: 10px; margin: -8px 0 22px; text-align: center; }
  .invite-brand[hidden], .invite-brand-logo[hidden] { display: none; }
  .invite-brand-logo { width: 56px; height: 56px; object-fit: contain; border-radius: 8px; background: #fff; }
- .invite-brand-pill { max-width: 100%; padding: 8px 14px; border: 1px solid var(--border); border-radius: 999px; font-size: .88rem; font-weight: 600; color: var(--text); overflow-wrap: anywhere; line-height: 1.35; }
+  .invite-brand-pill { max-width: 100%; min-width: 0; box-sizing: border-box; padding: 8px 14px; border: 1px solid var(--border); border-radius: 999px; font-size: .88rem; font-weight: 600; color: var(--text); line-height: 1.35; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+ .invite-brand-pill span { display: block; overflow: hidden; text-overflow: ellipsis; }
+ .invite-warn { background: #2b2108; border: 1px solid #a16207; color: #fde68a; padding: 10px 14px; border-radius: 4px; font-size: 0.82rem; line-height: 1.45; margin: -8px 0 18px; overflow-wrap: anywhere; }
+ .invite-warn[hidden] { display: none; }
 
  .tabs {
  display: flex; background: #0a1610; border-radius: 4px;
@@ -297,6 +300,8 @@ input{border-radius:12px;min-height:48px}
  <img id="invite-brand-logo" class="invite-brand-logo" alt="" width="56" height="56" hidden/>
  <div id="invite-brand-pill" class="invite-brand-pill"><span id="invite-brand-text"></span></div>
  </div>
+
+ <div id="invite-warn" class="invite-warn" role="alert" hidden>This invite link is invalid or has expired. You can still sign up normally.</div>
 
  <div id="premium-intent" style="margin-bottom:18px;padding:12px 14px;border:1px solid rgba(31,157,74,.35);background:rgba(31,157,74,.1);border-radius:4px">
  <div style="font-family:'Bricolage Grotesque','Bricolage Grotesque Fallback',system-ui,sans-serif;font-size:.78rem;font-weight:700;color:var(--green);letter-spacing:.04em;text-transform:uppercase;margin-bottom:4px">Premium trial</div>
@@ -1142,7 +1147,15 @@ input{border-radius:12px;min-height:48px}
  if (!token || token.length > 200) return;
  const startHash = window.location.hash || ''; // the verify fragment is stripped before the lookup returns
  fetch('/api/clients/invite/' + encodeURIComponent(token))
- .then(function (r) { return r.ok ? r.json() : null; })
+ .then(function (r) {
+ if (r.status === 404) {
+  return r.json().catch(function () { return null; }).then(function (j) {
+  if (j && j.valid === false) document.getElementById('invite-warn').hidden = false;
+  return null;
+  });
+ }
+ return r.ok ? r.json() : null;
+ })
  .then(function (j) {
  if (!j || j.valid !== true) return;
  const b = j.branding && typeof j.branding === 'object' ? j.branding : null;
@@ -1151,6 +1164,7 @@ input{border-radius:12px;min-height:48px}
  const wrap = document.getElementById('invite-brand');
  const pill = document.getElementById('invite-brand-pill');
  document.getElementById('invite-brand-text').textContent = 'Invited by ' + name.slice(0, 80);
+ pill.title = 'Invited by ' + name.slice(0, 80);
  if (b && typeof b.accent === 'string' && /^#([0-9a-fA-F]{3}|[0-9a-fA-F]{6})$/.test(b.accent)) {
   pill.style.borderColor = b.accent;
   pill.style.borderWidth = '2px';

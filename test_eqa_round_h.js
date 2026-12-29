@@ -17,7 +17,7 @@ const path = require('path');
 const crypto = require('crypto');
 const PUB = path.join(__dirname, 'public');
 const read = (f) => fs.readFileSync(path.join(PUB, f), 'utf8');
-const BRAND_NORM_SHA = 'b4548f83b14fba52b6f328c7143e636204ce8eadf507b91911b784a1b84a3c77';
+const BRAND_NORM_SHA = '35393257f16297cae4682a422ee152a21c54e9ff477496ffc1718f893f7c1a00';
 const OLD_V = '6ae150199ccb';
 const imgSrcs = (html) => [...html.matchAll(/<img\b[^>]*\bsrc="([^"]+)"/g)].map((m) => m[1]);
 function rules(css, sel) {

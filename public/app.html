@@ -4684,8 +4684,8 @@ function progressCardCoachShareRef() {
 
 function progressCardCoachName() {
  const pt = S && ((S.portalData && S.portalData.pt) || S.progressPt);
- const n = pt && typeof pt.name === 'string' ? pt.name.replace(/\s+/g, ' ').trim() : '';
- return n;
+ const clean = (v) => (typeof v === 'string' ? v.replace(/\s+/g, ' ').trim() : '');
+ return clean(pt && pt.practiceName) || clean(pt && pt.name);
 }
 
 async function downloadProgressCard() {

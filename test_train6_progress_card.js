@@ -139,3 +139,16 @@ describe('POST /api/progress/log auth', () => {
     expect(html).not.toContain("localStorage.getItem('token')");
   });
 });
+
+describe('progress card coach credit uses practice name', () => {
+  it('shows the practice name when the coach has one', async () => {
+    const { texts } = await drawCard({ user: { name: 'Jo' }, portalData: { recentMeals: [], pt: { name: 'Alex Trainer', practiceName: 'Alex Strength Studio' } } });
+    expect(texts.map((x) => x.t)).toContain('Coached by Alex Strength Studio');
+  });
+  it('falls back to the coach account name when no practice name is set', async () => {
+    for (const pt of [{ name: 'Alex Trainer' }, { name: 'Alex Trainer', practiceName: '  ' }]) {
+      const { texts } = await drawCard({ user: { name: 'Jo' }, portalData: { recentMeals: [], pt } });
+      expect(texts.map((x) => x.t)).toContain('Coached by Alex Trainer');
+    }
+  });
+});
