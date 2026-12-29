@@ -217,7 +217,7 @@
     '<div><label for="coach-logo">Logo</label><input id="coach-logo" type="file" accept="image/png,image/jpeg"/>',
     '<img id="coach-logo-preview" class="logo-preview" alt="" hidden/></div>',
     '<button type="submit" class="secondary" id="coach-save-brand">Save branding</button></form>',
-    '<p class="note" id="coach-brand-status" role="status" hidden></p>',
+    '<p class="note" id="coach-brand-status" aria-live="polite" hidden></p>',
     '<section id="coach-result" hidden>',
     '<div class="card"><div class="status" id="coach-status">Draft</div>',
     '<p class="note" id="coach-applied-result" hidden></p>',
