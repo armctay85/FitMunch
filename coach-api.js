@@ -101,7 +101,7 @@ async function requirePt(req, res, next) {
 }
 
 function cleanName(value) {
-  return String(value || '').replace(/[\u0000-\u001f]/g, '').trim().slice(0, 80);
+  return store.safePracticeName(String(value || '')) || '';
 }
 
 function cleanAccent(value) {

@@ -4738,7 +4738,7 @@ async function downloadProgressCard() {
  ctx.fillStyle='rgba(255,255,255,.5)';ctx.font='500 34px system-ui';
  ctx.fillText(name+"'s Journey · fitmunch.com.au",540,910);
  ctx.fillStyle='rgba(255,255,255,.25)';ctx.font='26px system-ui';
- ctx.fillText('#FitMunch #Transformation #FitnessAustralia',540,952);
+ ctx.fillText('#FitMunch #Transformation #FitnessAustralia',540,946);
 
  // Coach credit, only when the client is linked to a coach (S.portalData may not be loaded).
  const coachName = progressCardCoachName();
@@ -4755,7 +4755,7 @@ async function downloadProgressCard() {
  while (base.length > 14 && ctx.measureText(base.replace(/\s+$/, '') + '...').width > 920) base = base.slice(0, -1);
  shown = base.replace(/\s+$/, '') + '...';
  }
- ctx.fillText(shown, 540, 992);
+ ctx.fillText(shown, 540, 986);
  // Referral footer: plain text, two lines when signed. utm_source=referral is never
  // dropped; the long signed query sits on its own line and shrinks to fit.
  const shareRef = progressCardCoachShareRef();
@@ -4768,10 +4768,10 @@ async function downloadProgressCard() {
  while (sz > min && ctx.measureText(txt).width > 960) { sz -= 1; ctx.font = sz + 'px system-ui'; }
  };
  if (shareRef) {
- fitLine(refHead, 26, 18);
- ctx.fillText(refHead, 540, 1020);
+ fitLine(refHead, 24, 16);
+ ctx.fillText(refHead, 540, 1022);
  }
- fitLine(refShown, shareRef ? 22 : 28, 14);
+ fitLine(refShown, shareRef ? 20 : 28, 14);
  ctx.fillText(refShown, 540, 1044);
  }
 

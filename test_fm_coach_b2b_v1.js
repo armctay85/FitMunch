@@ -220,6 +220,17 @@ describe('4. progress card render with a real signed ref', () => {
     texts.forEach((x) => expect(x.w).toBeLessThanOrEqual(1080));
   });
 
+  it('leaves at least 8px between the Coached by line and the footer, footer stays two lines', async () => {
+    const texts = await render({ portalData: { pt: { name: 'Sam Trainer', shareRef: signed() } } }, [81, 78]);
+    const coached = texts.find((x) => x.t.indexOf('Coached by') === 0);
+    const footer = texts.filter((x) => x.y > coached.y);
+    expect(footer).toHaveLength(2);
+    // Footer ascender top minus Coached by descender bottom.
+    const gap = (footer[0].y - footer[0].size * 0.8) - (coached.y + coached.size * 0.25);
+    expect(gap).toBeGreaterThanOrEqual(8);
+    expect(footer.map((x) => x.t).join('')).toContain('utm_source=referral');
+  });
+
   it('keeps utm_source=referral for a linked coach with no ref, and omits it when unlinked', async () => {
     const linked = await render({ portalData: { pt: { name: 'Sam Trainer' } } }, [81, 78]);
     expect(linked.map((x) => x.t).join('')).toContain('?utm_source=referral');
@@ -272,6 +283,24 @@ describe('5. coach invite gate and name hygiene', () => {
     const ok = await request(app).post('/api/clients/invite').set('Authorization', 'Bearer ' + token).send({});
     expect(ok.status).toBe(200);
     expect(ok.body.success).toBe(true);
+  });
+
+  it('stores a stripped practice name on branding save', async () => {
+    const jwt = require('jsonwebtoken');
+    const token = jwt.sign({ userId: PT, email: 'pt@example.com', name: 'Sam', role: 'pt' }, process.env.JWT_SECRET);
+    const saved = [];
+    Pool.prototype.query.mockImplementation(async (arg, params = []) => {
+      const sql = String(arg && arg.text ? arg.text : arg);
+      if (/SELECT role FROM users/i.test(sql)) return { rows: [{ role: 'pt' }] };
+      if (/INSERT INTO coach_branding/i.test(sql)) saved.push(params[1]);
+      return { rows: [], rowCount: 1 };
+    });
+    const res = await request(app).put('/api/coach/branding').set('Authorization', 'Bearer ' + token)
+      .send({ practiceName: '<b>Studio</b> One<script>alert(1)</script>', accent: '#1f9d4a' });
+    expect(res.status).toBe(200);
+    expect(res.body.branding.practiceName).toBe('Studio Onealert(1)');
+    expect(saved).toEqual(['Studio Onealert(1)']);
+    expect(JSON.stringify(res.body)).not.toMatch(/[<>]/);
   });
 
   it('safePracticeName strips tags', () => {
