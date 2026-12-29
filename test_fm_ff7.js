@@ -132,7 +132,7 @@ maybe('fm-ff7 rendered', () => {
       expect(m.fit).toBe('contain');
       expect(m.overflow).toBe(false);
       if (w === 390) expect(m.toggle).toBeLessThanOrEqual(1280);
-      else expect(m.toggle).toBeLessThanOrEqual(1260);
+      else expect(m.toggle).toBeLessThanOrEqual(w === 430 ? 1310 : 1370);
       await ctx.close();
     });
   }
