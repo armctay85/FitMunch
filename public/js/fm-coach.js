@@ -211,18 +211,19 @@
     '<input id="coach-household" type="number" min="1" max="8" value="1" inputmode="numeric"/></div></div>',
     '<button type="submit" id="coach-generate">Generate 7-day plan</button>',
     '</form>',
+    '<form class="card stack" id="coach-brand" hidden><h2>Branding</h2>',
+    '<div><label for="coach-practice">Practice name</label><input id="coach-practice" type="text" maxlength="80" placeholder="Practice name"/></div>',
+    '<div><label for="coach-accent">Accent colour</label><input id="coach-accent" type="color" value="#1f9d4a"/></div>',
+    '<div><label for="coach-logo">Logo</label><input id="coach-logo" type="file" accept="image/png,image/jpeg"/>',
+    '<img id="coach-logo-preview" class="logo-preview" alt="" hidden/></div>',
+    '<button type="submit" class="secondary" id="coach-save-brand">Save branding</button></form>',
+    '<p class="note" id="coach-brand-status" role="status" hidden></p>',
     '<section id="coach-result" hidden>',
     '<div class="card"><div class="status" id="coach-status">Draft</div>',
     '<p class="note" id="coach-applied-result" hidden></p>',
     '<p class="adherence" id="coach-adherence"></p><div id="coach-days"></div></div>',
     '<div class="card"><h2 id="coach-store-heading">Draft list</h2><div id="coach-list"></div>',
     '<p class="note" id="coach-price-note"></p></div>',
-    '<form class="card stack" id="coach-brand"><h2>Branding</h2>',
-    '<div><label for="coach-practice">Practice name</label><input id="coach-practice" type="text" maxlength="80" placeholder="Practice name"/></div>',
-    '<div><label for="coach-accent">Accent colour</label><input id="coach-accent" type="color" value="#1f9d4a"/></div>',
-    '<div><label for="coach-logo">Logo</label><input id="coach-logo" type="file" accept="image/png,image/jpeg"/>',
-    '<img id="coach-logo-preview" class="logo-preview" alt="" hidden/></div>',
-    '<button type="submit" class="secondary" id="coach-save-brand">Save branding</button></form>',
     '<div class="card stack"><button type="button" id="coach-send">Send plan</button>',
     '<p class="share-link" id="coach-share" hidden></p>',
     '<button type="button" class="secondary" id="coach-refresh">Refresh status</button></div>',
@@ -296,6 +297,7 @@
       renderGate(gate.gate);
       showLoading(false);
       $('coach-form').hidden = false;
+      $('coach-brand').hidden = false;
     } catch (err) {
       showLoading(false);
       state.token = '';
@@ -420,6 +422,9 @@
     showError('');
     try {
       await saveBranding();
+      const note = $('coach-brand-status');
+      note.textContent = 'Branding saved.';
+      note.hidden = false;
     } catch (err) {
       showError(err.message);
     }
