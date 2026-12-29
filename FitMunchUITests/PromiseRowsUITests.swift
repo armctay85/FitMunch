@@ -184,6 +184,25 @@ final class PromiseRowsUITests: XCTestCase {
         // No purchase is made. The app is terminated when the test ends.
     }
 
+    // MARK: - FM-64 sandbox purchase (TODO)
+
+    /// TODO(FM-64): sandbox purchase check. Skipped unless FM_SANDBOX_EMAIL and
+    /// FM_SANDBOX_PASSWORD are set (workflow passes them as TEST_RUNNER_ env vars).
+    /// Needs a run WITHOUT the local StoreKit catalog (scheme with no storeKitConfiguration,
+    /// and without -UseLocalStoreKit) so the purchase sheet is the real sandbox one.
+    /// Values must never be printed, attached or logged.
+    func testFM64SandboxPurchaseTODO() throws {
+        let env = ProcessInfo.processInfo.environment
+        let email = env["FM_SANDBOX_EMAIL"] ?? ""
+        let password = env["FM_SANDBOX_PASSWORD"] ?? ""
+        try XCTSkipIf(email.isEmpty || password.isEmpty, "FM_SANDBOX_EMAIL / FM_SANDBOX_PASSWORD not set")
+        // TODO: launch app (no -UseLocalStoreKit), open paywall, tap paywall-subscribe,
+        // sign in to the sandbox account in the system purchase sheet when prompted
+        // (springboard / com.apple.AuthKitUIService), confirm, then assert the Premium state.
+        // Never log `email` or `password`.
+        throw XCTSkip("FM-64 sandbox purchase flow not implemented yet")
+    }
+
     // MARK: - Onboarding and sign-in
 
     /// Walks onboarding only if the welcome screen is actually showing.

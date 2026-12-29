@@ -1,5 +1,6 @@
 import Foundation
 import Security
+import os
 
 /// Minimal Keychain wrapper for the FitMunch session token.
 enum KeychainStore {
@@ -37,11 +38,21 @@ enum KeychainStore {
         var query = baseQuery(account: account)
         let status = SecItemCopyMatching(query as CFDictionary, nil)
         if status == errSecSuccess {
-            SecItemUpdate(query as CFDictionary, [kSecValueData as String: data] as CFDictionary)
+            let updated = SecItemUpdate(query as CFDictionary, [kSecValueData as String: data] as CFDictionary)
+            logWrite("update", updated)
         } else {
             query[kSecValueData as String] = data
-            SecItemAdd(query as CFDictionary, nil)
+            let added = SecItemAdd(query as CFDictionary, nil)
+            logWrite("add", added)
         }
+    }
+
+    /// Diagnostic only: logs the OSStatus code, never the value written.
+    private static func logWrite(_ op: String, _ status: OSStatus) {
+        #if DEBUG
+        Logger(subsystem: "au.com.fitmunch.ios", category: "diag")
+            .notice("KEYCHAIN_WRITE op=\(op, privacy: .public) status=\(status, privacy: .public)")
+        #endif
     }
 
     private static func delete(account: String) {

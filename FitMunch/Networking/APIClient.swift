@@ -1,4 +1,5 @@
 import Foundation
+import os
 
 /// Errors surfaced by the FitMunch API layer.
 enum APIError: LocalizedError {
@@ -50,6 +51,13 @@ enum APIClient {
             throw APIError.network(error.localizedDescription)
         }
 
+        #if DEBUG
+        if let http = response as? HTTPURLResponse {
+            // Diagnostic only: path, status and whether a Bearer header was sent. No token.
+            Logger(subsystem: "au.com.fitmunch.ios", category: "diag")
+                .notice("API_RESPONSE path=\(path, privacy: .public) status=\(http.statusCode, privacy: .public) hadAuthHeader=\(req.value(forHTTPHeaderField: "Authorization") != nil, privacy: .public)")
+        }
+        #endif
         if let http = response as? HTTPURLResponse, http.statusCode == 401 {
             // Login and register are unauthenticated. A 401 there is a rejected
             // credential, and the server already sends the sentence to show.

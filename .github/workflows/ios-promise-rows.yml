@@ -107,6 +107,11 @@ jobs:
           xcrun simctl addmedia "$SIM_UDID" scripts/fixtures/sample-receipt.png
 
       - name: Run PromiseRowsUITests
+        env:
+          # TEST_RUNNER_ prefix: xcodebuild strips it and passes the rest to the
+          # UI test runner process. Values are repo secrets, masked in logs.
+          TEST_RUNNER_FM_SANDBOX_EMAIL: ${{ secrets.FM_SANDBOX_EMAIL }}
+          TEST_RUNNER_FM_SANDBOX_PASSWORD: ${{ secrets.FM_SANDBOX_PASSWORD }}
         run: |
           set -euo pipefail
           rm -rf /tmp/fitmunch-promise-rows
@@ -125,9 +130,6 @@ jobs:
             -default-test-execution-time-allowance 600 \
             -maximum-test-execution-time-allowance 600 \
             -resultBundlePath artifacts/promise-rows/PromiseRows.xcresult \
-            CODE_SIGNING_ALLOWED=NO \
-            CODE_SIGNING_REQUIRED=NO \
-            CODE_SIGN_IDENTITY=- \
             | tee artifacts/promise-rows/xcodebuild.log
           rc=${PIPESTATUS[0]}
           set -e
@@ -136,6 +138,11 @@ jobs:
             cp -R /tmp/fitmunch-promise-rows/. artifacts/promise-rows/screens/ || true
           fi
           grep -E 'PROMISE_ROWS' artifacts/promise-rows/xcodebuild.log || true
+          # Diagnostics: Keychain write status and API response status (no tokens).
+          xcrun simctl spawn "$SIM_UDID" log show --last 90m --info \
+            --predicate 'subsystem == "au.com.fitmunch.ios" AND category == "diag"' \
+            2>/dev/null | grep -E 'KEYCHAIN_WRITE|API_RESPONSE' \
+            | tee artifacts/promise-rows/app-diag.log || true
           echo "xcodebuild exit=$rc"
           exit "$rc"
 
