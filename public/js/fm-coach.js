@@ -394,6 +394,10 @@
         logoDataUrl: state.logoDataUrl,
       }),
     });
+    // Show what was stored (sanitised), not what was typed.
+    if (data.branding && typeof data.branding.practiceName === 'string') {
+      $('coach-practice').value = data.branding.practiceName;
+    }
     return data.branding;
   }
 

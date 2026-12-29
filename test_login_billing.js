@@ -11,7 +11,7 @@ const app = require('./server');
 // plus the Bolt-On 2 polish: a valid ?invite= opens the Create Account tab,
 // plus PR #309: optional unticked SIGNUP_CONSENT_LABEL email-consent checkbox on signup.
 // The card-update page is a separate file, so this one stays pinned to that.
-const MAIN_LOGIN_SHA = 'f71b24e7dae0225afdc8ca769e37b5b2af3e7ebd79035360ee533eecb3be0fde';
+const MAIN_LOGIN_SHA = '84e859c6108945cd0c1ba9780eaf110251cc3aa520cfd6d7140529aa1b9484a3';
 
 function sha256(buf) {
   return crypto.createHash('sha256').update(buf).digest('hex');

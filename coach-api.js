@@ -17,6 +17,7 @@ const {
 const { mapSavedProfile, presentClient, unionFlags } = require('./lib/coach-saved-flags');
 const { buildCoachPdf } = require('./lib/coach-pdf');
 const { renderSharePage, renderMissing } = require('./lib/coach-share');
+const { readCoachBilling, evaluateCoachInviteGate } = require('./lib/fitmunch-coach-billing');
 
 const api = express.Router();
 const pages = express.Router();
@@ -211,6 +212,18 @@ api.get('/branding', requirePt, async (req, res) => {
 api.put('/branding', requirePt, async (req, res) => {
   try {
     const body = req.body || {};
+    if (!req.user.preview) {
+      const billing = readCoachBilling(await store.getUserSettings(req.user.userId));
+      const tierGate = evaluateCoachInviteGate({ coachPlan: billing.plan, coachTier: billing.tier });
+      if (!tierGate.allowed) {
+        return res.status(402).json({
+          success: false,
+          error: 'Your Coach plan is not active, so branding changes are paused. Renew your plan to edit your practice name, colour or logo.',
+          code: tierGate.code,
+          renewUrl: tierGate.renewUrl,
+        });
+      }
+    }
     const logo = parseLogo(body.logoDataUrl);
     const branding = await store.saveBranding(req.user.userId, {
       practiceName: cleanName(body.practiceName),

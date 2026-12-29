@@ -4127,7 +4127,7 @@ async function loadPortalHome() {
    renderGoalTargets();
   }
   if (r.pt) {
-   document.getElementById('portal-pt-name').textContent = 'Managed by ' + r.pt.name;
+   document.getElementById('portal-pt-name').textContent = 'Managed by ' + ((typeof r.pt.practiceName === 'string' && r.pt.practiceName.trim()) || r.pt.name);
   } else {
    document.getElementById('portal-pt-name').textContent = 'Track meals, scan receipts, hit your macros.';
   }

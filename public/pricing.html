@@ -146,11 +146,12 @@ html,body{max-width:100%;overflow-x:hidden}
   .pr-hero h1{margin-bottom:10px}
   .pr-hero .hero-shot{margin-top:0}
   .pr-hero .hero-food{width:44%}
-  .pr-hero .hero-app{margin-top:-40%;width:min(100%,220px);max-height:260px}
+  .pr-hero .hero-app{margin-top:-40%;width:min(100%,220px);height:auto;max-height:none;aspect-ratio:1122/1617;object-fit:contain}
   .pr-hero .hero-shot figcaption{margin-top:6px}
 }
 @media(max-width:380px){
   .pr-hero{padding-top:132px}
+  .pr-hero .hero-app{width:min(100%,190px)}
 }
 
 .plans{display:grid;grid-template-columns:repeat(3,1fr);gap:0;border:1px solid var(--line);background:var(--paper);border-radius:18px;overflow:hidden}
