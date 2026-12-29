@@ -222,6 +222,7 @@ module.exports = {
     '**/test_fm_grocery_tool_v1.js',
     '**/test_fm_b14_impressions_refresh.js',
     '**/test_fm_coach_b2b_v1.js',
+    '**/test_portal_me_practice_name.js',
   ],
   testPathIgnorePatterns: ['/node_modules/', '/dist/'],
   collectCoverage: true,
