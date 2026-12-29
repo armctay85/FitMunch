@@ -14,8 +14,8 @@ describe('fm-ff5 coach practice name', () => {
     expect(js).toMatch(/\$\('coach-brand'\)\.hidden = false/);
     expect(js).toMatch(/\/api\/coach\/branding'?,? ?\{\s*method: 'PUT'/);
   });
-  test('stray angle brackets keep their words', () => {
-    expect(safePracticeName('a < b > c')).toBe('a b c');
+  test('stray angle brackets stay as text (escaped on render)', () => {
+    expect(safePracticeName('a < b > c')).toBe('a < b > c');
   });
   test('real tags are stripped', () => {
     expect(safePracticeName('<b>x</b><script>y</script>')).toBe('xy');

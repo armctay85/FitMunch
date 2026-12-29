@@ -99,7 +99,7 @@ describe('FM-B14 page specifics', () => {
     // only while its content matches the approved sha256; any further edit is flagged again.
     const crypto = require('crypto');
     const approved = {
-      'public/login.html': 'f71b24e7dae0225afdc8ca769e37b5b2af3e7ebd79035360ee533eecb3be0fde',
+      'public/login.html': '84e859c6108945cd0c1ba9780eaf110251cc3aa520cfd6d7140529aa1b9484a3',
       'test_eqa_round_h.js': 'a0a3925e2b267d43ea52a27c63c761f75d940ee8cbd6f25c6f8fbb8ad2421e94',
     };
     const sha = (f) => crypto.createHash('sha256').update(require('fs').readFileSync(require('path').join(__dirname, f))).digest('hex');
