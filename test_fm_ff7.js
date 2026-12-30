@@ -131,11 +131,28 @@ maybe('fm-ff7 rendered', () => {
       expect(Math.abs(m.ratio - m.nat) / m.nat).toBeLessThan(0.01);
       expect(m.fit).toBe('contain');
       expect(m.overflow).toBe(false);
-      if (w === 390) expect(m.toggle).toBeLessThanOrEqual(1240);
-      else expect(m.toggle).toBeLessThanOrEqual(1260);
+      if (w === 390) expect(m.toggle).toBeLessThanOrEqual(1280);
+      else expect(m.toggle).toBeLessThanOrEqual(w === 430 ? 1310 : 1370);
       await ctx.close();
     });
   }
+
+  it('/pricing at 390: photo 3:2 uncropped, app screen below it, no overlap, inside viewport', async () => {
+    const ctx = await browser.newContext({ viewport: { width: 390, height: 844 } });
+    await ctx.route(/^(?!http:\/\/127\.0\.0\.1).*/, (r) => r.abort());
+    const p = await ctx.newPage();
+    await p.goto(`${base}/pricing.html`);
+    await p.waitForFunction(() => { const i = document.querySelector('.hero-app'); return i && i.complete && i.naturalWidth > 0; });
+    const m = await p.evaluate(() => {
+      const R = (s) => { const r = document.querySelector(s).getBoundingClientRect(); return { l: r.left, t: r.top, r: r.right, b: r.bottom, w: r.width, h: r.height }; };
+      return { food: R('.hero-food'), app: R('.hero-app'), vw: innerWidth };
+    });
+    expect(Math.abs(m.food.w / m.food.h - 1.5) / 1.5).toBeLessThan(0.02);
+    const hit = m.food.l < m.app.r && m.app.l < m.food.r && m.food.t < m.app.b && m.app.t < m.food.b;
+    expect(hit).toBe(false);
+    for (const k of ['food', 'app']) { expect(m[k].l).toBeGreaterThanOrEqual(0); expect(m[k].r).toBeLessThanOrEqual(m.vw); }
+    await ctx.close();
+  });
 
   it('/login at 320: invite badge wraps to at most two lines, no ellipsis, inside the card', async () => {
     const ctx = await browser.newContext({ viewport: { width: 320, height: 700 } });

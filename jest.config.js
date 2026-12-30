@@ -14,6 +14,7 @@ module.exports = {
     '**/test_fm_ff5.js',
     '**/test_fm_ff7.js',
     '**/test_fm01_r5_jobs_pg.js',
+    '**/test_fm_audit_copy_1230.js',
     '**/test_fm_conv_ux_1229.js',
     '**/test_onboarding_billing_state.js',
     '**/test_item_name_case.js',
