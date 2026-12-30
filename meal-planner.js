@@ -13,6 +13,7 @@ const { sendApiError } = require('./lib/public-error');
 const planEngine = require('./lib/meal-plan-engine');
 const mealSafety = require('./lib/meal-safety');
 const dietGuard = require('./lib/diet-guard');
+const mealJob = require('./lib/meal-plan-job');
 const { shoppingAisle } = require('./lib/grocery-aisle');
 const router  = express.Router();
 
@@ -259,6 +260,16 @@ function safeSwaps(plan, input) {
   return { ...plan, days: plan.days.map((d) => ({ ...d, meals: Object.fromEntries(Object.entries(d.meals).map(([k, m]) => [k, Array.isArray(m.swaps) ? { ...m, swaps: m.swaps.filter((x) => !mealSafety.mealProblems(x, excluded, terms)) } : m])) })) };
 }
 
+// True when AI weeks may not be shown: a saved filter or allergy exists, or the profile cannot be read.
+async function blocksAi(userId) {
+  try {
+    const profile = await require('./server/storage.js').getProfile(userId);
+    const saved = dietGuard.savedFilters(profile);
+    if (saved === null || saved.length) return true;
+    return mealSafety.profileFilters(profile).allergies.length > 0;
+  } catch (_) { return !!process.env.DATABASE_URL; }
+}
+
 router.post('/generate', requireAuth, async (req, res) => {
   const parsed = planInput(req.body);
   if (parsed.error) return res.status(400).json({ success: false, error: parsed.error });
@@ -313,6 +324,7 @@ router.post('/generate', requireAuth, async (req, res) => {
     if (profileRead) await rememberFilters(req.user.userId, input.dietary);
     return filteredPlan(dietGuard.combineFilters(profile, input.dietary), !!(stored && stored.pastBudget));
   }
+  let job = null; let jobTier = 'free';
   try {
     let gate = null;
     const hasAi = aiClient.hasProvider();
@@ -348,7 +360,42 @@ router.post('/generate', requireAuth, async (req, res) => {
       saved = null;
     }
     if (saved === null || saved.length) return await filteredPlan(saved || [], !!(stored && stored.pastBudget));
-    if (hasAi) {
+    if (hasAi && mealJob.enabled()) {
+      // Job path (FM_MEAL_JOBS): read the shared allowance, take the one live slot, charge only on delivery.
+      jobTier = await userTier(req.user.userId);
+      const snap = await aiUsage.allowanceSnapshot(String(req.user.userId), jobTier);
+      if (snap.unavailable) {
+        res.set('Retry-After', '3');
+        return res.status(503).json({ success: false, error: "We couldn't check your AI usage. Please try again." });
+      }
+      if (snap.smoke && snap.remaining === 0) {
+        return res.status(429).json({ success: false, upgrade: false, limit: snap.limit, used: snap.used, error: 'Smoke account daily AI cap reached.' });
+      }
+      if (!snap.smoke && snap.remaining === 0) {
+        return res.status(429).json({
+          success: false, upgrade: true, limit: snap.limit, used: snap.used,
+          error: `You've used all ${snap.limit} free AI actions this month. Upgrade for unlimited plans.`,
+        });
+      }
+      const basic = () => builtPlan(input, dietGuard.combineFilters(profile, input.dietary), !!(stored && stored.pastBudget));
+      let began;
+      try { began = await mealJob.start(req.user.userId, req.body && req.body.requestKey); } catch (_) {
+        // Store down: the basic week, no job, no provider call, no charge.
+        return res.json({ success: true, plan: basic(), source: 'builder', notice: BUILDER_NOTICE });
+      }
+      if (!began.created) {
+        const j = began.job;
+        if (j.status === 'delivered' && began.replay && j.plan && !(await blocksAi(req.user.userId))) {
+          return res.json({ success: true, plan: j.plan, source: 'ai', provider: j.provider || undefined, job: mealJob.publicJob(j, { replay: true }), remaining: snap.remaining === undefined ? undefined : snap.remaining });
+        }
+        if (j.status === 'pending') {
+          return res.json({ success: true, plan: basic(), source: 'builder', job: { id: j.id, status: 'pending', reused: true }, remaining: snap.remaining });
+        }
+        return res.json({ success: true, plan: basic(), source: 'builder', notice: BUILDER_NOTICE, job: { id: j.id, status: j.status } });
+      }
+      job = began.job;
+      gate = { job: true, remaining: snap.remaining };
+    } else if (hasAi) {
       // Free-tier gating — plan generation is a heavyweight AI call.
       const tier = await userTier(req.user.userId);
       gate = await aiUsage.checkAndConsume({ userId: String(req.user.userId), tier, feature: 'meal_plan' });
@@ -410,6 +457,31 @@ router.post('/generate', requireAuth, async (req, res) => {
 
     let remaining = gate ? gate.remaining : undefined;
     let served = result.plan;
+    if (job) {
+      // Charge exactly once, in the delivery transaction. A builder week, a changed profile, an expired
+      // job, a used-up cap or any store error all give the basic week and take no credit.
+      let delivered = null;
+      if (result.source !== 'builder' && !(await blocksAi(req.user.userId))) {
+        try {
+          const safe = safePlan(served, input);
+          const d = await mealJob.deliver({ jobId: job.id, userId: req.user.userId, tier: jobTier, plan: safe, provider: responseProvider(result) });
+          if (d.outcome === 'delivered') { delivered = { plan: safe, remaining: d.remaining }; }
+        } catch (e) { console.error('[meal-planner] delivery failed, serving basic week:', e && e.message); }
+      }
+      if (!delivered) {
+        try { await mealJob.finishBuilder(job.id); } catch (_) { /* the deadline closes it */ }
+        return res.json({
+          success: true, plan: builtPlan(input, dietGuard.combineFilters(profile, input.dietary), !!(stored && stored.pastBudget)),
+          source: 'builder', notice: BUILDER_NOTICE, job: { id: job.id, status: 'done_builder' }, remaining: gate.remaining,
+        });
+      }
+      res.locals.aiAnswered = true;
+      return res.json({
+        success: true, plan: delivered.plan, source: result.source, provider: responseProvider(result),
+        remaining: delivered.remaining === null ? undefined : delivered.remaining,
+        job: { id: job.id, status: 'delivered', deliveredNow: true },
+      });
+    }
     if (result.source === 'builder') {
       // No AI plan was used, so the user keeps their AI credit. Attach swaps on this fallback week.
       if (gate && await aiUsage.refundAiCall(gate, { userId: String(req.user.userId), feature: 'meal_plan' }) && typeof remaining === 'number') remaining += 1;
@@ -429,6 +501,7 @@ router.post('/generate', requireAuth, async (req, res) => {
   } catch (err) {
     // Last resort: never leave the user with a 500 for a plan. Give the credit back first.
     const spent = res.locals && res.locals.mealPlanGate;
+    if (job) { try { await mealJob.finishBuilder(job.id); } catch (_) { /* deadline closes it */ } }
     if (spent) await aiUsage.refundAiCall(spent, { userId: String(req.user.userId), feature: 'meal_plan' });
     try {
       console.error('[meal-planner] generate failed, serving built plan:', err && err.message);
@@ -437,6 +510,33 @@ router.post('/generate', requireAuth, async (req, res) => {
     } catch (_) {
       return res.status(503).json({ success: false, error: "We couldn't build your plan right now. Please try again in a minute." });
     }
+  }
+});
+
+// -- AI week jobs (FM_MEAL_JOBS) --
+// The server decides which job is current. The app shows it or nothing.
+async function currentJobHandler(req, res) {
+  if (!mealJob.enabled()) return res.json({ success: true, current: false, jobs: false });
+  try {
+    let j = await mealJob.current(req.user.userId);
+    if (j && j.status === 'delivered' && await blocksAi(req.user.userId)) { await mealJob.retire(req.user.userId); j = null; }
+    if (!j) return res.json({ success: true, current: false, jobs: true });
+    return res.json({ success: true, current: true, jobs: true, job: mealJob.publicJob(j) });
+  } catch (_) {
+    return res.status(503).json({ success: false, error: "We couldn't check your plan just now. Please try again." });
+  }
+}
+router.get('/jobs/current', requireAuth, currentJobHandler);
+router.get('/jobs', requireAuth, currentJobHandler);
+router.get('/jobs/active', requireAuth, currentJobHandler);
+router.get('/jobs/latest', requireAuth, currentJobHandler);
+router.post('/jobs/:id/ack', requireAuth, async (req, res) => {
+  try {
+    const ok = await mealJob.ack(req.user.userId, req.params.id);
+    if (!ok) return res.status(404).json({ success: false, error: 'Not found' });
+    return res.json({ success: true });
+  } catch (_) {
+    return res.status(503).json({ success: false, error: 'Please try again.' });
   }
 });
 

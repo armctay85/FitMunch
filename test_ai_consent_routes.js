@@ -118,7 +118,7 @@ describe('POST /api/receipt/first-scan (no account) consent', () => {
     const html = fs.readFileSync('public/index.html', 'utf8');
     expect(js).toContain("fd.append('aiConsent', 'true')");
     expect(html).toMatch(/data-fs-scan>Allow and scan</);
-    expect(html).toContain('Your receipt photo is sent to an AI provider (xAI or OpenAI) to read the items, then discarded.');
+    expect(html).toContain('Your receipt photo is sent to an AI provider to read the items, then discarded.');
   });
 });
 
