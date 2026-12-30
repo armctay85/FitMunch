@@ -1045,7 +1045,7 @@ html.fm-guest #app-gate{align-items:flex-start;min-height:100vh;padding:24px 16p
  <span id="mp-filters-status" role="status" aria-live="polite" style="display:block;min-height:1.2em;margin-top:6px;font-size:.8rem;color:var(--text3)"></span>
  </div>
  <button class="btn btn-green" style="width:100%;padding:12px;font-size:.92rem" id="mp-gen-btn" onclick="generateMealPlan()">
- ✨ Generate my meal plan →
+ &#10024; Generate my meal plan (1 credit) &rarr;
  </button>
  </div>
  </div>
@@ -2690,6 +2690,7 @@ function logout() {
  clearHomeLoading();
  S.bootPortalPrefetch = null;
  S.bootMealPlansPrefetch = null;
+ mealGenKeyClear();
  localStorage.removeItem('fm_token');
  window.location.href = '/login.html';
 }
@@ -3208,6 +3209,7 @@ function savedPlanMealsHtml(p) {
 
 // ── Meal Plan List ────────────────────────────────────────────────────────────
 async function loadMealPlans() {
+ if (typeof mealResume === 'function') mealResume();
  if (S.goals) {
  const gc = document.getElementById('mp-cals-sel');
  const gp = document.getElementById('mp-prot-sel');
@@ -5365,7 +5367,8 @@ async function onboardBuildWeek() {
  try { consented = typeof aiConsentState === 'function' && aiConsentState() === true; } catch (_) { consented = false; }
  try {
  if (!consented) { await local(); return; }
- const g = await API('/meal-plan/generate', { method:'POST', body: JSON.stringify({ goal: fitnessGoal, days: 7, calories: r.calories, protein: r.protein, dietary: diet }) });
+ const g = await API('/meal-plan/generate', { method:'POST', body: JSON.stringify({ goal: fitnessGoal, days: 7, calories: r.calories, protein: r.protein, dietary: diet, requestKey: mealGenKey() }) });
+ mealGenKeyClear();
  if (g && g.success && g.plan && Array.isArray(g.plan.days)) { S_activePlan = g.plan; mpResetEdits(); onboardRenderWeek(g.plan, [g.notice || 'Your week, planned to your targets.', ...(g.plan.notes || [])].join(' '), r); await onboardSaveWeek(g.plan, fitnessGoal); }
  else await local();
  } catch (_) { try { await local(); } catch (_) { /* note already shown */ } }
@@ -5971,6 +5974,50 @@ async function saveDietFiltersNow(opts) {
  return { ok: true };
 }
 
+// FM-01 r5: one key per deliberate Generate tap. A retry of the same tap (reload, second tab) reuses it; the
+// server returns the same job and never takes a second credit. The server, not the browser, decides which job is current.
+function mealGenKeyName() { return 'fmMealKey:' + (S.user && S.user.id != null ? S.user.id : 'anon'); }
+function mealGenKey() {
+ try {
+ let k = sessionStorage.getItem(mealGenKeyName());
+ if (!k) { k = (window.crypto && crypto.randomUUID ? crypto.randomUUID() : String(Date.now()) + '-' + Math.random().toString(36).slice(2, 12)); sessionStorage.setItem(mealGenKeyName(), k); }
+ return k;
+ } catch (_) { return String(Date.now()) + '-' + Math.random().toString(36).slice(2, 12); }
+}
+function mealGenKeyClear() { try { sessionStorage.removeItem(mealGenKeyName()); } catch (_) {} }
+function mealAckJob(id) { API('/meal-plan/jobs/' + encodeURIComponent(id) + '/ack', { method: 'POST', body: '{}' }).catch(() => {}); }
+async function mealPollJob(maxMs) {
+ const stop = Date.now() + (maxMs || 70000);
+ while (Date.now() < stop) {
+ await new Promise((res) => setTimeout(res, 2000));
+ let r = null;
+ try { r = await API('/meal-plan/jobs/current'); } catch (_) { r = null; }
+ if (!r || !r.success) continue;
+ if (!r.current) return null;
+ if (r.job && r.job.status === 'delivered') return r.job;
+ }
+ return null;
+}
+// On entering Meal Planner: ask the server once. Paint only a job the server says is current, then acknowledge it.
+async function mealResume() {
+ if (S.mealResumeBusy) return;
+ S.mealResumeBusy = true;
+ try {
+ const r = await API('/meal-plan/jobs/current');
+ if (!r || !r.success || !r.current || !r.job) return;
+ let job = r.job;
+ let sawPending = false;
+ if (job.status === 'pending') { sawPending = true; job = await mealPollJob(); }
+ if (!job || job.status !== 'delivered' || !job.plan) return;
+ S_activePlan = job.plan;
+ S_activePlan.notice = job.notice || '';
+ mpResetEdits();
+ renderMealPlan(job.plan);
+ mealAckJob(job.id);
+ if (sawPending) toast('Meal plan ready! \uD83C\uDF89');
+ } catch (_) { /* nothing to show */ } finally { S.mealResumeBusy = false; }
+}
+
 async function generateMealPlan() {
  const goal = document.getElementById('mp-goal-sel').value;
  const days = parseInt(document.getElementById('mp-days-sel').value) || 7;
@@ -5990,17 +6037,32 @@ async function generateMealPlan() {
  document.getElementById('mp-gen-btn').disabled = true;
 
  try {
- const r = await API('/meal-plan/generate', { method:'POST', body: JSON.stringify({ goal, days, calories: cals, protein: prot, dietary }) });
+ const requestKey = mealGenKey();
+ let r = await API('/meal-plan/generate', { method:'POST', body: JSON.stringify({ goal, days, calories: cals, protein: prot, dietary, requestKey }) });
  if (!r.success) {
+ mealGenKeyClear();
  if (maybeUpgrade(r)) return;
  throw new Error(r.error || 'Generation failed');
+ }
+ let deliveredNow = !!(r.job && r.job.deliveredNow);
+ if (r.job && r.job.status === 'pending') {
+ // Another request for this account is still building the week. Wait for the server's answer.
+ const done = await mealPollJob();
+ mealGenKeyClear();
+ if (!done || !done.plan) { toast('Your week is still being built. Open Meal Planner again in a minute.'); return; }
+ r = { success: true, plan: done.plan, source: 'ai', notice: done.notice };
+ deliveredNow = true;
+ if (done.id) mealAckJob(done.id);
+ } else {
+ mealGenKeyClear();
+ if (r.job && r.job.id && r.job.status === 'delivered') mealAckJob(r.job.id);
  }
  S_activePlan = r.plan;
  S_activePlan.notice = r.notice || '';
  mpResetEdits();
  renderMealPlan(r.plan);
  // The notice explains a checked-recipe plan; no toast over it on small screens.
- if (!r.notice) toast('Meal plan ready! 🎉');
+ if (!r.notice) { if (!r.job || deliveredNow) toast('Meal plan ready! \uD83C\uDF89'); }
  else { const n = document.getElementById('mp-plan-notice'); if (n && n.scrollIntoView) n.scrollIntoView({ block: 'nearest' }); }
  } catch(err) {
  toast('Could not generate plan: ' + err.message, 'error');
