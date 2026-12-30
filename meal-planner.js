@@ -516,12 +516,12 @@ router.post('/generate', requireAuth, async (req, res) => {
 // -- AI week jobs (FM_MEAL_JOBS) --
 // The server decides which job is current. The app shows it or nothing.
 async function currentJobHandler(req, res) {
-  if (!mealJob.enabled()) return res.json({ success: true, current: false });
+  if (!mealJob.enabled()) return res.json({ success: true, current: false, jobs: false });
   try {
     let j = await mealJob.current(req.user.userId);
     if (j && j.status === 'delivered' && await blocksAi(req.user.userId)) { await mealJob.retire(req.user.userId); j = null; }
-    if (!j) return res.json({ success: true, current: false });
-    return res.json({ success: true, current: true, job: mealJob.publicJob(j) });
+    if (!j) return res.json({ success: true, current: false, jobs: true });
+    return res.json({ success: true, current: true, jobs: true, job: mealJob.publicJob(j) });
   } catch (_) {
     return res.status(503).json({ success: false, error: "We couldn't check your plan just now. Please try again." });
   }

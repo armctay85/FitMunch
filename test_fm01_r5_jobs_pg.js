@@ -354,10 +354,11 @@ describe('FM-01 r5 static checks', () => {
     expect(html).toMatch(/function logout\(\) \{[\s\S]{0,300}mealGenKeyClear\(\)/);
     expect(html).toMatch(/\/meal-plan\/jobs\/current/);
   });
-  it('S3 (D-B): the Generate button says it uses 1 credit, without banned words', () => {
+  it('S3 (D-B): the 1 credit/week text is set only when the server reports the flag on, without banned words', () => {
     const html = read('public/app.html');
     const m = html.match(/id="mp-gen-btn"[^>]*>([\s\S]*?)<\/button>/);
-    expect(m[1]).toMatch(/1 credit/);
+    expect(m[1]).not.toMatch(/1 credit/);
+    expect(html).toMatch(/function mealApplyJobsFlag[\s\S]{0,300}1 credit\/week/);
     expect(m[1]).not.toMatch(/saving|cheap|special|budget/i);
   });
   it('S4: the table is created in db-migrate DDL and the job lib never creates it', () => {

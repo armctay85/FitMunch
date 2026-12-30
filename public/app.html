@@ -1045,7 +1045,7 @@ html.fm-guest #app-gate{align-items:flex-start;min-height:100vh;padding:24px 16p
  <span id="mp-filters-status" role="status" aria-live="polite" style="display:block;min-height:1.2em;margin-top:6px;font-size:.8rem;color:var(--text3)"></span>
  </div>
  <button class="btn btn-green" style="width:100%;padding:12px;font-size:.92rem" id="mp-gen-btn" onclick="generateMealPlan()">
- &#10024; Generate my meal plan (1 credit) &rarr;
+ ✨ Generate my meal plan →
  </button>
  </div>
  </div>
@@ -5985,6 +5985,12 @@ function mealGenKey() {
  } catch (_) { return String(Date.now()) + '-' + Math.random().toString(36).slice(2, 12); }
 }
 function mealGenKeyClear() { try { sessionStorage.removeItem(mealGenKeyName()); } catch (_) {} }
+// Credit text shows only when the server says the job flow is on (jobs flag in the jobs/current reply).
+function mealApplyJobsFlag(r) {
+ if (!r || r.jobs !== true) return;
+ const b = document.getElementById('mp-gen-btn');
+ if (b) b.textContent = ' \u2728 Generate my meal plan (1 credit/week) \u2192 ';
+}
 function mealAckJob(id) { API('/meal-plan/jobs/' + encodeURIComponent(id) + '/ack', { method: 'POST', body: '{}' }).catch(() => {}); }
 async function mealPollJob(maxMs) {
  const stop = Date.now() + (maxMs || 70000);
@@ -6004,6 +6010,7 @@ async function mealResume() {
  S.mealResumeBusy = true;
  try {
  const r = await API('/meal-plan/jobs/current');
+ mealApplyJobsFlag(r);
  if (!r || !r.success || !r.current || !r.job) return;
  let job = r.job;
  let sawPending = false;
