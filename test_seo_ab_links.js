@@ -24,7 +24,7 @@ function decode(s) {
     .replace(/&gt;/g, '>')
     .replace(/&quot;/g, '"')
     .replace(/&#39;/g, "'")
-    .replace(/&middot;/g, '·');
+    .replace(/&middot;/g, '\u00b7');
 }
 
 function visibleText(html) {
