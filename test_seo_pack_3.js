@@ -79,7 +79,7 @@ describe('SEO pack 3: new search landers', () => {
     expect(woolies.text).toContain('Supermarket meal planner: 7 days, one draft trolley');
     const home = await request(app).get('/').expect(200);
     expect(home.text).not.toContain('href="/family-meal-plan"');
-    expect(home.text).not.toContain('href="/macro-meal-planner"');
+    expect(home.text).toContain('href="/macro-meal-planner"');
     expect(home.text).not.toContain('href="/meal-plan-for-one"');
   });
 });
