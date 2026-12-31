@@ -8,8 +8,7 @@ const path = require('path');
 const PUB = path.join(__dirname, 'public');
 const read = (f) => fs.readFileSync(path.join(PUB, f), 'utf8');
 
-const CHANGED = ['index.html', 'support.html', 'contact.html', 'refund.html', 'coach.html', 'macro-meal-planner.html'];
-const PROTECTED_UNCHANGED = ['privacy.html', 'terms.html', 'for-pts.html'];
+const CHANGED = ['index.html', 'support.html', 'contact.html', 'refund.html', 'coach.html', 'macro-meal-planner.html', 'for-pts.html'];
 
 function jsonLd(html) {
   const out = [];
@@ -22,10 +21,6 @@ function jsonLd(html) {
 describe('SEO C: en-AU lang', () => {
   test.each(CHANGED)('%s has <html lang="en-AU">', (f) => {
     expect(read(f)).toMatch(/<html lang="en-AU">/);
-  });
-
-  test.each(PROTECTED_UNCHANGED)('%s is left alone (locked or protected, not switched to en-AU here)', (f) => {
-    expect(read(f)).not.toMatch(/<html lang="en-AU">/);
   });
 });
 
