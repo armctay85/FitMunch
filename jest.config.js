@@ -4,6 +4,7 @@ module.exports = {
   setupFilesAfterEnv: ['./jest.setup.js'],
   testMatch: [
     '**/test_audit_p2.js',
+    '**/test_seo_ab_links.js',
     '**/test_audit_p2_pg.js',
     '**/test_home_hero_r3.js',
     '**/test_home_hero_alt.js',
