@@ -1237,6 +1237,10 @@ router.get('/auth/me', async (req, res) => {
 const EXPORT_TABLES = ['meal_logs', 'workout_logs', 'progress_logs', 'meal_plans', 'workout_plans', 'shopping_lists', 'favourites', 'achievements', 'analytics_events', 'activation_events', 'user_item_prices', 'user_pantry'];
 const EXPORT_QUERIES = [
   ...EXPORT_TABLES.map((t) => ({ key: t, from: t, where: 'user_id=$1', order: 'id' })),
+  { key: 'commitment_programs', from: 'commitment_programs', where: 'user_id=$1', order: 'created_at, id' },
+  { key: 'commitment_sessions', from: 'commitment_sessions', where: 'user_id=$1', order: 'local_date, created_at, id' },
+  { key: 'user_badges', from: 'user_badges', where: 'user_id=$1', order: 'badge_key' },
+  { key: 'commitment_shares', from: 'commitment_shares', where: 'user_id=$1', order: 'coach_user_id' },
   { key: 'ai_usage', from: 'ai_usage_monthly', where: 'user_id=$1::text', order: 'month, feature' },
   { key: 'pt_clients', from: 'pt_clients', where: '(pt_id=$1 OR client_id=$1)', order: 'pt_id, client_id' },
   { key: 'plan_assignments', from: 'plan_assignments', where: '(pt_id=$1 OR client_id=$1)', order: 'id' },

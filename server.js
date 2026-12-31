@@ -445,6 +445,13 @@ app.use('/api/coach', require('./lib/coach-brief-prefs').createCoachBriefPrefsRo
   getPool: () => require('./server/storage.js').getPool(),
 }));
 
+// Commitment programs, manual session log and Training streak. Free for every signed-in user.
+app.use('/api/commitments', require('./lib/commitments-routes').createCommitmentsRouter({
+  getPool: () => require('./server/storage.js').getPool(),
+  getJwtSecret: () => jwtSecret(),
+  ensureSchema: () => require('./lib/db-migrate').ensureSchema(),
+}));
+
 // AI Meal Planner
 const mealPlanner = require('./meal-planner');
 app.use('/api/meal-plan', mealPlanner);
