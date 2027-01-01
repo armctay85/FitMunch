@@ -350,6 +350,7 @@ describe('AI router', () => {
   describe('fallback to today chain', () => {
     const cases = [
       ['HTTP 400', () => ({ status: 400, body: { error: { message: 'bad' } } })],
+      ['HTTP 401', () => ({ status: 401, body: { error: { message: 'no auth' } } })],
       ['HTTP 402', () => ({ status: 402, body: { error: { message: 'credits' } } })],
       ['HTTP 429', () => ({ status: 429, body: {} })],
       ['HTTP 503', () => ({ status: 503, body: 'down' })],

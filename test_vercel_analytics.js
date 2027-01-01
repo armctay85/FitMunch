@@ -59,7 +59,8 @@ describe('Vercel Web Analytics', () => {
     expect(html).toContain('Fonts are served from our own site, and no third party font host is used.');
     expect(html).toContain('Fonts: served from our own site. When you load a FitMunch web page, your browser requests font files from FitMunch. No third party font host is used.');
     expect(html).not.toContain('the font host');
-    expect(html).not.toMatch(/Google/i);
+    // Only the named AI host is allowed; any other Google mention still fails.
+    expect(html.split('Google Cloud Vertex AI').join('')).not.toMatch(/Google/i);
   });
 
   it('login.html loads fm-track.js once', () => {
