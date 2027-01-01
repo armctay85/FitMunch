@@ -11,10 +11,10 @@ struct AIDataConsentSheet: View {
                 VStack(alignment: .leading, spacing: Theme.Spacing.four) {
                     Text("Coach, Scan, and Plan use this one choice. It is stored on your account.")
                         .font(.body)
-                    Text("Coach sends up to 12 recent messages, including the coach's replies. The server keeps at most 20. Age, weight, height, goal, and diet are added from your account profile. They are not typed into the chat. When switched on, FitMunch uses OpenRouter (United States), which picks a host outside China with zero data retention. Otherwise, or if that fails, it tries xAI, then OpenAI, then Anthropic, all in the United States.")
+                    Text("Coach sends up to 12 recent messages, including the coach's replies. The server keeps at most 20. Age, weight, height, goal, and diet are added from your account profile. They are not typed into the chat. FitMunch may send this through OpenRouter (United States) to a model host with zero data retention, most likely in the United States. Otherwise, or if that fails, it tries xAI, then OpenAI, then Anthropic, all in the United States.")
                         .font(.subheadline)
                         .foregroundStyle(.secondary)
-                    Text("A receipt photo goes through OpenRouter to a host outside China when switched on, then xAI or OpenAI. It never goes to Anthropic.")
+                    Text("Receipt photos: FitMunch may send a receipt photo through OpenRouter to a model host, or to xAI or OpenAI as fallbacks. It is processed most likely in the United States or in other countries outside China. FitMunch asks OpenRouter to skip providers based in China. It never goes to Anthropic.")
                         .font(.subheadline)
                         .foregroundStyle(.secondary)
                     Text("A meal plan sends the goal as a label, calories, protein, and the number of days. It uses that same provider order.")

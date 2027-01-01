@@ -235,7 +235,7 @@ describe('S3 privacy page', () => {
     expect(html).toContain('For signed-in scans, the extracted item names, prices, quantities, unit prices, and scan date are also saved automatically to your receipt price history.');
     expect(html).toMatch(/saved receipt price history and pantry items are deleted/);
     expect(html).toContain('Monthly AI feature usage counts (your account ID, month, feature name, count, and last-updated date, with no name, email, or message content) are kept after deletion; any daily counters are deleted automatically after 90 days.');
-    expect(html).toContain('Last updated: 24 December 2026');
+    expect(html).toContain('Last updated: 1 January 2027');
   });
 });
 
