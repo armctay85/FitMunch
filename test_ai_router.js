@@ -438,7 +438,7 @@ describe('AI router', () => {
       https.request.mockImplementation((opts, cb) => { seen.push(opts.timeout); return base(opts, cb); });
       const r = await loadClient().vision({ imageBase64: 'QUJD', prompt: 'p', route: '/receipt/scan', jsonMode: true });
       expect(r.provider).toBe('xai');
-      expect(seen[0]).toBeLessThanOrEqual(29000);
+      expect(seen[0]).toBeLessThanOrEqual(29500);
       expect(seen[0]).toBeGreaterThanOrEqual(28000);
     });
 

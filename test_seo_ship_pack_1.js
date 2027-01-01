@@ -49,9 +49,9 @@ describe('SEO ship pack 1: homepage lander links', () => {
 describe('SEO ship pack 1: title / H1 / meta / canonical', () => {
   it('/ai-meal-planner-australia uses prefer title, H1, meta, and answer-ready open', async () => {
     const res = await request(app).get('/ai-meal-planner-australia').expect(200);
-    expect(title(res.text)).toBe('AI Meal Planner Australia | Receipt-First | FitMunch');
-    expect(h1(res.text)).toBe('AI meal planner Australia: from your real supermarket shop');
-    expect(metaDescription(res.text)).toBe('Plan the week from your body and your supermarket shop. Grams, receipt-ready. 14-day Premium trial.');
+    expect(title(res.text)).toBe('Meal Planner Australia | AI Week Plan and List | FitMunch');
+    expect(h1(res.text)).toBe('Meal planner Australia: AI plans from your real supermarket shop');
+    expect(metaDescription(res.text)).toBe('Meal planner Australia: AI writes a week of meals and a shopping list in grams from your body targets and your supermarket shop. 14-day Premium trial.');
     expect(canonical(res.text)).toBe('https://www.fitmunch.com.au/ai-meal-planner-australia');
     expect(res.text).toContain('It does not scrape supermarket trolley APIs.');
     expect(res.text).toContain('Premium is A$19.99 AUD/mo after a 14-day trial.');
@@ -143,9 +143,9 @@ describe('SEO ship pack 1: title / H1 / meta / canonical', () => {
 
   it('/receipt-nutrition-scanner uses www canonical and haul-score positioning', async () => {
     const res = await request(app).get('/receipt-nutrition-scanner').expect(200);
-    expect(title(res.text)).toBe('Receipt Nutrition Scanner Australia | Haul Score | FitMunch');
-    expect(h1(res.text)).toBe('Receipt nutrition scanner: macros and a haul score from one photo');
-    expect(metaDescription(res.text)).toBe('Photograph an Australian supermarket receipt for macros and haul score, then turn it into the next plan. Free to try. Premium A$19.99 after 14-day trial.');
+    expect(title(res.text)).toBe('Food Scanner Australia | Receipt Haul Score | FitMunch');
+    expect(h1(res.text)).toBe('Food scanner Australia: macros and a haul score from one receipt photo');
+    expect(metaDescription(res.text)).toBe('Food scanner Australia: photograph your receipt, not your food, to see macros and a haul score. Try it free. Premium A$19.99 after 14-day trial.');
     expect(canonical(res.text)).toBe('https://www.fitmunch.com.au/receipt-nutrition-scanner');
     expect(res.text).not.toContain('https://fitmunch.com.au/receipt-nutrition-scanner');
     expect(res.text).toContain('href="/haul-teardown"');
