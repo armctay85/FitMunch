@@ -13,9 +13,11 @@
 const fs = require('fs');
 const path = require('path');
 const crypto = require('crypto');
-const { execFileSync } = require('child_process');
 
 const ROOT = __dirname;
+// Baseline of main at fixture.base, committed so CI (fetch-depth 1) needs no git history.
+const FIXTURE = require('./scripts/fixtures/seo-buyer-terms-main.json');
+const sha = (buf) => crypto.createHash('sha256').update(buf).digest('hex');
 const PUB = path.join(ROOT, 'public');
 const read = (f) => fs.readFileSync(path.join(PUB, f), 'utf8');
 
@@ -43,10 +45,6 @@ function bodyText(html) {
   let b = html.slice(Math.max(0, html.search(/<body/i)));
   b = b.replace(/<script[\s\S]*?<\/script>/gi, ' ').replace(/<style[\s\S]*?<\/style>/gi, ' ').replace(/<noscript[\s\S]*?<\/noscript>/gi, ' ');
   return decode(b);
-}
-
-function mainBlob(rel) {
-  return execFileSync('git', ['show', `origin/main:${rel}`], { cwd: ROOT }).toString('utf8');
 }
 
 describe('SEO buyer terms: titles and H1s unique across the site', () => {
@@ -176,23 +174,22 @@ describe('SEO buyer terms: copy rules on the 4 pages', () => {
       expect(html).not.toMatch(/pty ltd|inc\. gst/i);
     });
     test(`${t.route} differs from main only by ASCII lines`, () => {
-      const before = mainBlob(`public/${t.file}`).split('\n');
-      const after = read(t.file).split('\n');
-      const beforeSet = new Set(before);
-      const added = after.filter((l) => !beforeSet.has(l));
-      const nonAscii = added.filter((l) => /[^\x00-\x7F]/.test(l));
+      const slug = t.file.replace(/\.html$/, '');
+      const allowed = new Set(FIXTURE.nonAscii[slug]);
+      const nonAscii = read(t.file).split('\n')
+        .filter((l) => /[^\x00-\x7F]/.test(l))
+        .filter((l) => !allowed.has(sha(l)));
       expect(nonAscii).toEqual([]);
     });
   }
 });
 
 describe('SEO buyer terms: protected lib/answer-pages.js untouched', () => {
-  test('lib/answer-pages.js is byte-identical to origin/main', () => {
-    const a = crypto.createHash('sha256').update(fs.readFileSync(path.join(ROOT, 'lib', 'answer-pages.js'))).digest('hex');
-    const b = crypto.createHash('sha256').update(execFileSync('git', ['show', 'origin/main:lib/answer-pages.js'], { cwd: ROOT })).digest('hex');
-    expect(a).toBe(b);
+  test('lib/answer-pages.js is byte-identical to the main baseline', () => {
+    const a = sha(fs.readFileSync(path.join(ROOT, 'lib', 'answer-pages.js')));
+    expect(a).toBe(FIXTURE.answerPages);
   });
-  test('every page entry and the template/render functions hash the same as origin/main', () => {
+  test('every page entry and the template/render functions hash the same as the main baseline', () => {
     const split = (src) => {
       const start = src.indexOf('const PAGES = [');
       const end = src.indexOf('const RETIRED_SLUGS');
@@ -202,12 +199,11 @@ describe('SEO buyer terms: protected lib/answer-pages.js untouched', () => {
       return { entries, rest };
     };
     const now = split(fs.readFileSync(path.join(ROOT, 'lib', 'answer-pages.js'), 'utf8'));
-    const base = split(mainBlob('lib/answer-pages.js'));
-    const h = (s) => crypto.createHash('sha256').update(s).digest('hex');
-    expect(now.entries.length).toBe(base.entries.length);
-    expect(now.entries.map(h)).toEqual(base.entries.map(h));
+    const h = sha;
+    expect(now.entries.length).toBe(FIXTURE.answerPageEntries.length);
+    expect(now.entries.map(h)).toEqual(FIXTURE.answerPageEntries);
     // Template, layout, renderPage, buildPage, audit and guards.
-    expect(h(now.rest)).toBe(h(base.rest));
+    expect(h(now.rest)).toBe(FIXTURE.answerPagesRest);
     for (const fn of ['function renderPage(', 'function buildPage(', 'function auditIssues(', 'function esc(']) {
       expect(now.rest).toContain(fn);
     }
@@ -216,9 +212,10 @@ describe('SEO buyer terms: protected lib/answer-pages.js untouched', () => {
     const { PAGES } = require('./lib/answer-pages');
     for (const p of PAGES) {
       const rel = `public/${p.slug}.html`;
-      expect(fs.readFileSync(path.join(ROOT, rel), 'utf8')).toBe(mainBlob(rel));
+      expect(FIXTURE.generated[rel]).toBeDefined();
+      expect(sha(fs.readFileSync(path.join(ROOT, rel)))).toBe(FIXTURE.generated[rel]);
     }
-    expect(fs.readFileSync(path.join(ROOT, 'scripts', 'generate-answer-pages.js'), 'utf8')).toBe(mainBlob('scripts/generate-answer-pages.js'));
+    expect(sha(fs.readFileSync(path.join(ROOT, 'scripts', 'generate-answer-pages.js')))).toBe(FIXTURE.generator);
   });
 });
 

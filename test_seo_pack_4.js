@@ -20,7 +20,7 @@ const PAGES = [
   {
     route: '/ai-meal-plan-shopping-list',
     title: 'Meal Planner With Shopping List | FitMunch',
-    h1: 'Meal planner with a shopping list for your weekly shop',
+    h1: 'Meal planner with shopping list for your weekly shop',
   },
 ];
 
