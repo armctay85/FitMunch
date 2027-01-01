@@ -412,7 +412,7 @@ router.post('/first-scan', firstScanLimiter, receiptUpload, async (req, res) => 
     }
 
     const ai = require('./lib/ai-client');
-    if (!visionOverride && ai.visionProviders && ai.visionProviders().length === 0) {
+    if (!visionOverride && ai.visionProviders && ai.visionProviders().length === 0 && !(ai.routedVisionAvailable && ai.routedVisionAvailable())) {
       res.set('Retry-After', '60');
       return res.status(503).json({ success: false, error: SCAN_UNAVAILABLE });
     }
