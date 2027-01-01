@@ -8,8 +8,8 @@ const app = require('./server.js');
 const PAGES = [
   {
     route: '/family-meal-plan',
-    title: 'Family Meal Plan Australia | 7 Dinners, One List | FitMunch',
-    h1: 'Family meal plan: 7 dinners, 1 draft trolley',
+    title: 'Family Meal Planning | 7 Dinners, One List | FitMunch',
+    h1: 'Family meal planning: 7 dinners, 1 draft trolley',
   },
   {
     route: '/macro-meal-planner',
@@ -78,7 +78,7 @@ describe('SEO pack 3: new search landers', () => {
     const woolies = await request(app).get('/supermarket-meal-planner').expect(200);
     expect(woolies.text).toContain('Supermarket meal planner: 7 days, one draft trolley');
     const home = await request(app).get('/').expect(200);
-    expect(home.text).not.toContain('href="/family-meal-plan"');
+    expect(home.text).toContain('href="/family-meal-plan"');
     expect(home.text).toContain('href="/macro-meal-planner"');
     expect(home.text).not.toContain('href="/meal-plan-for-one"');
   });
