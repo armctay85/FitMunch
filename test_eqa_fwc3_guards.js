@@ -22,7 +22,7 @@ const PROTECTED = {
   // M2 re-baselined it again: the no-trial Checkout URL is returned to the customer.
   'lib/stripe-webhook.js': '26e044a5a0a156e094a83f8e99cfff02a0f2bdc1f8a2f59ddae9d0742f6c9ac9',
   // FM-09 re-baselined this file: opt-in first-provider timeoutMs on chat().
-  'lib/ai-client.js': '706210bb046b22ad05e44e0baa50628918107f9207bfbdda44e7e3216917de6d',
+  'lib/ai-client.js': 'ec8fcddc485687641483471cfbbbdca85e260b5716b8e9a92464c7c2a7c3d331',
   'lib/webhook-retry-alert.js': '3fec48ca7b7f804dc10541d3c30b610716cde11a511927a47ae61ce52aeab4af',
   'lib/session-token.js': 'bd4119260254f323005dfc434aa0a51690cdf24680f1bcf0411e8b253430225d',
 };

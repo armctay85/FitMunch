@@ -134,7 +134,7 @@ module.exports = {
     '**/test_ios_supermarket_prices.js',
     '**/test_ios_privacy_manifest.js',
     '**/test_ai_data_consent.js',
-    '**/test_ai_client.js',
+    '**/test_ai_client.js', '**/test_ai_router.js',
     '**/test_ai_weekly_timeout.js',
     '**/test_ai_error_log.js',
     '**/test_ai_anthropic_history.js',
