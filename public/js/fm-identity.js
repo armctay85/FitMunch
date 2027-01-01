@@ -39,7 +39,9 @@
   };
 
   globalObj.getCurrentDate = function getCurrentDate() {
-    return new Date().toISOString().split('T')[0];
+    if (typeof globalObj.fmLocalDate === 'function') return globalObj.fmLocalDate();
+    const d = new Date();
+    return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
   };
 })(typeof globalThis !== 'undefined' ? globalThis : this);
 
