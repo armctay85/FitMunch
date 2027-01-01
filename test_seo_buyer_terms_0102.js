@@ -20,7 +20,7 @@ const PUB = path.join(ROOT, 'public');
 const read = (f) => fs.readFileSync(path.join(PUB, f), 'utf8');
 
 const TARGETS = [
-  { file: 'ai-meal-plan-shopping-list.html', route: '/ai-meal-plan-shopping-list', term: /meal planner with (a )?shopping list/i },
+  { file: 'ai-meal-plan-shopping-list.html', route: '/ai-meal-plan-shopping-list', term: /meal planner with shopping list/i },
   { file: 'family-meal-plan.html', route: '/family-meal-plan', term: /family meal planning/i },
   { file: 'receipt-nutrition-scanner.html', route: '/receipt-nutrition-scanner', term: /food scanner australia/i },
   { file: 'ai-meal-planner-australia.html', route: '/ai-meal-planner-australia', term: /meal planner australia/i },
@@ -219,5 +219,55 @@ describe('SEO buyer terms: protected lib/answer-pages.js untouched', () => {
       expect(fs.readFileSync(path.join(ROOT, rel), 'utf8')).toBe(mainBlob(rel));
     }
     expect(fs.readFileSync(path.join(ROOT, 'scripts', 'generate-answer-pages.js'), 'utf8')).toBe(mainBlob('scripts/generate-answer-pages.js'));
+  });
+});
+
+describe('SEO buyer terms R2', () => {
+  const introOf = (html) => {
+    const after = html.slice(html.indexOf('</h1>') + 5);
+    const m = after.match(/<p\b[^>]*>([\s\S]*?)<\/p>/i);
+    return m ? decode(m[1]) : '';
+  };
+  for (const t of TARGETS) {
+    test(`R2 M4 ${t.route} has the exact term in title, H1 and first 100 words of its intro`, () => {
+      const html = read(t.file);
+      expect(titleOf(html)).toMatch(t.term);
+      expect(h1Of(html)).toMatch(t.term);
+      expect(introOf(html).split(' ').slice(0, 100).join(' ')).toMatch(t.term);
+    });
+    test(`R2 M2 ${t.route} JSON-LD FAQ answers are identical to visible answers`, () => {
+      const html = read(t.file);
+      const visible = [...html.matchAll(/<dt>([\s\S]*?)<\/dt>\s*<dd>([\s\S]*?)<\/dd>/g)].map((m) => [decode(m[1]), decode(m[2])]);
+      const blocks = [...html.matchAll(/<script type="application\/ld\+json">([\s\S]*?)<\/script>/g)].map((m) => JSON.parse(m[1]));
+      const faqs = blocks.flatMap((b) => (Array.isArray(b['@graph']) ? b['@graph'] : [b])).filter((b) => b['@type'] === 'FAQPage');
+      expect(faqs.length).toBe(1);
+      expect(visible.length).toBeGreaterThanOrEqual(4);
+      expect(faqs[0].mainEntity.map((q) => [q.name, q.acceptedAnswer.text])).toEqual(visible);
+    });
+    test(`R2 M1 ${t.route} centres a consumer image within the image weight budget`, () => {
+      const html = read(t.file);
+      const imgs = [...html.matchAll(/<img\b[^>]*>/gi)].map((m) => m[0]).filter((tag) => !/logo/i.test(tag));
+      expect(imgs.length).toBeGreaterThanOrEqual(1);
+      expect(html).not.toContain('coach-plan-client-a');
+      const vercel = JSON.parse(fs.readFileSync(path.join(ROOT, 'vercel.json'), 'utf8'));
+      const consumer = ['/assets/fm-shopping-list-390.png', '/assets/fm-app-week.webp', '/assets/fm-app-week-mobile.webp'];
+      for (const tag of imgs) {
+        const src = (tag.match(/src="([^"]+)"/) || [])[1];
+        const style = (tag.match(/style="([^"]*)"/) || [])[1] || '';
+        if (['/family-meal-plan', '/ai-meal-plan-shopping-list'].includes(t.route)) expect(consumer).toContain(src);
+        expect(vercel.headers.map((r) => r.source)).toContain(src);
+        expect(fs.statSync(path.join(PUB, src)).size).toBeLessThanOrEqual(120 * 1024); // same budget as test_home_hero_shoulds.js
+        expect(style).toMatch(/margin(?:-left|-right|-inline)?:[^;"]*auto/);
+      }
+    });
+  }
+  test('R2 M3 baseline checks use a committed fixture instead of git refs', () => {
+    const self = fs.readFileSync(__filename, 'utf8');
+    expect(self.includes('child_' + 'process')).toBe(false);
+    expect(self.includes('origin/' + 'main:')).toBe(false);
+    const fixture = require('./scripts/fixtures/seo-buyer-terms-main.json');
+    expect(fixture.base).toBe('0247fbe27581029ef295f8e4ddc1a6be0f622ab1');
+    expect(crypto.createHash('sha256').update(fs.readFileSync(path.join(ROOT, 'lib', 'answer-pages.js'))).digest('hex')).toBe(fixture.answerPages);
+    expect(self.includes('seo-buyer-terms-main.json')).toBe(true);
   });
 });
