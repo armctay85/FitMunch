@@ -199,6 +199,36 @@ describe('AI router', () => {
       expect(r).toMatchObject({ ok: true, provider: 'openrouter', model: DEEPSEEK });
     });
 
+    test('a caller temperature of 0 is sent as 0, undefined as 0.7, like the legacy chat', async () => {
+      on();
+      const bodies = [];
+      installFetch((b) => { bodies.push(b); return orReply('hello'); });
+      const ai = loadClient();
+      await ai.chat(chatOpts('/ai/chat', { temperature: 0 }));
+      await ai.chat(chatOpts('/ai/chat', { temperature: undefined }));
+      expect(bodies[0].temperature).toBe(0);
+      expect(bodies[1].temperature).toBe(0.7);
+    });
+
+    test('fallback log names the model that answered, never none', () => {
+      const f = loadClient()._servedModelForTests;
+      expect(f({ ok: true, model: 'grok-4.3', provider: 'xai' })).toBe('grok-4.3');
+      expect(f({ ok: true, provider: 'xai' })).toBe('grok-4.3');
+      expect(f({ ok: true, provider: 'openai' })).toBe('gpt-4o-mini');
+      expect(f({ ok: true, provider: 'anthropic' })).toBe('claude-haiku-4-5');
+      expect(f({ ok: true, provider: 'other' })).toBe('other-fallback');
+      expect(f({ ok: true })).toBe('legacy-fallback');
+      expect(f({ ok: false })).toBe('none');
+    });
+
+    test('flag on with no key: vision makes no fetch and logs nothing new', async () => {
+      process.env.AI_OPENROUTER_ENABLED = 'true';
+      installFetch(() => orReply('x'));
+      await loadClient().vision({ imageBase64: 'QUJD', prompt: 'p', route: '/receipt/scan', jsonMode: true });
+      expect(fetchMock).not.toHaveBeenCalled();
+      expect(logs.some((l) => l.includes('[ai-router]') || /openrouter/i.test(l))).toBe(false);
+    });
+
     test('workout plan stays on today chain', async () => {
       on();
       installFetch(() => orReply('{}'));
