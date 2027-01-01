@@ -7,7 +7,7 @@ enum MealSync {
     /// Map a saved Meal to POST /api/meals/log. No-op if not signed in.
     static func push(name: String, calories: Int, protein: Int, carbs: Int, fats: Int, date: Date = Date()) {
         guard KeychainStore.token != nil else { return }
-        let iso = ISO8601DateFormatter().string(from: date)
+        let iso = localDayIso(date)
         let body: [String: Any] = [
             "mealType": "meal",
             "foodName": name,
@@ -25,5 +25,12 @@ enum MealSync {
                 print("[MealSync] push failed (non-fatal): \(error.localizedDescription)")
             }
         }
+    }
+
+    /// The customer's local calendar day as YYYY-MM-DDT00:00:00.000Z.
+    /// A UTC instant lands on the previous day for early-morning logs in Australia.
+    static func localDayIso(_ date: Date = Date()) -> String {
+        let c = Calendar.current.dateComponents([.year, .month, .day], from: date)
+        return String(format: "%04d-%02d-%02dT00:00:00.000Z", c.year ?? 1970, c.month ?? 1, c.day ?? 1)
     }
 }

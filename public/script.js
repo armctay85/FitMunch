@@ -67,7 +67,9 @@ const parseStoredJSON = globalThis.parseStoredJSON;
       return userId;
     };
     globalThis.getCurrentDate = function getCurrentDate() {
-      return new Date().toISOString().split('T')[0];
+      if (typeof globalThis.fmLocalDate === 'function') return globalThis.fmLocalDate();
+      const d = new Date();
+      return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
     };
   }
 })();

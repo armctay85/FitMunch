@@ -514,6 +514,7 @@ struct ReceiptScanView: View {
                     "protein": item.nutrition?.protein?.value ?? 0,
                     "carbs": item.nutrition?.carbs?.value ?? 0,
                     "fat": item.nutrition?.fat?.value ?? 0,
+                    "date": MealSync.localDayIso(),
                 ]
                 if let res = try? await APIClient.request("/meals/log", method: "POST", body: body, as: GenericResponse.self),
                    res.success == true {

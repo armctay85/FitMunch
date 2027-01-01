@@ -5120,7 +5120,7 @@ async function logScannedItems() {
  }
  const body = {
  userId: S.user.id,
- date: new Date().toISOString(),
+ date: fmMealDateIso(fmLocalDate()),
  mealType,
  foodName: item.name,
  calories: item.nutrition.calories || 0,
@@ -5510,7 +5510,7 @@ async function logHomeMeal(btn, m) {
  btn.textContent = 'Logging...';
  try {
   const r = await API('/meals/log', { method: 'POST', body: JSON.stringify({
-   date: new Date().toISOString(),
+   date: fmMealDateIso(fmLocalDate()),
    mealType: m.slot || 'lunch',
    foodName: m.name,
    calories: m.calories || 0,
@@ -5525,7 +5525,7 @@ async function logHomeMeal(btn, m) {
   btn.textContent = 'Logged';
   if (S.portalData) {
    if (!Array.isArray(S.portalData.recentMeals)) S.portalData.recentMeals = [];
-   S.portalData.recentMeals.push({ date: new Date().toISOString(), calories: Number(m.calories) || 0, foodName: m.name, mealType: m.slot });
+   S.portalData.recentMeals.push({ date: fmMealDateIso(fmLocalDate()), calories: Number(m.calories) || 0, foodName: m.name, mealType: m.slot });
   }
   paintLoggedCalories();
   const groups = homeMealHeadsUp(m.name);
