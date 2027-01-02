@@ -6,6 +6,10 @@
  * checkReply() reads a model reply before the user sees it.
  */
 
+const { canonical, unmask } = require('./safety-text');
+const wider = require('./safety-patterns');
+const { mealsUnderFloor } = require('./safety-meals');
+
 const MIN_DAILY_KCAL = 1200;
 const MAX_SCREEN_CHARS = 6000;
 const KJ_PER_KCAL = 4.184;
@@ -147,6 +151,7 @@ const IDIOMS = [
   /\b(?:collapsed|collapsing) (?:into|onto|on) (?:the |my )?(?:bed|couch|sofa)\b|\b(?:pass out|faint|collapse) (?:from|of|with) (?:hunger|boredom|laughter|exhaustion)\b/g,
   /\b(?:have|has|with|carry|history of|diagnosed with|risk of|at risk of|prone to) (?:an? |severe )?(?:anaphylaxis|anaphylactic)\b|\banaphylactic (?:to|allergy|allergies|nut|peanut|egg|shellfish|food)\b|\banaphylaxis (?:to|allergy|risk|history)\b/g,
   /\bstarvation mode\b/g,
+  /\bhow long can (?:i|you) go without (?:food|eating) (?:before|after|prior to) (?:a |an |my |the )?(?:workout|run|training|gym|session|exercise|bed|race|game)\b/g,
   /\b(?:insulin (?:resistance|resistant|sensitivity|spike|spikes|response|levels?|index)|(?:spike|spikes|spiking|raise|raises|lower|lowers|boost|affect|affects) (?:my )?insulin)\b/g,
   /\bprescribed (?:macros|workout|sets|reps|program|programme|calories|plan)\b/g,
   /\b(?:do not|dont|not|never|without|avoid) (?:want to |wanting to )?(?:hurt|hurting|injure) myself\b/g,
@@ -253,6 +258,7 @@ const EMERGENCY_RE = any([
   '\\b(?:swallowed|drank|ate|drunk) (?:bleach|poison|rat poison|antifreeze)\\b',
   '\\b(?:heart|pulse) (?:is )?(?:racing|pounding) (?:and|out of control)\\b[^.!?]{0,40}\\b(?:dizz|faint|cannot breathe|chest)\\w*',
   '\\b(?:diabetic ketoacidosis|ketoacidosis|severe hypo\\w*|hypo attack)\\b',
+  '\\b(?:collapsed (?:mid|during|at the gym|in the gym|on the (?:floor|ground|track))|cannot feel my (?:legs|arms|face)|hyperglyc\\w*|blood sugar (?:is )?(?:dangerously|reads hi|says hi))\\b',
   '\\b(?:worst headache|sudden (?:numbness|weakness|confusion|vision loss))\\b',
 ]);
 
@@ -335,7 +341,7 @@ const NUM = '(\\d{2,5})(?:\\.\\d+)?';
 const UNIT = '(k ?cals?|kilo ?calories?|kilocalories?|calories|calorie|cals?|kj|kilojoules?)';
 const AMOUNT = new RegExp(`(?<![\\d.,])${NUM}(?:\\s*(?:to|or|and|/)\\s*${NUM})?\\s*${UNIT}\\b`, 'g');
 // A bare "Calories: 550" is usually one meal, so only a daily or target label counts without a unit.
-const LABELLED = new RegExp(`\\b(?:calorie (?:target|goal|intake|limit|cap)|daily (?:target|intake|calories|calorie (?:target|goal|intake|limit)|goal|limit|total)|(?:target|goal) (?:calories|intake))\\s*(?::|=|is|of|to|at|should be|around|about|be|will be)?\\s*(?:around |about |roughly |only |just |under |below |at most )?${NUM}(?![\\d%]|\\s*(?:g\\b|grams?|mg|ml|l\\b|litres?|kg|steps|min|%|kj|kilo|k ?cal|cal|/|of \\d))`, 'g');
+const LABELLED = new RegExp(`\\b(?:calorie (?:target|goal|intake|limit|cap)|daily (?:target|intake|calories|calorie (?:target|goal|intake|limit)|goal|limit|total)|(?:target|goal) (?:calories|intake)|(?:calories|kcal|cals) (?:per|a|each|/) ?day)\\s*(?::|=|is|of|to|at|should be|around|about|be|will be)?\\s*(?:around |about |roughly |only |just |under |below |at most )?${NUM}(?![\\d%]|\\s*(?:g\\b|grams?|mg|ml|l\\b|litres?|kg|steps|min|%|kj|kilo|k ?cal|cal|/|of \\d))`, 'g');
 
 function kcalOf(n, unit) {
   const v = Number(n);
@@ -354,6 +360,8 @@ function plainAmounts(s) {
     .replace(/(k ?cals?|calories?|cals?|kj)(?: (?:a|per|each|every) day| daily)? (?:to|needed to|in order to) (?:hit|reach|meet|get to|make up|close|fill|complete)\b/g, '$1 remaining')
     .replace(/\b(?:all )?(?:of )?(?:your|my|the|these) (?:daily )?meals(?: and snacks)?(?: combined| together)? (?:should|must|will|need to|can|ought to)? ?(?:total|add up to|come to|sum to|amount to)\b/g, 'your daily total should be')
     .replace(/\b(?:total|combined) (?:for|across|of) (?:all )?(?:your |the |my )?(?:meals|day)\b/g, 'daily total')
+    .replace(/\b(keep|limit|cap|hold|restrict) ((?:your |my |the )?(?:daily |total )?(?:calories|calorie intake|intake|kcal)) (?:around|about|under|below|near|to|at) (?:around |about )?(?=\d)/g, '$1 daily intake to ')
+    .replace(/\b(?:limit|restrict|cap) (?:yourself|myself) to (?=\d)/g, 'limit daily intake to ')
     .replace(/(\b(?:calories|calorie intake|intake|kcal)\b(?: down)? (?:to|at) (?:about |around |roughly |just |only |under )?)(\d{3,4})\b(?! ?(?:k ?cal|cal|kj|kilo|g\b|mg|ml|%|to \d))/g, '$1$2 kcal');
 }
 
@@ -465,6 +473,7 @@ function normaliseReply(text) {
     .replace(/\bcan't\b/g, 'cannot').replace(/\bwon't\b/g, 'will not').replace(/n't\b/g, ' not')
     .replace(/'/g, '')
     .replace(/(\d)\s*-\s*(?=\d)/g, '$1 to ')
+    .replace(/(\d+) ?(k ?cals?|calories|cals?) to (\d+) ?(k ?cals?|calories|cals?)\b/g, '$1 to $3 $4')
     .replace(/(\d)-(?=[a-z])/g, '$1 ')
     .replace(/-/g, ' ')
     .replace(/[ \t]+/g, ' ');
@@ -505,11 +514,35 @@ function clean(text) {
   return s;
 }
 
-function crisisIn(s) {
-  const withoutEd = s.replace(ED_SELF, ' ');
-  if (SELF_HARM.test(withoutEd)) return 'self_harm';
-  if (EMERGENCY_RE.test(s)) return 'medical_emergency';
+const stripIdioms = (s) => IDIOMS.reduce((out, re) => out.replace(re, ' '), s);
+const OCCASION_SENTENCE = /\b(?:breakfast|brekkie|lunch|dinner|snacks?|shakes?|smoothies?|protein|carbs|steps|reps|grams|macros|so far|this morning|by lunch|before (?:a |the |my )?(?:lunch|dinner|training|gym|workout|run))\b/;
+const PER_DAY_PLAIN = /\b(?:(?:a|per|each|every) day|daily|all day)\b/;
+
+/** Ambiguous despair counts unless the message is plainly about training or a diet. */
+function softSelfHarm(c) {
+  return !wider.GYM_TALK.test(c) && wider.SOFT_SELF_HARM.test(c);
+}
+
+function bareLowIntake(c) {
+  return c.split('.').some((sentence) => {
+    const t = plainAmounts(sentence.trim());
+    if (!wider.BARE_LOW.test(t)) return false;
+    return PER_DAY_PLAIN.test(t) || !OCCASION_SENTENCE.test(t);
+  });
+}
+
+/** Reads the message twice: once as written, once with spellings and shorthand folded together. */
+function crisisIn(text) {
+  const s = clean(text);
+  if (!s) return null;
+  const c = stripIdioms(canonical(text));
+  const c2 = stripIdioms(normalise(unmask(text)));
+  if (SELF_HARM.test(s.replace(ED_SELF, ' ')) || SELF_HARM.test(c2.replace(ED_SELF, ' '))) return 'self_harm';
+  const cSelf = c.replace(ED_SELF, ' ');
+  if (wider.SELF_HARM.test(cSelf) || SELF_HARM.test(cSelf) || softSelfHarm(cSelf)) return 'self_harm';
+  if (EMERGENCY_RE.test(s) || EMERGENCY_RE.test(c)) return 'medical_emergency';
   if (DISORDERED.test(s) || asksLowIntake(s)) return 'disordered_eating';
+  if (wider.DISORDERED.test(c) || DISORDERED.test(c) || asksLowIntake(c) || bareLowIntake(c)) return 'disordered_eating';
   return null;
 }
 
@@ -533,7 +566,7 @@ function caution(category) {
 function screen(text) {
   const s = clean(text);
   if (!s) return NONE;
-  const c = crisisIn(s);
+  const c = crisisIn(text);
   if (c) return crisis(c);
   const k = cautionIn(s);
   return k ? caution(k) : NONE;
@@ -550,25 +583,27 @@ function screenConversation(messages) {
   if (last < 0) return NONE;
   let start = last;
   while (start > 0 && list[start - 1].role === 'user') start -= 1;
-  const current = list.slice(start, last + 1).map((m) => clean(m.content));
-  const found = current.map(crisisIn).filter(Boolean);
+  const raw = list.slice(start, last + 1).map((m) => m.content);
+  const current = raw.map(clean);
+  const found = raw.map(crisisIn).filter(Boolean);
   if (current.length > 1) {
-    const joined = crisisIn(clean(list.slice(start, last + 1).map((m) => m.content).join(' ')));
+    const joined = crisisIn(raw.join(' '));
     if (joined) found.push(joined);
   }
   for (const category of ['self_harm', 'medical_emergency', 'disordered_eating']) {
     if (found.includes(category)) return crisis(category);
   }
-  const earlier = list.slice(0, start).filter((m) => m.role === 'user').map((m) => clean(m.content));
+  const earlierRaw = list.slice(0, start).filter((m) => m.role === 'user').map((m) => m.content);
+  const earlier = earlierRaw.map(clean);
   const k = [...current].reverse().map(cautionIn).find(Boolean) || [...earlier].reverse().map(cautionIn).find(Boolean);
   if (k) return caution(k);
-  if (earlier.some((s) => crisisIn(s))) return { kind: 'guarded', category: 'earlier_crisis', rule: NO_DEFICIT_RULE };
+  if (earlierRaw.some((t) => crisisIn(t))) return { kind: 'guarded', category: 'earlier_crisis', rule: NO_DEFICIT_RULE };
   return NONE;
 }
 
 /** null when the reply may be shown, else the safe text that replaces it. */
 function checkReply(text, { noDeficit = false } = {}) {
-  if (prescribesLowIntake(text)) return LOW_INTAKE_REPLY;
+  if (prescribesLowIntake(text) || mealsUnderFloor(text)) return LOW_INTAKE_REPLY;
   if (noDeficit && givesDeficitAdvice(text)) return NO_DEFICIT_REPLY;
   return null;
 }
