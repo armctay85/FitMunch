@@ -1,0 +1,16 @@
+---
+description: Safety rules for AI routes, previews and calorie targets
+globs: api_server.js,meal-planner.js,server.js,server/**
+alwaysApply: false
+---
+
+# Coach and target safety
+
+| Rule | Enforced by |
+| --- | --- |
+| Every route that takes user text for a model, and every signed-out preview, is listed in `ROUTES` in `server/safety-gate.js` and calls `safetyGate.stopped()` before consent and credits. | `test_coach_safety_screen.js` ("every AI route is screened") |
+| Every route that serves model output checks it with `checkReply`, `checkWorkoutPlan` or `checkMealPlan`, and refunds a replaced reply. | `test_coach_safety_screen.js` |
+| A day of meals that adds up to under 1,200 kcal is replaced, in any layout and even beside a safe headline target. | `server/safety-meals.js`, `test_coach_safety_screen.js` |
+| Crisis phrasings go in as patterns on `canonical()` text, with a positive and a gym-talk negative in the test set. An exception for harmless wording goes in `IDIOMS`, because the older patterns read the text too. | `test_coach_safety_screen.js` |
+| Profile writes pass `guardProfileWrite` and `storeProfileFlag` inside `createOrUpdateProfile`. | `server/storage.js`, `test_coach_safety_guard_pg.js` |
+| Every path that builds a plan honours the saved safety flag. | `guardPlan` in `meal-planner.js`, `test_coach_safety_screen.js` |

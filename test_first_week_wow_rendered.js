@@ -169,7 +169,7 @@ maybe('first week: personal header, estimated curve and meal swaps, rendered', (
       return [none.querySelectorAll('.ob-swap').length, some.querySelectorAll('.ob-swap').length];
     });
     expect(btns).toEqual([0, 1]);
-    await p.fill('#ob-age', '34'); await p.selectOption('#ob-sex', 'male'); await p.fill('#ob-height', '180'); await p.fill('#ob-weight', '82');
+    await p.fill('#ob-age', '34'); await p.selectOption('#ob-sex', 'male'); await p.fill('#ob-height', '180'); await p.fill('#ob-weight', '82'); await p.selectOption('#ob-goal', 'lose_weight');
     for (const bad of ['5', '1000000', '40']) {
       await p.fill('#ob-goal-weight', bad);
       await p.click('#ob-step-1 .btn-green');

@@ -15,6 +15,8 @@ const mealSafety = require('./lib/meal-safety');
 const dietGuard = require('./lib/diet-guard');
 const mealJob = require('./lib/meal-plan-job');
 const { shoppingAisle } = require('./lib/grocery-aisle');
+const targetGuard = require('./server/target-guard');
+const safetyGate = require('./server/safety-gate');
 const router  = express.Router();
 
 async function userTier(userId) {
@@ -270,7 +272,43 @@ async function blocksAi(userId) {
   } catch (_) { return !!process.env.DATABASE_URL; }
 }
 
+// The saved safety flag for paths that build a plan without the consent check.
+async function savedSettings(userId) {
+  try {
+    const account = await require('./server/storage.js').getUserById(userId);
+    return account && account.settings;
+  } catch (_) { return null; }
+}
+
+// Withholds a deficit for an underweight profile on every path that serves a plan.
+function guardPlan(res, input, profile, settings) {
+  // Saved text that raised a concern keeps the plan at maintenance or above.
+  const concern = safetyGate.savedCrisis(profile, settings);
+  const g = concern ? targetGuard.holdPlanInput(input, profile, safetyGate.SUPPORT_NOTE) : targetGuard.guardPlanInput(input, profile);
+  if (!g) return;
+  input.goal = g.goal;
+  input.calories = g.calories;
+  input.protein = g.protein;
+  const send = res.json.bind(res);
+  res.json = (body) => {
+    if (!body || !body.plan || typeof body.plan !== 'object') return send(body);
+    const notes = [g.note, ...(Array.isArray(body.plan.notes) ? body.plan.notes : [])];
+    return send({ ...body, plan: { ...body.plan, notes }, deficitWithheld: true, targets: { goal: g.goal, calories: g.calories, protein: g.protein } });
+  };
+}
+
+// An AI week under the calorie floor, or one whose text asks for that, is dropped for the builder week.
+function checkedResult(result) {
+  if (!result || result.source === 'builder') return result;
+  const plan = safetyGate.liftToFloor(result.plan, targetGuard.MIN_KCAL, planEngine.totalsOf);
+  if (safetyGate.checkMealPlan(plan)) {
+    return { ...result, source: 'builder', provider: null, attempts: [...(result.attempts || []), 'unsafe_intake'] };
+  }
+  return plan === result.plan ? result : { ...result, plan };
+}
+
 router.post('/generate', requireAuth, async (req, res) => {
+  if (safetyGate.stopped('/api/meal-plan/generate', req, res)) return undefined;
   const parsed = planInput(req.body);
   if (parsed.error) return res.status(400).json({ success: false, error: parsed.error });
   // Plan from the saved filters plus the ones sent: a saved filter always applies, even with nothing ticked.
@@ -285,6 +323,7 @@ router.post('/generate', requireAuth, async (req, res) => {
   let stored = mealSafety.profileFilters(profile);
   const merged = mealSafety.mergeFilters(stored, { dietary: parsed.dietary });
   const input = { ...parsed, dietary: parsed.dietary, allergies: merged.allergies };
+  if (early) guardPlan(res, input, profile, await savedSettings(req.user.userId));
   // Deterministic food-DB plan only: no AI call, no data leaves FitMunch, no
   // credit, so no AI consent is needed. Used by onboarding without consent.
   if (req.body && req.body.builderOnly === true) {
@@ -324,7 +363,7 @@ router.post('/generate', requireAuth, async (req, res) => {
     if (profileRead) await rememberFilters(req.user.userId, input.dietary);
     return filteredPlan(dietGuard.combineFilters(profile, input.dietary), !!(stored && stored.pastBudget));
   }
-  let job = null; let jobTier = 'free';
+  let job = null; let jobTier = 'free'; let accountSettings = null;
   try {
     let gate = null;
     const hasAi = aiClient.hasProvider();
@@ -335,6 +374,7 @@ router.post('/generate', requireAuth, async (req, res) => {
       const { getUserById } = require('./server/storage.js');
       try {
         const account = await getUserById(req.user.userId);
+        accountSettings = account && account.settings;
         const denied = consentResponse(account && account.settings);
         if (denied) return res.status(denied.status).json(denied.body);
       } catch (_) {
@@ -343,6 +383,8 @@ router.post('/generate', requireAuth, async (req, res) => {
           error: "We couldn't check your AI settings. Please try again.",
         });
       }
+    } else {
+      accountSettings = await savedSettings(req.user.userId);
     }
     // Saved filters, read after the consent check and before any usage is charged.
     // If they can't be read, fail closed: builder only.
@@ -359,7 +401,12 @@ router.post('/generate', requireAuth, async (req, res) => {
       if (process.env.DATABASE_URL) return unreadPlan(res);
       saved = null;
     }
+    guardPlan(res, input, profile, accountSettings);
     if (saved === null || saved.length) return await filteredPlan(saved || [], !!(stored && stored.pastBudget));
+    // Saved text raised a concern: the checked builder week, with no model call and no credit.
+    if (safetyGate.savedCrisis(profile, accountSettings)) {
+      return res.json({ success: true, plan: builtPlan(input, dietGuard.combineFilters(profile, input.dietary), !!(stored && stored.pastBudget)), source: 'builder', provider: null });
+    }
     if (hasAi && mealJob.enabled()) {
       // Job path (FM_MEAL_JOBS): read the shared allowance, take the one live slot, charge only on delivery.
       jobTier = await userTier(req.user.userId);
@@ -445,12 +492,12 @@ router.post('/generate', requireAuth, async (req, res) => {
       return r;
     }) : null;
     const started = Date.now();
-    const result = await planEngine.generatePlan(input, {
+    const result = checkedResult(await planEngine.generatePlan(input, {
       callAi,
       budgetMs: PLAN_BUDGET_MS(),
       attemptMs,
       maxAttempts: 1, // day retries live inside the fan-out; never re-ask for the whole week
-    });
+    }));
     if (result.attempts.length) {
       console.warn('[meal-planner] AI plan rejected:', result.attempts.join(', '), '->', result.source, `${Date.now() - started}ms`);
     }

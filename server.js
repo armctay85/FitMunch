@@ -905,6 +905,9 @@ async function quickCheckoutEmailLimited(canonical) {
 
 // Signed-out first week. No account, no AI, no saved sample day.
 const { previewWeek } = require('./lib/first-run-plan');
+const { guardPreview } = require('./server/target-guard');
+const { previewBody } = require('./server/body-units');
+const safetyGate = require('./server/safety-gate');
 const firstRunLimiter = rateLimit({
   windowMs: 15 * 60 * 1000,
   limit: 30,
@@ -915,13 +918,15 @@ const firstRunLimiter = rateLimit({
 });
 app.post('/api/first-run/preview', firstRunLimiter, (req, res) => {
   try {
+    if (safetyGate.stopped('/api/first-run/preview', req, res)) return undefined;
     const body = req.body || {};
-    const out = previewWeek({
+    const measured = previewBody(body);
+    if (measured.error) return res.status(400).json({ success: false, error: measured.error });
+    const out = guardPreview(previewWeek, {
       goal: body.goal,
-      weightKg: body.weightKg,
-      targetWeightKg: body.targetWeightKg,
+      ...measured.input,
       training: body.training,
-    });
+    }, measured.heightCm);
     res.set('Cache-Control', 'no-store');
     res.json(out);
   } catch (err) {
@@ -948,15 +953,17 @@ const groceryToolLimiter = rateLimit({
 app.post('/api/grocery-tool/generate', groceryToolLimiter, (req, res) => {
   res.set('Cache-Control', 'no-store');
   try {
+    if (safetyGate.stopped('/api/grocery-tool/generate', req, res)) return undefined;
     const body = req.body || {};
-    const out = previewGroceryWeek({
+    const measured = previewBody(body);
+    if (measured.error) return res.status(400).json({ success: false, error: measured.error });
+    const out = guardPreview(previewGroceryWeek, {
       goal: body.goal,
-      weightKg: body.weightKg,
-      targetWeightKg: body.targetWeightKg,
+      ...measured.input,
       training: body.training,
       allergies: body.allergies,
       excludeOwned: body.excludeOwned,
-    });
+    }, measured.heightCm);
     res.json(groceryNeutral(out));
   } catch (err) {
     const status = Number(err && err.status) || 500;

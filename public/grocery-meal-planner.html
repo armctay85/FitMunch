@@ -67,6 +67,7 @@
     <div class="gt-field"><label for="gt-training">Training</label><select id="gt-training" name="training" required><option value="">Pick how often you train</option><option value="sedentary">Desk job, little exercise</option><option value="light">1 to 3 sessions a week</option><option value="moderate">3 to 5 sessions a week</option><option value="active">6 to 7 sessions a week</option><option value="very_active">Physical job plus training</option></select></div>
     <div class="gt-field"><label for="gt-weight">Current weight (kg)</label><input id="gt-weight" name="weightKg" type="number" inputmode="decimal" min="35" max="300" step="0.1" required/></div>
     <div class="gt-field"><label for="gt-target">Target weight (kg)</label><input id="gt-target" name="targetWeightKg" type="number" inputmode="decimal" min="35" max="300" step="0.1" required/></div>
+    <div class="gt-field gt-wide"><label for="gt-height">Height (cm, optional)</label><input id="gt-height" name="heightCm" type="number" inputmode="decimal" min="120" max="230" step="0.1"/><span class="gt-hint">We need your height to check whether a weight is healthy for you.</span></div>
     <div class="gt-field gt-wide"><label for="gt-allergies">Allergies (optional)</label><input id="gt-allergies" name="allergies" type="text" maxlength="200" autocomplete="off"/><span class="gt-hint">Separate with commas, for example: peanut, egg. Always read the label too.</span></div>
     <div class="gt-field gt-wide"><label for="gt-owned">Foods you already have (optional)</label><textarea id="gt-owned" name="owned" maxlength="600"></textarea><span class="gt-hint">Separate with commas, for example: olive oil, rolled oats. Those lines are left off the list.</span></div>
     <div class="gt-field gt-wide"><button id="gt-go" class="gt-go" type="submit">Build my grocery list</button></div>
@@ -130,7 +131,7 @@
 </footer>
 
 <script src="/js/fm-track.js?v=423670fb12f4" defer></script>
-<script src="/js/grocery-tool.js?v=a65ece3b1f8e" defer></script>
+<script src="/js/grocery-tool.js?v=ede7f4488561" defer></script>
 <script>window.va=window.va||function(){(window.vaq=window.vaq||[]).push(arguments);};
 window.va('beforeSend',function(e){try{var u=new URL(e.url);return Object.assign({},e,{url:u.origin+u.pathname});}catch(_){return null;}});</script>
 <script defer src="/_vercel/insights/script.js"></script>

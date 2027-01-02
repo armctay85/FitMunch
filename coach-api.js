@@ -6,6 +6,7 @@ const jwt = require('jsonwebtoken');
 const { jwtSecret } = require('./lib/fitmunch-checkout');
 const { isInternalLeak, GENERIC_API_ERROR } = require('./lib/public-error');
 const store = require('./lib/coach-store');
+const targetGuard = require('./server/target-guard');
 const {
   buildCoachPlan,
   evaluateCoachClientGate,
@@ -278,6 +279,8 @@ api.post('/plans', requirePt, async (req, res) => {
     }
     const mapped = mapSavedProfile(saved);
     if (!mapped.ok) throw fail(mapped.code, mapped.message);
+    const rangeError = targetGuard.targetError(body.kcal === undefined ? null : body.kcal);
+    if (rangeError) throw fail('bad_targets', rangeError);
     const plan = buildCoachPlan({
       kcal: body.kcal,
       protein: body.protein,

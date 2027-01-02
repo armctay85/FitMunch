@@ -74,7 +74,7 @@ afterAll(async () => { if (pool) await pool.end(); });
 
 maybe('Save and build my week -> Home (real SQL)', () => {
   it('a brand-new user saves calories and all three macros with no profile row and no profileUpdatedAt', async () => {
-    const r = await post('/api/user/profile', { fitnessGoal: 'lose_weight', targetCalories: 1860, targetProtein: 141, targetCarbs: 207, targetFat: 52 });
+    const r = await post('/api/user/profile', { fitnessGoal: 'lose_weight', targetCalories: 1860, targetProtein: 141, targetCarbs: 207, targetFat: 52, heightCm: 170, weightKg: 75 });
     expect(r.status).toBe(200);
     const p = (await get(`/api/user/profile/${U}`)).body.profile;
     expect([p.fitnessGoal, p.targetCalories, p.targetProtein, p.targetCarbs, p.targetFat]).toEqual(['lose_weight', 1860, 141, 207, 52]);
@@ -82,7 +82,7 @@ maybe('Save and build my week -> Home (real SQL)', () => {
   });
 
   it('the ticked diet week is saved, comes back first for Home, and gives a meat-free shopping list; 0 AI calls', async () => {
-    await post('/api/user/profile', { fitnessGoal: 'lose_weight', targetCalories: 1860, targetProtein: 141, targetCarbs: 207, targetFat: 52 });
+    await post('/api/user/profile', { fitnessGoal: 'lose_weight', targetCalories: 1860, targetProtein: 141, targetCarbs: 207, targetFat: 52, heightCm: 170, weightKg: 75 });
     await post('/api/meal-plans', { name: 'Older plan', meals: [] });
     const g = await post('/api/meal-plan/generate', { builderOnly: true, goal: 'lose_weight', days: 7, calories: 1860, protein: 141, dietary: ['vegetarian'] });
     expect(g.status).toBe(200);
