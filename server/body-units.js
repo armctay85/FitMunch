@@ -34,23 +34,30 @@ function plain(v) {
   return t !== null && /^\d+(?:\.\d+)?$/.test(t) ? Number(t) : NaN;
 }
 
+function unitText(u) {
+  const t = text(u);
+  return t === null ? null : t.replace(/\.$/, '');
+}
+const IMPERIAL = /^(?:imperial|us|usa|customary|us customary)$/;
+const METRIC = /^(?:metric|si)$/;
+
 /** 'kg' | 'lb' | null for an unknown unit. Blank means kg. */
 function weightUnit(u) {
   if (blank(u)) return 'kg';
-  const t = text(u);
+  const t = unitText(u);
   if (t === null) return null;
-  if (new RegExp(`^${KG}$`).test(t) || t === 'metric') return 'kg';
-  if (new RegExp(`^${LB}$`).test(t) || t === 'imperial') return 'lb';
+  if (new RegExp(`^${KG}$`).test(t) || METRIC.test(t)) return 'kg';
+  if (new RegExp(`^${LB}$`).test(t) || IMPERIAL.test(t)) return 'lb';
   return null;
 }
 
 function heightUnit(u) {
   if (blank(u)) return 'cm';
-  const t = text(u);
+  const t = unitText(u);
   if (t === null) return null;
-  if (new RegExp(`^${CM}$`).test(t) || t === 'metric') return 'cm';
+  if (new RegExp(`^${CM}$`).test(t) || METRIC.test(t)) return 'cm';
   if (new RegExp(`^${IN}$`).test(t)) return 'in';
-  if (/^(?:ft|foot|feet|ft\/in|ft ?in|ftin|imperial)$/.test(t)) return 'ft';
+  if (/^(?:ft|foot|feet|ft ?\/ ?in|ft ?in|ftin)$/.test(t) || IMPERIAL.test(t)) return 'ft';
   return null;
 }
 
@@ -100,7 +107,8 @@ function readHeight(v, unit) {
   if (feet) return readFeet(feet[1], feet[2]);
   if (fallback === 'ft') {
     const pair = /^(\d)[ /.-](\d{1,2})$/.exec(t);
-    if (pair && !/^\d\.\d$/.test(t)) return readFeet(pair[1], pair[2]);
+    // "5.10" and "5.11" can only mean feet and inches.
+    if (pair && !/^\d\.(?:\d|0\d)$/.test(t)) return readFeet(pair[1], pair[2]);
   }
   const m = HEIGHT_RE.exec(t);
   if (!m) return { error: HEIGHT_ERROR };
@@ -109,7 +117,7 @@ function readHeight(v, unit) {
   const u = m[2] ? heightUnit(m[2]) : fallback;
   if (u === 'in') return fromInches(n);
   // Under "imperial" a figure above 9 can only be inches.
-  if (u === 'ft') return n > 9 && text(unit) === 'imperial' ? fromInches(n) : readFeet(n);
+  if (u === 'ft') return n > 9 && IMPERIAL.test(unitText(unit) || '') ? fromInches(n) : readFeet(n);
   return { value: n };
 }
 
@@ -123,23 +131,30 @@ const WEIGHT_UNIT = ['weightUnit', 'weightUnits', 'weight_unit'];
 const HEIGHT_UNIT = ['heightUnit', 'heightUnits', 'height_unit'];
 const SYSTEM = ['unit', 'units', 'unitSystem'];
 
-// A general unit field may be about something else, so it only counts when it names a body unit.
-function systemOf(b, known) {
+// A general unit field applies to fields that do not name their own unit ("weight", never "weightKg").
+// One that names only the other measurement is ignored. An unknown one is refused.
+function systemOf(b, own, other) {
   const s = first(b, SYSTEM);
-  return s !== undefined && known(s) ? s : undefined;
+  if (s === undefined || own(s)) return s;
+  return other(s) ? undefined : s;
+}
+
+function pick(b, keys, named, own, other) {
+  const key = keys.find((k) => !blank(b[k]));
+  if (key === undefined) return null;
+  return { value: b[key], unit: named || (/(?:Kg|Cm)$/.test(key) ? undefined : systemOf(b, own, other)) };
 }
 
 function pickWeight(b, metric, imperial) {
-  const kg = first(b, metric);
-  if (kg !== undefined) return readWeight(kg, first(b, WEIGHT_UNIT) || systemOf(b, weightUnit));
+  const kg = pick(b, metric, first(b, WEIGHT_UNIT), weightUnit, heightUnit);
+  if (kg) return readWeight(kg.value, kg.unit);
   const lb = first(b, imperial);
   return lb === undefined ? { value: null } : readWeight(lb, 'lb');
 }
 
 function pickHeight(b, metric) {
-  const unit = first(b, HEIGHT_UNIT) || systemOf(b, heightUnit);
-  const cm = first(b, metric);
-  if (cm !== undefined) return readHeight(cm, unit);
+  const cm = pick(b, metric, first(b, HEIGHT_UNIT), heightUnit, weightUnit);
+  if (cm) return readHeight(cm.value, cm.unit);
   const ft = first(b, HEIGHT_FT);
   const inches = first(b, HEIGHT_IN);
   if (ft !== undefined) return readFeet(ft, inches);

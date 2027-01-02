@@ -272,6 +272,14 @@ async function blocksAi(userId) {
   } catch (_) { return !!process.env.DATABASE_URL; }
 }
 
+// The saved safety flag for paths that build a plan without the consent check.
+async function savedSettings(userId) {
+  try {
+    const account = await require('./server/storage.js').getUserById(userId);
+    return account && account.settings;
+  } catch (_) { return null; }
+}
+
 // Withholds a deficit for an underweight profile on every path that serves a plan.
 function guardPlan(res, input, profile, settings) {
   // Saved text that raised a concern keeps the plan at maintenance or above.
@@ -315,7 +323,7 @@ router.post('/generate', requireAuth, async (req, res) => {
   let stored = mealSafety.profileFilters(profile);
   const merged = mealSafety.mergeFilters(stored, { dietary: parsed.dietary });
   const input = { ...parsed, dietary: parsed.dietary, allergies: merged.allergies };
-  guardPlan(res, input, profile);
+  if (early) guardPlan(res, input, profile, await savedSettings(req.user.userId));
   // Deterministic food-DB plan only: no AI call, no data leaves FitMunch, no
   // credit, so no AI consent is needed. Used by onboarding without consent.
   if (req.body && req.body.builderOnly === true) {
@@ -375,6 +383,8 @@ router.post('/generate', requireAuth, async (req, res) => {
           error: "We couldn't check your AI settings. Please try again.",
         });
       }
+    } else {
+      accountSettings = await savedSettings(req.user.userId);
     }
     // Saved filters, read after the consent check and before any usage is charged.
     // If they can't be read, fail closed: builder only.

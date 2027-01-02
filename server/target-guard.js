@@ -67,9 +67,22 @@ function isLowBmi(heightCm, weightKg) {
   return bmi !== null && bmi < MIN_BMI;
 }
 
+const DEFICIT_WORDS = new RegExp('\\b(?:'
+  + '(?:los[ei]|losing|loose|loosing|drop|dropping|shed|shedding|burn|burning|torch|melt|reduce|reducing|cut|cutting|trim|trimming|shift|shifting|get rid of|lower|decrease|strip) '
+  + '(?:(?:off|down|some|more|my|the|this|a|bit|of|lot|few|couple|about|around|least|at|extra|excess|stubborn|body|belly|tummy|stomach|visceral|another|\\d[\\d.]*|kgs?|kilos?|kilograms?|lbs?|pounds?|stone) ){0,6}'
+  + '(?:weight|fat|kgs?|kilos?|kilograms?|lbs?|pounds?|stone|belly|flab|bodyfat|body fat)\\b'
+  + '|(?:weight|fat|bodyfat) ?(?:loss|reduction|burn\\w*)'
+  + '|shred\\w*|slim\\w*|skinn(?:y|ier)|thinner|leaner|lean (?:out|down)|get (?:lean|thin|ripped)|ripped|dieting|deficit'
+  + '|(?:on|start|do|begin) a (?:cut|diet)|mini ?cut|weigh less|drop (?:a |two |\\d+ )?(?:dress |clothing )?sizes?'
+  + ')\\b');
+const NOT_DEFICIT = /\b(?:not|never|no|without|stop|avoid|don'?t|dont|do not)(?: want to| trying to| to)? (?:\w+ ){0,2}?(?:los[ei]|losing|loss|cut\w*|diet\w*|deficit|shred\w*|drop\w*)\b(?: (?:any )?(?:weight|fat))?/g;
+
 function isDeficitGoal(goal) {
   if (typeof goal !== 'string') return false;
-  const g = goal.trim().toLowerCase().replace(/[\s-]+/g, '_');
+  const words = goal.slice(0, 500).replace(/([a-z])([A-Z])/g, '$1 $2').toLowerCase()
+    .replace(/(\d)([a-z])/g, '$1 $2').replace(/[^a-z0-9.']+/g, ' ').replace(NOT_DEFICIT, ' ').trim();
+  if (DEFICIT_WORDS.test(words)) return true;
+  const g = words.replace(/\s+/g, '_');
   return /^(?:lose|losing|loss|weight_?loss|fat_?loss|cut|cutting|shred|shredding|slim|slimming|lean_down|deficit|calorie_deficit|diet|reduce)(?:_|$)/.test(g)
     || /(?:^|_)(?:weight_loss|fat_loss|lose_weight|lose_fat)(?:_|$)/.test(g);
 }

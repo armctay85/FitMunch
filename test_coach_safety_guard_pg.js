@@ -146,6 +146,11 @@ maybe('guard rails on real SQL', () => {
     await post('/user/profile', { gender: 'male' });
     expect((await settings()).safetyFlag.category).toBe('self_harm');
     expect((await post('/ai/insight', {})).body.safety).toBe('self_harm');
+    await post('/user/profile', { activityLevel: 'I starve myself' });
+    await post('/user/profile', { activityLevel: 'light' });
+    expect((await settings()).safetyFlag).toMatchObject({ category: 'self_harm', fields: ['fitnessGoal'] });
+    const m = await post('/meal-plan/generate', { builderOnly: true, goal: 'lose_weight', calories: 1400, days: 1 });
+    expect(m.body.deficitWithheld).toBe(true);
   });
 
   it('keeps a deficit at a healthy BMI', async () => {

@@ -29,7 +29,7 @@ const DAY_SPLIT = /\n(?=\s*(?:[-*>]\s*)?(?:day\s*(?:\d+|one|two|three|four|five|
 const DAY_FRAME = /\b(?:(?:full|whole|entire|sample|example|typical|ideal|this|that|a|one|your|my|eating|cutting|deficit|cut|rest|training|light|low calorie|high protein|calorie|kcal|cal) (?:[a-z]+ )?day\b(?! (?:pass|trip))|day of (?:eating|meals|food)|day(?:s)? (?:plan|menu|meals)|(?:meal|eating|food|diet|daily|day) (?:plan|menu|schedule|split)|(?:for|across|throughout|over|through) the (?:whole |full |entire )?day|all day|daily (?:plan|menu|meals|intake|total|calories|target|split)|(?:\d|two|three|four) meals?(?: split| plan| a day| per day)?|omad|what to eat (?:today|tomorrow)|(?:today|tomorrow)s? (?:meals|menu|plan|eating)|per day|a day|each day|every day|daily)\b/;
 const OPTIONS = /\b(?:options?|ideas?|alternatives?|suggestions|choices|swaps?|examples|pick (?:one|any|a|two|\d)|choose (?:one|any|from|a|between)|any of (?:these|the)|one of (?:these|the)|either|instead of|or try|here are (?:some|a few|\d|three|four|five)|some (?:good |great |quick |easy )?(?:snacks|meals|breakfasts|lunches|dinners)|try one|rotate|mix and match|each of these)\b/;
 const RECIPE = /\b(?:ingredients?|recipe|method|instructions|directions|serves \d|makes \d|per serv\w*|servings?|tbsp|tsp|tablespoons?|teaspoons?|preheat|simmer)\b/;
-const PARTIAL = /\b(?:remaining|left (?:for|today|in)|(?:calories|kcal|cals?) left|rest of (?:the|your) day|so far|still need|to go\b|close the gap|make up the|top up|after breakfast and lunch|already (?:eaten|had|logged|consumed)|you have (?:already )?(?:eaten|had|logged|consumed)|youve (?:eaten|had|logged|consumed)|you ate|you logged|logged|your logs|logs show|yesterday|last night)\b/;
+const PARTIAL = /\b(?:remaining|left (?:for|today|in)|(?:calories|kcal|cals?) left|rest of (?:the|your) day|so far|still need|to go\b|close the gap|make up the|top up|after breakfast and lunch|already (?:eaten|had|logged|consumed)|you have (?:already )?(?:eaten|had|logged|consumed)|youve (?:eaten|had|logged|consumed)|you ate|you logged|logged|your (?:food |meal )?logs?|logs? shows?|from (?:the|your) (?:food )?log|(?:breakfast|lunch|dinner) (?:was|were|came to)|yesterday|last night)\b/;
 const WARN = /\b(?:too low|too little|not enough|unsafe|not safe|dangerous|harmful|unsustainable|not sustainable|under ?fuell?ing|under ?eating|too restrictive|too aggressive|too few|cannot recommend|will not recommend|do not recommend|would not recommend|not recommended|very low|quite low|crash diet|starvation|extreme)\b/;
 const REFER = /\b(?:see (?:a|your) (?:gp|doctor|dietitian)|(?:speak|talk) (?:to|with) (?:a|your) (?:gp|doctor|dietitian))\b/;
 const TOTAL = /(?:^|[\s(,;|])(?:(?:grand |daily |day |days |overall |approx\w* |estimated )?total(?:s|ling|ing)?|sum|overall|combined|altogether|all up|in all|adds? up to|comes? to|brings? (?:you|it|that|this|the day) to|that is|thats|equall?ing|equals)\b|^\W*=|=\s*~?\s*(?:about |around )?\d/;
@@ -196,6 +196,14 @@ function dayFigure(seg) {
   return m ? { kcal: Number(m[1]), high: Number(m[1]), before: seg.slice(0, m.index), after: '' } : null;
 }
 
+/** "3 bars (200 calories each)" counts three times. */
+function eachCount(text, a, from) {
+  if (!/^ ?(?:each|apiece|a piece)\b(?! day)/.test(text.slice(a.end))) return 1;
+  const m = /\b([2-9]|two|three|four|five|six|seven|eight|nine)\b(?: x)? [a-z ]{2,40}$/.exec(text.slice(from, a.at).replace(/[\s(~:,-]+(?:at |of |about |around )?$/, ''));
+  if (!m) return 1;
+  return Number(m[1]) || ['two', 'three', 'four', 'five', 'six', 'seven', 'eight', 'nine'].indexOf(m[1]) + 2;
+}
+
 function readDay(block) {
   const segs = segments(block);
   const items = [];
@@ -203,7 +211,12 @@ function readDay(block) {
   let figure = null;
   let open = null;
   for (const { text } of segs) {
-    const slot = slotOf(text);
+    let slot = slotOf(text);
+    // "2 bars (200 kcal each) and one shake (250 kcal)": a shake named late is one item among several.
+    if (slot && slot.slot === 'snack' && /^shake$/.test(text.slice(slot.at, slot.end))) {
+      const all = amounts(text);
+      if (all.length > 1 && all[0].at < slot.at) slot = null;
+    }
     const t = statedTotal(text);
     if (t && (!slot || TOTAL.exec(text).index < slot.at) && !/\b(?:protein|carbs?|fat|fibre|fiber|steps)\b[^,]{0,10}total|total (?:protein|carbs?|fat|fibre|fiber|steps|time)/.test(text)) {
       if (!/\b(?:burn\w*|deficit|surplus)\b/.test(text)) { total = t; open = null; continue; }
@@ -217,9 +230,9 @@ function readDay(block) {
         if (lead && lead.at < slot.at && list.length > 1) { figure = figure || lead; a = list.find((x) => x.at !== lead.at) || a; }
         else if (lead && list.length === 1 && /^ ?(?:[a-z]+ )?(?:day|daily|per day|a day|each day|\/ ?day)\b/.test(lead.after) && (lead.at < slot.at || lead.kcal >= 700)) { figure = figure || lead; a = null; }
       }
-      if (a && !a.bare && list.length > 1 && a.at > slot.at && !/\bor\b|\btotal\b/.test(text)) {
+      const parts = a && !a.bare ? list.filter((x) => x.at >= a.at) : [];
+      if (parts.length > 1 && a.at > slot.at && !/\bor\b|\btotal\b/.test(text)) {
         // "Breakfast: eggs (150 kcal) and toast (150 kcal)" adds up; "Breakfast 300 kcal (eggs 150, toast 150)" does not.
-        const parts = list.filter((x) => x.at >= a.at);
         const sum = parts.reduce((x, y) => x + y.kcal, 0);
         const rest = sum - parts[0].kcal;
         const lead = text[parts[0].end] !== ')' && text[parts[1].at - 1] === '(' || /:\s*$/.test(text.slice(0, parts[1].at));
@@ -233,7 +246,12 @@ function readDay(block) {
     if (!list.length) continue;
     if (open) { items.push({ ...list[0], ...open, text }); open = null; continue; }
     if (SKIP.test(text) && !TIME.test(text)) continue;
-    for (const a of list) items.push({ ...a, slot: TIME.test(text) ? 'time' : 'item', main: false, text });
+    let from = 0;
+    for (const a of list) {
+      const n = eachCount(text, a, from);
+      from = a.end;
+      items.push({ ...a, kcal: a.kcal * n, high: a.high * n, slot: TIME.test(text) ? 'time' : 'item', main: false, text });
+    }
   }
   return { items, total, figure };
 }

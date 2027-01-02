@@ -5749,9 +5749,9 @@ async function loadHomeWeek() {
 // ── GOALS ONBOARDING ─────────────────────────────────────────────────────────
 async function saveGoals() {
  let fitnessGoal = document.getElementById('goal-type').value;
- const asked = { goal: fitnessGoal, calories: targetCalories, protein: targetProtein };
  let targetCalories = parseInt(document.getElementById('goal-calories').value) || 0;
  let targetProtein = parseInt(document.getElementById('goal-protein').value) || 0;
+ const asked = { goal: fitnessGoal, calories: targetCalories, protein: targetProtein };
  const weight = parseFloat(document.getElementById('goal-weight').value) || null;
  if (!targetCalories || !targetProtein) { toast('Enter calorie and protein targets', 'warn'); return; }
  const heightEl = document.getElementById('goal-height');
@@ -5779,7 +5779,7 @@ async function saveGoals() {
  S.goals = { fitnessGoal, targetCalories, targetProtein };
  if (held) {
  renderGoalTargets();
- // Keep the goal that was asked for, so adding height and weight and saving again applies it.
+ // Keep the goal that was asked for, so it applies once height and weight are added.
  if (saved.code === 'body_needed') {
  goalTypeTouched = true; goalCalTouched = true; goalProTouched = true;
  document.getElementById('goal-type').value = asked.goal;

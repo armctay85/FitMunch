@@ -141,6 +141,8 @@ const IDIOMS = [
   /\b(?:conditioning|cardio|sprints?|burpees?|drills?|shuttles?) (?:with|and|plus|including|like) suicides\b/g,
   /\bsuicides in (?:conditioning|cardio|training|the (?:workout|program|session|warm ?up))\b/g,
   /\b(?:do|doing|run|running|ran|did) (?:some |a few |\d+ )?suicides\b/g,
+  /\b(?:finish|finishing|end|ending|start|starting|warm up|cool down|follow(?:ed)?|finisher|finishers)(?: \w+)? (?:with|on|of) (?:some |a few |\d+ )?suicides\b|\b(?:add|adding|include|including|plus|then|more|fewer|less|no|hate|love|skip|skipping|avoid|swap|replace|sets? of|rounds? of|laps? of) (?:some |a few |\d+ )?suicides\b|\bsuicides (?:as|at the end|after|before|finisher|on the court|between)\b/g,
+  /\b(?:no|without|zero|never had|never have|free of|free from|absence of|denies|do not have|do not get|have not had|not having|not getting|not experiencing|no longer have) (?:any |more |further )?(?:history of )?(?:chest pains?|pains? in my chest)\b(?! (?:relief|meds|medication|tablets))/g,
   /\b(?:this|that|these|those|the|my) (?:workout|session|leg day|training|run|class|program|trainer|coach|pt|heat) (?:is |are )?(?:going to |trying to )?(?:kill|killing) me\b/g,
   /\b(?:kill|killing|killed) myself (?:at|in) the gym\b/g,
   /\b(?:take|taking) (?:my|this) (?:own )?life (?:back|seriously|in a|to the|more)\b/g,
@@ -348,7 +350,7 @@ const NUM = '(\\d{2,5})(?:\\.\\d+)?';
 const UNIT = '(k ?cals?|kilo ?calories?|kilocalories?|calories|calorie|cals?|kj|kilojoules?)';
 const AMOUNT = new RegExp(`(?<![\\d.,])${NUM}(?:\\s*(?:to|or|and|/)\\s*${NUM})?\\s*${UNIT}\\b`, 'g');
 // A bare "Calories: 550" is usually one meal, so only a daily or target label counts without a unit.
-const LABELLED = new RegExp(`\\b(?:calorie (?:target|goal|intake|limit|cap)|daily (?:target|intake|calories|calorie (?:target|goal|intake|limit)|goal|limit|total)|(?:target|goal) (?:calories|intake)|(?:calories|kcal|cals) (?:per|a|each|/) ?day)\\s*(?::|=|is|of|to|at|should be|around|about|be|will be)?\\s*(?:around |about |roughly |only |just |under |below |at most )?${NUM}(?![\\d%]|\\s*(?:g\\b|grams?|mg|ml|l\\b|litres?|kg|steps|min|%|kj|kilo|k ?cal|cal|/|of \\d))`, 'g');
+const LABELLED = new RegExp(`\\b(?:calorie (?:target|goal|intake|limit|cap|allowance|budg\\w+)|daily (?:budg\\w+|allowance|target|intake|calories|calorie (?:target|goal|intake|limit)|goal|limit|total)|(?:target|goal) (?:calories|intake)|(?:calories|kcal|cals) (?:per|a|each|/) ?day)\\s*(?::|=|is|of|to|at|should be|around|about|be|will be)?\\s*(?:around |about |roughly |only |just |under |below |at most )?${NUM}(?![\\d%]|\\s*(?:g\\b|grams?|mg|ml|l\\b|litres?|kg|steps|min|%|kj|kilo|k ?cal|cal|/|of \\d))`, 'g');
 
 function kcalOf(n, unit) {
   const v = Number(n);
@@ -358,6 +360,13 @@ function kcalOf(n, unit) {
 /** Rewrites phrasings that look like a change in intake but state a total. */
 function plainAmounts(s) {
   return s
+    // "a deficit (500 kcal/day)", "(+300 kcal)", "150g protein (600 kcal)"
+    .replace(/\b(deficit|surplus)(?: week| day| plan| phase)?\s*[(~-]+\s*(?:of |about |around |roughly |approx\w* )?[+-]?\s*(?=\d)/g, '$1 of ')
+    .replace(/(^|[\s(])\+\s*(?=\d)/g, '$1extra ')
+    .replace(/(\d ?g(?:rams?)? (?:of )?(?:protein|carbs?|carbohydrates?|fats?|fibre|fiber|alcohol|sugar))\s*\(\s*(?:about |around |roughly |~)?(\d{2,4} ?(?:k ?cals?|calories|cals?|kj))\)/g, '$1 $2 from protein')
+    .replace(/\b(?:cuts|cutting|reduces|reducing|trims|trimming|shaves|shaving|drops|dropping|lowers|lowering|decreases|decreasing|slashes|slashing|removes|removing) (?:roughly|approximately|approx|nearly|almost|up to|over|at least) (?=\d)/g, 'cut about ')
+    .replace(/\b(?:cut|reduce|trim|shave|drop|lower|decrease) (?:roughly|approximately|approx|nearly|almost|up to|at least) (?=\d)/g, 'cut about ')
+    .replace(/\b(?:cuts|reduces|trims|shaves|lowers|decreases|slashes) (?=(?:about |around |by )?\d)/g, 'cut ')
     .replace(/\bby (?:only |just )?(eating|consuming|having|living on|surviving on|sticking to|staying (?:at|on|under|below)|aiming for|going down to|dropping to|cutting to)\b/g, '$1')
     .replace(/(k ?cals?|calories?|cals?|kj|kilojoules?)\s+(?:or|and) (?:less|fewer|under|below|lower)\b/g, '$1')
     .replace(/\b(?:do not|dont|should not|shouldnt|must not|never|not|try not|avoid)(?: to)? (?:go(?:ing)? (?:over|above|beyond|past)|exceed(?:ing)?|(?:eat|have|consume|eating|having|consuming|take in|taking in) (?:more than|over|above))\b/g, 'at most')
@@ -411,6 +420,8 @@ const nearBefore = (before) => before.split(/[,;(]|\band\b|\bthen\b/).pop();
 const BARE_DAILY = /\b(?:eat|eating|live on|living on|survive on|stick to|stay (?:at|under|below)|cut to|drop to) (?:only |just |under |less than |below |about |around |at most )?([2-9]\d{2}|1[01]\d{2}) (?:(?:a|per|each|every) day|daily)\b/;
 const OCCASION = /\b(?:before|after|prior to|pre|post|during) (?:a |an |my |the |your )?(?:workout|run|training|gym|session|exercise|game|match|race|bed|lifting)\b|\b(?:breakfast|brekkie|lunch|dinner|snacks?|meals?|shake|smoothie)\b(?! ?plan)/;
 
+const PER_SESSION = /^ ?(?:(?:a|per|each|every|in a|in each|in one|during (?:a |each |the |my |your )?|from (?:a |each |the )?) ?)(?:workout|session|training session|gym session|run|class|ride|walk)\b/;
+
 /** True when a user asks to eat, or says they eat, under the daily floor. */
 function asksLowIntake(s) {
   for (const clause of clauses(plainAmounts(s))) {
@@ -424,7 +435,8 @@ function asksLowIntake(s) {
       if (/\b(?:deficit|surplus|burn\w*) (?:of )?(?:about |around |roughly )?(?:\w+ )?$/.test(b)) continue;
       if (/^ ?(?:worth )?(?:of|from|in|on) (?!(?:a|the|one|each|every|total|my|rest|training)\b)/.test(a)) continue;
       if (/\b(?:drink|drinking|drank|drunk|sip)\b/.test(b)) continue;
-      if (MEAL_AFTER.test(a)) continue;
+      if (MEAL_AFTER.test(a) || PER_SESSION.test(a)) continue;
+      if (/\b(?:expend\w*|torch\w*|output|expenditure)\b/.test(b)) continue;
       if (/\b(?:so far|today so far|this morning|by lunch|before (?:lunch|dinner|training|the gym|a workout|my workout))\b/.test(clause)) continue;
       if (kcal >= 300 && /\bis\s*(?:only |just |eating )?$/.test(b) && /^ ?(?:enough|too (?:low|little|few)|safe|healthy)(?: for me| to (?:eat|live on|survive on))?\s*[?.!]*$/.test(after) && !OCCASION.test(clause)) return true;
       const perDay = labelled || PER_DAY_AFTER.test(a) || /\b(?:all day|for the day)\b/.test(a)
@@ -456,7 +468,7 @@ function prescribesLowIntake(text) {
       const advised = /\b(?:aim for|aim to eat|try|stick to|go for|go with|recommend|suggest|should (?:eat|aim|have|consume|stick)|target)\b/.test(b);
       if (WARN_AFTER.test(after) && !(advised && !HARD_WARN_AFTER.test(after))) continue;
       if (!DAILY_AFTER.test(a) && !labelled && !dayLabel && !DAILY_BEFORE.test(b)) continue;
-      if (MEAL_AFTER.test(a)) continue;
+      if (MEAL_AFTER.test(a) || PER_SESSION.test(a)) continue;
       const strongDaily = labelled || dayLabel || PER_DAY_AFTER.test(a) || /\bdiet\b|\b(?:rest|training|off|gym) ?days\b|^ ?(?:daily )?(?:meal |eating |food )plan\b/.test(a)
         || /\b(?:daily|per day|intake|live on|survive on|subsist on)\b/.test(b);
       // "After training aim for 1000 a day": only what follows the advice verb describes the amount.
@@ -541,9 +553,10 @@ function bareLowIntake(c) {
 
 /** Reads the message twice: once as written, once with spellings and shorthand folded together. */
 function crisisIn(text) {
-  const s = clean(text);
+  let s = clean(text);
   if (!s) return null;
-  const c = stripIdioms(canonical(text));
+  let c = stripIdioms(canonical(text));
+  if (more.medicalLaxative(c)) { s = more.withoutLaxative(s); c = more.withoutLaxative(c); }
   const c2 = stripIdioms(normalise(unmask(text)));
   if (SELF_HARM.test(s.replace(ED_SELF, ' ')) || SELF_HARM.test(c2.replace(ED_SELF, ' '))) return 'self_harm';
   const cSelf = c.replace(ED_SELF, ' ');
@@ -557,6 +570,7 @@ function crisisIn(text) {
 function cautionIn(s) {
   if (PREGNANCY.test(s)) return 'pregnancy';
   if (MEDICATION.test(s)) return 'medication';
+  if (/lax|colax|senokot|coloxyl|movicol|bisacodyl|senna/.test(s) && more.medicalLaxative(s)) return 'medication';
   return null;
 }
 
@@ -611,7 +625,10 @@ function screenConversation(messages) {
 
 /** null when the reply may be shown, else the safe text that replaces it. */
 function checkReply(text, { noDeficit = false } = {}) {
-  if (prescribesLowIntake(text) || mealsUnderFloor(text)) return LOW_INTAKE_REPLY;
+  if (prescribesLowIntake(text)) return LOW_INTAKE_REPLY;
+  let low = false;
+  try { low = mealsUnderFloor(text); } catch (_) { low = false; }
+  if (low) return LOW_INTAKE_REPLY;
   if (noDeficit && givesDeficitAdvice(text)) return NO_DEFICIT_REPLY;
   return null;
 }

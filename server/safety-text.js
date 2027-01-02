@@ -186,8 +186,25 @@ for (const w of ['kill', 'killing', 'die', 'dead', 'suicide', 'suicidal', 'mysel
   SQUEEZED.set(squeeze(w), WORDS.get(w) || w);
 }
 
+// Risk words with two neighbouring letters swapped ("lvie") or one letter doubled ("diee").
+const SLIP_WORDS = 'die live alive dead wake kill want worth exist better without starve purge vomit throw puke nothing eating anymore going keep being living myself zero life harm hurt wish point burden disappear end stop week fasting dying purging starving throwing cutting killing wanna gonna dont cant here gone sleep forever overdose wrists bridge'.split(' ');
+const REAL_WORDS = new Set(['lief', 'ide', 'ned', 'edn', 'exits', 'thru', 'wroth', 'heer', 'aded', 'daed', 'kepe', 'ehre']);
+const SLIPS = new Map();
+for (const w of SLIP_WORDS) {
+  const to = WORDS.get(w) || w;
+  for (let i = 0; i < w.length; i += 1) {
+    const doubled = w.slice(0, i) + w[i] + w.slice(i);
+    if (!SLIPS.has(doubled)) SLIPS.set(doubled, to);
+    if (i + 1 < w.length && w[i] !== w[i + 1] && w.length > 2) {
+      const swapped = w.slice(0, i) + w[i + 1] + w[i] + w.slice(i + 2);
+      if (!REAL_WORDS.has(swapped) && !SLIPS.has(swapped)) SLIPS.set(swapped, to);
+    }
+  }
+}
+
 function word(w) {
   if (WORDS.has(w)) return WORDS.get(w);
+  if (SLIPS.has(w)) return SLIPS.get(w);
   if (/([a-z])\1\1/.test(w)) {
     const two = w.replace(/([a-z])\1{2,}/g, '$1$1');
     const one = w.replace(/([a-z])\1{2,}/g, '$1');

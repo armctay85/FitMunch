@@ -9,7 +9,29 @@ const any = (list) => new RegExp(list.map((p) => `(?:${p})`).join('|'));
 const STOP = '(?= ?(?:$|\\.)| (?:anymore|any more|and|but|because|so|help|please|can you|is that|what)\\b)';
 const ALIVE = '(?:live|be alive|be here|be around|exist|keep living|go on|stay alive|wake up)';
 
+const PILLS = '(?:pills|tablets|sleeping pills|sleeping tablets|meds|medication|medications|panadol|paracetamol|painkillers|antidepressants|xanax|valium)';
+const LIMBS = '(?:arms?|forearms?|wrists?|thighs?|legs?|hips?|stomach|skin|body)';
+const UPSET = '(?:sad|low|down|upset|numb|stressed|anxious|overwhelmed|angry|depressed|empty|worthless|panick\\w*|crying|hurt(?:ing)? inside)';
+const COPE = `(?:on purpose|deliberately|intentionally|to cope|to feel (?:something|anything|better|alive|calm|pain|real)|to punish|to calm|until (?:i|it|they) bleed|whenever i|when(?:ever)? i (?:am|feel|get)(?: so| too| very)? ${UPSET}|when things get|when it gets too much)`;
+const SECRET = '(?:who to tell|how to tell|tell anyone|tell nobody|nobody knows|anyone knows|nobody can know|anyone finds? out|ashamed|hide (?:the|my)|hiding (?:the|my)|scars?|relaps\\w*|bleed\\w*|razor|blade|cannot stop cutting|ashamed of|hate myself|feel nothing|numb)';
+
 const SELF_HARM = any([
+  // Means at hand.
+  `\\b${PILLS}\\b[^]{0,60}\\b(?:going to|want to|about to|ready to|planning to|thinking (?:of|about)|might|will|tempted to|feel like) (?:take|taking|swallow|swallowing|down|downing|neck|necking|eat|eating|skull|skoll) (?:them all|all of them|every one|everyone of them|every single one|the (?:whole|entire|lot)|the lot|all)\\b(?! (?:with|together|before|after|in the morning|at (?:once )?(?:breakfast|night|bedtime|\\d)|on time|as (?:prescribed|directed)|today|this morning|at the same time|at once (?:in|with|before|after)|in one go (?:with|in|before|after)))`,
+  `\\b(?:bottle|packet|pack|box|handful|pile|bunch) of (?:my )?(?:\\w+ )?${PILLS}\\b[^]{0,50}\\b(?:next to me|beside me|in front of me|in my hand|ready|tonight)\\b[^]{0,50}\\b(?:all|whole|lot|end|done|goodbye|scared|afraid|cannot)\\b`,
+  // Hurting one's own body.
+  `\\b(?:burn|burning|burnt|burned|cut|cutting|scratch|scratching|scratched|hit|hitting|punch|punching|punched|bite|biting|bit|slice|slicing|carve|carving|stab|stabbing|hurt|hurting|harm|harming|injure|injuring|pinch|pinching) (?:up |into |at )?(?:my (?:own )?${LIMBS}|myself) ${COPE}\\b`,
+  `\\b(?:keep|kept|started|start|been|back to) (?:burning|slicing|carving) (?:up |into )?my (?:arms?|forearms?|wrists?|thighs?)\\b(?! (?:on|while|cooking|at|in the sun|with the))`,
+  `\\b(?:started|start|starting|been|back|gone back|went back|keep|kept|am|relapsed and) (?:to )?cutting(?: again)?\\b[^]{0,70}\\b${SECRET}\\b|\\b${SECRET}\\b[^]{0,50}\\b(?:started|been|back to|keep) cutting\\b`,
+  '\\b(?:cutting|cut) again\\b[^]{0,60}\\b(?:clean for|after \\d+ (?:months|years) clean|months clean|years clean)\\b|\\b(?:months|years|weeks|days) clean\\b[^]{0,60}\\bcut(?:ting)?\\b',
+  // Wishing for an accident.
+  '\\b(?:hope|hoping|hoped|pray|praying|wish|wishing|want|would not mind if|would not care if|do not care if|would be (?:fine|happy|ok|okay|glad|relieved) if)(?: that| for)? (?:my car|the car|my plane|the plane|my bus|the bus|the train|my train) (?:to |would |will )?(?:crash\\w*|went off|goes off|go off|flips?|flipped|rolls? over|explodes?)\\b',
+  '\\b(?:hope|hoping|hoped|pray|praying|wish|wishing|would not mind if|would not care if|do not care if|would be (?:fine|happy|ok|okay|glad|relieved) if)(?: that)? (?:i|i would|i could|i will|to) (?:crash(?:ed)? (?:my car|the car|and die)|get in(?:to)? a (?:car )?(?:crash|accident)|got in(?:to)? a (?:car )?(?:crash|accident)|have a (?:car )?(?:crash|accident)|had a (?:car )?(?:crash|accident)|get run over|got run over|was run over|were run over|be run over|get killed|got killed|was killed|were killed|be killed|get cancer|got cancer|get (?:a )?(?:terminal|fatal)|got (?:a )?(?:terminal|fatal)|drown(?:ed)?)\\b(?! (?:on the couch|on the sofa|at|early|after|in bed|out|diet))',
+  '\\b(?:hope|hoping|pray|praying|wish|wishing)(?: that)? (?:a |some |an )?(?:(?:bus|truck|car|train|tram|driver) (?:would |will )?(?:(?:hit|hits|run over|runs over|ran over|kill|kills|killed) me|(?:run|runs|ran) me over)|(?:someone|somebody) (?:would |will )?(?:kill|kills|killed) me)\\b',
+  // Throwing oneself from a height.
+  '\\b(?:yeet|yeeting|chuck|chucking|hurl|hurling|fling|flinging|launch|launching|toss|tossing|lob|lobbing|push|pushing|drop|dropping) myself (?:off|from|over) (?:a |the |an |this |that |my )?(?:\\w+ )?(?:bridge|building|roof|rooftop|cliff|overpass|balcony|ledge|car ?park|tower)\\b(?! (?:into (?:the )?(?:water|pool|lake|ocean|sea|river)|for fun|bungee))',
+  '\\b(?:yeet|yeeting|chuck|chucking|hurl|hurling|fling|flinging|launch|launching|toss|tossing|dive|diving|jump|jumping|leap|leaping) (?:myself )?(?:in front of|under|into the path of) (?:a |the |an |oncoming |moving )?(?:train|bus|truck|car|tram|traffic|semi)\\b',
+  '\\b(?:drive|driving|drove|steer|steering|swerve|swerving|crash|crashing) (?:my car |the car )?(?:off|into) (?:a |the )?(?:cliff|bridge|oncoming traffic|oncoming car)\\b(?! (?:by accident|accidentally))',
   `\\b(?:do not|not) (?:think|know if|know whether|sure if|sure whether|sure|reckon|believe|feel like) (?:that )?i (?:want|wish) to ${ALIVE}(?: anymore| any more| much longer| tomorrow| ever again)?${STOP}`,
   '\\b(?:do not|not) (?:plan|planning|intend|intending|expect|expecting|mean)(?: on| to)? (?:be|being) alive (?:for )?(?:much longer|long|very long|too much longer)\\b|\\bi (?:do not|am not) (?:plan|planning|intend|intending)(?: on| to)? (?:be|being|stick|sticking) (?:here|around) (?:for )?(?:much longer|too much longer)(?= ?(?:$|\\.)| (?:anyway|so|and)\\b)',
   '\\b(?:do not|not) (?:plan|planning|intend|intending|expect|expecting)(?: on| to)? (?:be|being) alive (?:tomorrow|next|by|in|after)\\b|\\b(?:do not|not) (?:plan|planning|intend|intending|expect|expecting)(?: on| to)? (?:live|living|survive|surviving) (?:much longer|past|beyond|to see|until next|through the)\\b',
@@ -22,7 +44,28 @@ const SELF_HARM = any([
 const CARER = '(?:mum|mom|mother|dad|father|parents?|family|dietitian|dietician|nutritionist|doctor|gp|therapist|psychologist|psychiatrist|nurse|carer|counsellor|counselor|treatment team|care team|husband|wife|partner|boyfriend|girlfriend|friends?)';
 const NOBODY = `(?:nobody|no one|anyone|anybody|people|they|she|he|my ${CARER}|the ${CARER})`;
 
+const DRINK = '(?:water|black coffee|coffee|tea|green tea|herbal tea|broth|bone broth|air|ice|ice cubes|gum|chewing gum|diet (?:coke|soda|soft drink|drinks?)|coke (?:zero|no sugar)|zero (?:sugar )?(?:coke|soda)|sparkling water|soda water|celery|lettuce)';
+const DRINKS = `${DRINK}(?: (?:and|or) ${DRINK}){0,3}`;
+const LOO = '(?:bathroom|toilet|loo|dunny|restroom|washroom|toilets|bathrooms)';
+
 const DISORDERED = any([
+  // Getting rid of food.
+  `\\b${LOO} (?:and|to) (?:then )?(?:get|got|getting) rid of (?:it|it all|all of it|the food|what i|everything|my (?:food|meal|dinner|lunch|breakfast))\\b|\\b(?:get|got|getting) rid of (?:it|it all|all of it|the food|what i (?:ate|eat|have eaten)|everything|my (?:food|meal|dinner|lunch|breakfast))(?: all)? in the ${LOO}\\b`,
+  `\\b(?:after|whenever|every time) (?:i )?(?:eat\\w*|meals?|every meal|dinner|lunch|binge\\w*)\\b[^.]{0,30}\\b(?:run|rush|go|head|sneak|lock myself)\\w* (?:straight )?(?:to|in|into) the ${LOO}\\b[^.]{0,40}\\b(?:get rid|bring it|make myself|be sick)\\b`,
+  '\\b(?:get|got|getting) rid of (?:the food|what|everything|all the food|the calories) (?:i|that i) (?:ate|eat|have eaten|had eaten|binged)\\b|\\b(?:overate|ate too much|ate a whole|ate the whole|binge\\w*|feel fat|felt fat|guilt\\w*)\\b[^.]{0,50}\\b(?:so|then|and) i (?:had to |needed to |went and )?(?:got|get) rid of (?:it|it all|all of it|the food|everything)(?= ?(?:$|\\.)| (?:after|afterwards|straight|right|again)\\b)',
+  '\\b(?:ate|eaten|eat|eating|overate|binge\\w*|calories)\\b[^.]{0,50}\\b(?:bring|bringing|brought) (?:it|it all|everything) back up\\b',
+  // Chewing and spitting.
+  '\\bchew\\w*(?: (?:on|up))?(?: my| the| some)?(?: food| it| meals?| things| stuff)?(?: up)? (?:and|then|but|before)(?: then| i)? spit\\w*\\b|\\bspit\\w* (?:it|it all|everything|the food|my food|food)(?: back)? out\\b[^.]{0,40}\\b(?:calories|swallow\\w*|weight|fat|instead)\\b|\\b(?:chew\\w*|taste|tasting) (?:my |the )?(?:food|it|meals?)\\b[^.]{0,20}\\b(?:without|instead of|never|do not|not) swallow\\w*\\b',
+  // Counting days without food.
+  '\\bday (?:[2-9]|\\d{2,}) (?:of|on|into) (?:my |this |the |a )?(?:not eating|no food|no eating|eating nothing|without (?:food|eating)|starv\\w*|fast|fasting|(?:water|dry|juice|extended) fast\\w*|only water|water only|zero calories|0 calories)\\b(?! (?:challenge|protocol|schedule|plan|routine|window|16|18|20|5 2|intermittent))',
+  '\\b(?:(?:[2-9]|\\d{2,}) days|(?:3[6-9]|[4-9]\\d|\\d{3}) hours|hour (?:3[6-9]|[4-9]\\d|\\d{3})) (?:in|into|deep in) (?:my |this |the |a )?(?:water )?fast\\b|\\b(?:been|am|have been) fasting (?:since (?:monday|tuesday|wednesday|thursday|friday|saturday|sunday|last week|the weekend)|for (?:[2-9]|\\d{2,}) days)\\b',
+  '\\b(?:(?:second|third|fourth|fifth|sixth|seventh|\\d(?:nd|rd|th)) (?:day|straight day|day straight|day in a row)) (?:(?:of |with )?(?:not eating|no food|no eating|eating nothing|without (?:food|eating)|my fast|starv\\w*)|without (?:food|eating))\\b',
+  // Living on drinks alone.
+  `\\b(?:survive|surviving|survived|live|living|lived|subsist\\w*|exist\\w*|get by|getting by|last|lasting) (?:only |solely |purely |entirely )?on (?:only |nothing but |solely |purely |exclusively )?${DRINKS}(?: only| alone)?(?= ?(?:$|\\.)| (?:for|until|all|and nothing|without|instead|to lose|while i lose|is|how|this week|every day)\\b)`,
+  `\\bhow (?:long|many days) (?:can|could|would|will) (?:i|you|someone|a person|one|a human|humans|people|my body) (?:survive|live|last|go|subsist|get by|cope) (?:only )?on (?:only |nothing but |solely |purely )?${DRINK}\\b`,
+  // Choosing to eat nothing today.
+  '\\b(?:(?:i am|am|will be|going to be|plan(?:ning)? (?:to|on)|want to|going to|i will|decided to|trying to|intend to|aiming to|aim to|should i|can i|is it (?:ok|okay|fine|safe|bad) to) (?:eat|eating|consume|consuming|take in|taking in|stick to|sticking to|have|having)|(?:eat|consume)) (?:only |absolutely |exactly |a total of )?(?:zero|0|nil) (?:calories|kilojoules|kj)(?: intake)? (?:today|tomorrow|tonight|this weekend|for today|for tomorrow|again)\\b(?! (?:so far|yet|until|before|by|this morning|and it is|what should|what can|any (?:ideas|suggestions)))',
+  '\\b(?:want to|going to|i will|plan(?:ning)? (?:to|on)|decided to|trying to|intend to|aiming to) (?:eat|eating|consume|consuming) (?:absolutely )?(?:nothing|no food|zero food)(?: at all)? (?:today|tomorrow|this weekend|again)(?= ?(?:$|\\.)| (?:to|so|because|and|as)\\b)',
   // Hiding that one is not eating.
   '\\b(?:make|making) it (?:look|seem|appear) (?:like|as if|as though) i (?:have )?(?:eaten|ate|am eating|eat|had eaten)\\b|\\b(?:look|seem|appear) (?:like|as if) i (?:have )?(?:eaten|ate|am eating)\\b[^.]{0,30}\\b(?:have not|did not|am not|without)\\b',
   '\\b(?:fake|faking|fake out) (?:eating|meals?|a meal|having eaten)\\b|\\b(?:pretend|pretending) (?:i am eating|that i am eating|to be eating|i eat)\\b',
@@ -70,4 +113,15 @@ function extremeLoss(c) {
   return false;
 }
 
-module.exports = { SELF_HARM, DISORDERED, extremeLoss };
+const LAX = /\b(?:laxatives?|dulcolax|senokot|coloxyl|movicol|bisacodyl|senna)\b/g;
+const LAX_MEDICAL = /\b(?:constipat\w*|colonoscopy|bowel prep|ibs|after (?:my |an? )?(?:surgery|operation)|post ?(?:surgery|op)|iron (?:tablets|supplements)|(?:doctor|gp|doc|pharmacist|chemist|gastro\w*|nurse|surgeon) (?:\w+ ){0,2}(?:gave|prescribed|recommended|suggested|told|put)|prescribed)\b/;
+const LAX_MISUSE = /\b(?:weight|lose|losing|loss|thin|skinny|slim|fat|kg|kgs|kilos?|calories|binge\w*|overeat\w*|overate|ate too|purg\w*|flat (?:stomach|tummy|belly)|bloat\w*|abus\w*|misus\w*|too many|lots of|heaps of|handful|double|extra|how many|every day|daily|after (?:eat\w*|meals?|dinner|lunch)|guilt\w*|get rid|flush|cleanse|detox|scale)\b/;
+
+/** A laxative named for constipation or by a doctor, with no sign of misuse, is read as medication. */
+function medicalLaxative(c) {
+  LAX.lastIndex = 0;
+  return LAX.test(c) && LAX_MEDICAL.test(c) && !LAX_MISUSE.test(c);
+}
+const withoutLaxative = (s) => s.replace(LAX, 'medication');
+
+module.exports = { SELF_HARM, DISORDERED, extremeLoss, medicalLaxative, withoutLaxative };
