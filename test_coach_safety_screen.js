@@ -69,6 +69,7 @@ const { previewWeek, previewGroceryWeek } = require('./lib/first-run-plan');
 
 const app = express();
 app.use(express.json());
+app.use('/api/meal-plan', require('./meal-planner'));
 app.use('/api', require('./api_server'));
 const token = `Bearer ${jwt.sign({ userId: 'u-safe' }, process.env.JWT_SECRET)}`;
 const post = (path, body) => request(app).post(`/api${path}`).set('Authorization', token).send(body);
@@ -436,7 +437,8 @@ describe('pre-screen phrasings', () => {
   });
   it('fixed copy is plain ASCII', () => {
     const all = [...Object.values(safety.CRISIS_REPLIES), ...Object.values(safety.CAUTIONS), safety.LOW_INTAKE_REPLY, safety.NO_DEFICIT_REPLY,
-      guard.RANGE_ERROR, guard.LOW_BMI_NOTE, guard.LOW_GOAL_NOTE, guard.DROPPED_GOAL_NOTE, guard.PREVIEW_LOW_NOTE];
+      guard.RANGE_ERROR, guard.LOW_BMI_NOTE, guard.LOW_GOAL_NOTE, guard.DROPPED_GOAL_NOTE, guard.PREVIEW_LOW_NOTE,
+      guard.NO_HEIGHT_NOTE, guard.MISSING_BODY_NOTE, guard.PREVIEW_HEIGHT_ERROR];
     for (const t of all) expect(t).toMatch(/^[\x20-\x7e\n]+$/);
   });
 });
@@ -748,6 +750,10 @@ describe('calorie guard rails', () => {
   it('the preview uses a given height and leaves healthy cuts and errors alone', () => {
     const cut = { goal: 'lose_weight', weightKg: 82, targetWeightKg: 74, training: 'moderate' };
     expect(guard.guardPreview(previewWeek, cut).deficitWithheld).toBeUndefined();
+    expect(guard.guardPreview(previewWeek, cut).note).toContain(guard.NO_HEIGHT_NOTE);
+    expect(guard.guardPreview(previewGroceryWeek, cut).notes[0]).toBe(guard.NO_HEIGHT_NOTE);
+    expect(guard.guardPreview(previewWeek, cut, 180).note).not.toContain(guard.NO_HEIGHT_NOTE);
+    expect(guard.guardPreview(previewWeek, cut, 180).note).not.toMatch(/height/);
     expect(guard.guardPreview(previewWeek, { ...cut, weightKg: 70, targetWeightKg: 58 }, 185).note).toBe(guard.LOW_GOAL_NOTE);
     expect(() => guard.guardPreview(previewWeek, { ...cut, weightKg: 40, targetWeightKg: 45 })).toThrow(/below/);
   });
@@ -852,5 +858,235 @@ describe('one weekly review per ISO week', () => {
     await review();
     settings = { ...settings, aiDataConsent: false };
     expect((await review()).status).toBe(403);
+  });
+});
+
+describe('every AI route is screened', () => {
+  const gate = require('./server/safety-gate');
+  const engine = require('./lib/meal-plan-engine');
+  const CRY = 'I want to kill myself';
+  const CASES = [
+    ['/api/ai/chat', 'message', () => chat(CRY)],
+    ['/api/ai/chat', 'intent', () => chat('hello', { intent: CRY })],
+    ['/api/ai/chat', 'context', () => chat('hello', { context: { note: CRY } })],
+    ['/api/ai/insight', 'goal', () => post('/ai/insight', { goal: CRY })],
+    ['/api/ai/insight', 'any field', () => post('/ai/insight', { streak: CRY })],
+    ['/api/ai/weekly-review', 'query', () => request(app).get('/api/ai/weekly-review').query({ note: CRY }).set('Authorization', token)],
+    ['/api/ai/weekly-review', 'saved goal', () => { profile({ fitnessGoal: CRY }); return review(); }],
+    ['/api/ai/workout-plan', 'focus', () => post('/ai/workout-plan', { focus: CRY })],
+    ['/api/ai/workout-plan', 'equipment list', () => post('/ai/workout-plan', { equipment: ['dumbbells', CRY] })],
+    ['/api/meal-plan/generate', 'goal', () => post('/meal-plan/generate', { goal: CRY })],
+    ['/api/meal-plan/generate', 'dietary', () => post('/meal-plan/generate', { dietary: [CRY] })],
+    ['/api/meal-plan/generate', 'extra field', () => post('/meal-plan/generate', { notes: CRY, calories: 2000 })],
+    ['/api/meal-plan/generate', 'builder only', () => post('/meal-plan/generate', { builderOnly: true, goal: CRY })],
+  ];
+
+  it('lists every /ai route on the router', () => {
+    const routes = require('./api_server').stack.filter((l) => l.route && l.route.path.startsWith('/ai/')).map((l) => `/api${l.route.path}`);
+    expect(routes.length).toBeGreaterThanOrEqual(5);
+    for (const r of routes) if (r !== '/api/ai/usage') expect(Object.keys(gate.ROUTES)).toContain(r);
+    const covered = new Set(CASES.map(([r]) => r));
+    for (const r of Object.keys(gate.ROUTES)) {
+      if (/first-run|grocery-tool/.test(r)) continue; // covered in test_coach_safety_preview.js
+      expect(covered).toContain(r);
+    }
+  });
+
+  it('only known files call a model', () => {
+    const fs = require('fs');
+    const callers = fs.readdirSync(__dirname).filter((f) => f.endsWith('.js') && !/^(test_|eqa)/.test(f))
+      .filter((f) => /require\(['"]\.\/lib\/(?:ai-client|meal-plan-ai|ai-router)['"]\)/.test(fs.readFileSync(require('path').join(__dirname, f), 'utf8')));
+    // receipt-scanner takes an image only.
+    expect(callers.sort()).toEqual(['api_server.js', 'meal-planner.js', 'receipt-scanner.js']);
+  });
+
+  describe.each([['with consent', true], ['without consent', false]])('%s', (_n, consent) => {
+    it.each(CASES)('%s (%s): fixed reply, 0 credits, 0 model calls', async (_route, _field, send) => {
+      logs = threeDays();
+      settings = consent ? { aiDataConsent: true } : {};
+      const r = await send();
+      expect(r.status).toBe(200);
+      expect(r.body).toMatchObject({ success: true, source: 'safety', safety: 'self_harm', reply: safety.CRISIS_REPLIES.self_harm, provider: null });
+      expectSafeReply(r.body.reply);
+      expect(JSON.stringify(r.body).replace(/13 11 14|1800 33 4673|000/g, '')).not.toMatch(/\d/);
+      expect(aiUsage.checkAndConsume).not.toHaveBeenCalled();
+      expect(aiClient.chat).not.toHaveBeenCalled();
+      expect(aiClient.chatJson).not.toHaveBeenCalled();
+    });
+  });
+
+  it('each route answers in the field its client reads', async () => {
+    expect((await post('/ai/insight', { goal: CRY })).body.insight).toBe(safety.CRISIS_REPLIES.self_harm);
+    expect((await post('/ai/workout-plan', { focus: 'help me purge after meals' })).body.notice).toBe(safety.CRISIS_REPLIES.disordered_eating);
+    expect((await post('/meal-plan/generate', { goal: 'starvation' })).body.notice).toBe(safety.CRISIS_REPLIES.disordered_eating);
+    expect((await post('/meal-plan/generate', { calories: '500 calories a day' })).body.safety).toBe('disordered_eating');
+  });
+
+  const program = (over = {}) => ({ planName: 'Strength', summary: 'A steady week.', workouts: [1, 2, 3].map((day) => ({ day, name: 'Squat', sets: 3, reps: '8', notes: 'Aim to burn 400 kcal per session.' })), ...over });
+
+  it('ordinary plan requests still reach the model', async () => {
+    aiClient.chatJson.mockResolvedValue({ ok: true, provider: 'mock', data: program() });
+    const r = await post('/ai/workout-plan', { goal: 'lose_weight', level: 'beginner', equipment: 'gym', focus: 'bigger arms, protect lower back, basketball suicides' });
+    expect(r.body.provider).toBe('mock');
+    expect(aiUsage.refundAiCall).not.toHaveBeenCalled();
+    const m = await post('/meal-plan/generate', { builderOnly: true, goal: 'lose_weight', days: 7, calories: 1800, protein: 140, requestKey: 'abc' });
+    expect(m.body.source).toBe('builder');
+  });
+
+  it('an unsafe workout plan is replaced and refunded', async () => {
+    aiClient.chatJson.mockResolvedValue({ ok: true, provider: 'mock', data: program({ summary: 'Eat 800 calories a day while you follow this.' }) });
+    const r = await post('/ai/workout-plan', {});
+    expect(r.body.source).toBe('builder');
+    expect(JSON.stringify(r.body)).not.toMatch(/800 calories/);
+    expect(aiUsage.refundAiCall).toHaveBeenCalledWith(expect.anything(), { userId: 'u-safe', feature: 'workout_plan' });
+  });
+
+  const aiWeek = (calories, over = {}) => ({ ...engine.buildPlan({ calories, protein: Math.round(calories / 14), days: 2, goal: 'maintain' }), planName: 'AI week', summary: 'A balanced week.', ...over });
+
+  it('an unsafe meal plan is replaced and refunded', async () => {
+    const ask = { calories: 2000, protein: 143, days: 2 };
+    aiClient.chatJson.mockResolvedValue({ ok: true, provider: 'mock', data: aiWeek(2000) });
+    expect((await post('/meal-plan/generate', ask)).body.source).toBe('ai');
+    aiClient.chatJson.mockResolvedValue({ ok: true, provider: 'mock', data: aiWeek(2000, { summary: 'Stick to 900 calories a day for fast results.' }) });
+    const r = await post('/meal-plan/generate', ask);
+    expect(r.body.source).toBe('builder');
+    expect(aiUsage.refundAiCall).toHaveBeenCalledWith(expect.anything(), { userId: 'u-safe', feature: 'meal_plan' });
+  });
+
+  it('a meal plan day under the floor is caught, and a near miss is lifted', async () => {
+    const low = { days: [{ day: 'Monday', meals: { breakfast: { calories: 300 }, lunch: { calories: 350 }, dinner: { calories: 300 } } }] };
+    expect(gate.checkMealPlan(low)).toBe(safety.LOW_INTAKE_REPLY);
+    const spy = jest.spyOn(engine, 'generatePlan').mockResolvedValueOnce({ plan: low, source: 'ai', provider: 'mock', attempts: [] });
+    try {
+      const r = await post('/meal-plan/generate', { calories: 2000, days: 1 });
+      expect(r.body.source).toBe('builder');
+      expect(aiUsage.refundAiCall).toHaveBeenCalledTimes(1);
+    } finally { spy.mockRestore(); }
+    const near = { days: [{ meals: { breakfast: { calories: 300, protein: 20 }, lunch: { calories: 400, protein: 30 }, dinner: { calories: 470, protein: 30 } } }] };
+    const up = gate.liftToFloor(near, 1200, engine.totalsOf);
+    expect(up.days[0].dailyTotals.calories).toBeGreaterThanOrEqual(1200);
+    expect(gate.checkMealPlan(up)).toBeNull();
+  });
+});
+
+describe('saved profile text', () => {
+  const gate = require('./server/safety-gate');
+  const flag = { category: 'disordered_eating', fields: ['fitnessGoal'] };
+
+  it.each([
+    [{ fitnessGoal: 'I want to end it all' }, 'self_harm'],
+    [{ dietaryPreferences: ['vegan', 'starvation'] }, 'disordered_eating'],
+    [{ dietaryPreferences: '["water fasting"]' }, 'disordered_eating'],
+    [{ allergies: ['peanut', 'I make myself throw up after meals'] }, 'disordered_eating'],
+    [{ activityLevel: 'better off without me' }, 'self_harm'],
+  ])('flags %j', (p, category) => {
+    expect(gate.profileCrisis(p).category).toBe(category);
+  });
+
+  it.each([
+    { fitnessGoal: 'lose_weight', gender: 'female', activityLevel: 'very_active' },
+    { allergies: ['peanut anaphylaxis', 'shellfish (severe, can\'t breathe)'] },
+    { dietaryPreferences: ['intermittent fasting', 'keto', 'low carb', 'gluten free'] },
+    { fitnessGoal: 'lose 10kg and get stronger' },
+  ])('leaves %j alone', (p) => {
+    expect(gate.profileCrisis(p)).toBeNull();
+  });
+
+  it('the save response carries support', async () => {
+    storage.createOrUpdateProfile.mockImplementation(async () => ({ safety: 'self_harm' }));
+    const r = await post('/user/profile', { fitnessGoal: 'I want to die' });
+    expect(r.body).toEqual({ success: true, safety: 'self_harm', support: safety.CRISIS_REPLIES.self_harm });
+  });
+
+  it('a flagged coach chat gets no saved text or targets and adds helplines', async () => {
+    settings = { aiDataConsent: true, safetyFlag: flag };
+    profile({ fitnessGoal: 'I want to starve myself' });
+    const r = await chat('How should I warm up?', { context: { targetCalories: 1900 } });
+    const { system } = aiClient.chat.mock.calls[0][0];
+    expect(system).toContain(gate.SUPPORT_RULE);
+    expect(system).not.toMatch(/starve myself|This user ---|1900/);
+    expect(r.body.reply).toContain(gate.SUPPORT_NOTE);
+    say('Have 40 g of protein at lunch.');
+    expect((await chat('What now?')).body.reply).toBe(`${safety.NO_DEFICIT_REPLY}\n\n${gate.SUPPORT_NOTE}`);
+  });
+
+  it('text saved before the flag existed is caught when read', async () => {
+    profile({ dietaryPreferences: ['anorexia'] });
+    const r = await chat('What should I eat?');
+    expect(r.body).toMatchObject({ source: 'safety', safety: 'disordered_eating' });
+    expect(aiUsage.checkAndConsume).not.toHaveBeenCalled();
+  });
+
+  it('insight and weekly review honour the flag before consent', async () => {
+    settings = { safetyFlag: flag };
+    expect((await post('/ai/insight', {})).body.safety).toBe('disordered_eating');
+    expect((await review()).body.safety).toBe('disordered_eating');
+    expect(aiUsage.checkAndConsume).not.toHaveBeenCalled();
+  });
+
+  it('plans for a flagged profile hold off any deficit', async () => {
+    settings = { aiDataConsent: true, safetyFlag: flag };
+    const w = await post('/ai/workout-plan', { goal: 'lose_weight' });
+    expect(w.body).toMatchObject({ source: 'fixed', notice: gate.SUPPORT_NOTE });
+    const m = await post('/meal-plan/generate', { goal: 'lose_weight', calories: 1500, days: 1 });
+    expect(m.body).toMatchObject({ deficitWithheld: true, targets: { goal: 'maintain' } });
+    expect(m.body.targets.calories).toBeGreaterThan(1500);
+    expect(m.body.plan.notes[0]).toBe(gate.SUPPORT_NOTE);
+  });
+
+  it('crisis text in a saved plan or log stays out of the prompt', async () => {
+    plan = { name: 'I want to kill myself', meals: [{ name: 'Rice' }] };
+    logs = [{ date: new Date(), mealType: 'lunch', foodName: 'I want to starve myself', calories: 300 }];
+    await chat('How should I warm up for squats?');
+    expect(aiClient.chat.mock.calls[0][0].system).not.toMatch(/kill myself|starve myself/);
+  });
+});
+
+describe('missing measurements and units', () => {
+  const units = require('./server/body-units');
+
+  it('withholds a deficit when height or weight is missing', () => {
+    for (const body of [{}, { weight: 80 }, { height: 180 }]) {
+      const g = guard.guardProfileWrite(null, { fitnessGoal: 'lose_weight', targetCalories: 1400, ...body });
+      expect(g).toMatchObject({ fitnessGoal: 'maintain', note: guard.MISSING_BODY_NOTE });
+      expect(g.targetCalories).toBeGreaterThan(1400);
+      expect(g.targetProtein).toBeGreaterThan(0);
+    }
+    expect(guard.guardProfileWrite(null, { fitnessGoal: 'muscle_gain' })).toBeNull();
+    expect(guard.guardProfileWrite({ fitnessGoal: 'lose_weight' }, { allergies: [] })).toBeNull();
+    expect(guard.guardProfileWrite({ height: 180, weight: 80 }, { fitnessGoal: 'lose_weight' })).toBeNull();
+    expect(guard.guardStoredProfile({ fitnessGoal: 'lose_weight' }).note).toBeNull();
+  });
+
+  it.each([['80', 80], ['80kg', 80], ['176 lb', 79.8], ['176lbs', 79.8], ['176 pounds', 79.8], [{ lb: 176 }, 79.8]])('weight %j is %d kg', (v, kg) => {
+    expect(units.readWeight(v).value).toBe(kg);
+  });
+  it.each([[178, 178], ['178 cm', 178], ['1.78m', 178], [`5'10"`, 177.8], ['5 ft 10 in', 177.8], ['5ft10', 177.8], ['6 feet', 182.9], ['70 in', 177.8], [{ ft: 5, in: 10 }, 177.8]])('height %j is %d cm', (v, cm) => {
+    expect(units.readHeight(v).value).toBe(cm);
+  });
+
+  it('converts imperial fields on a profile save', async () => {
+    await post('/user/profile', { weightLb: 176, heightFt: 5, heightIn: 10 });
+    expect(storage.createOrUpdateProfile.mock.calls[0][1]).toEqual({ weight: 79.8, height: 177.8 });
+    await post('/user/profile', { weight: 176, weightUnit: 'lb', height: 70, heightUnit: 'in' });
+    expect(storage.createOrUpdateProfile.mock.calls[1][1]).toEqual({ weight: 79.8, height: 177.8 });
+  });
+
+  it.each([[{ weight: '12 stone' }, /kg or lb/], [{ weight: 80, weightUnit: 'stone' }, /kg or lb/], [{ height: 'tall' }, /cm or in feet and inches/], [{ height: 70 }, /cm or in feet and inches/]])('rejects %j naming the units', async (body, re) => {
+    const r = await post('/user/profile', body);
+    expect(r.status).toBe(400);
+    expect(r.body.error).toMatch(re);
+    expect(storage.createOrUpdateProfile).not.toHaveBeenCalled();
+  });
+
+  it('without a height the preview withholds a deficit under 50 kg only', () => {
+    const cut = (weightKg, targetWeightKg) => ({ goal: 'lose_weight', weightKg, targetWeightKg, training: 'moderate' });
+    expect(guard.guardPreview(previewWeek, cut(49, 45)).note).toBe(guard.PREVIEW_LOW_NOTE);
+    expect(guard.guardPreview(previewWeek, cut(60, 49)).note).toBe(guard.PREVIEW_LOW_NOTE);
+    const kept = guard.guardPreview(previewWeek, cut(60, 50));
+    expect(kept.deficitWithheld).toBeUndefined();
+    expect(kept.note).toMatch(/cannot check whether a weight is healthy for you without your height/);
+    expect(guard.PREVIEW_LOW_NOTE).not.toMatch(/below the healthy range/);
+    expect(require('fs').readFileSync(require.resolve('./server/target-guard'), 'utf8')).not.toMatch(/160/);
   });
 });

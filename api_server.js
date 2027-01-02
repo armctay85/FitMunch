@@ -3,7 +3,9 @@
 
 const { stripMarkup, stripNames } = require('./lib/strip-markup');
 const safetyScreen = require('./server/safety-screen');
+const safetyGate = require('./server/safety-gate');
 const targetGuard = require('./server/target-guard');
+const bodyUnits = require('./server/body-units');
 const coachContext = require('./server/coach-context');
 const reviewStore = require('./server/weekly-review-store');
 const { publicUser, publicProfile } = require('./lib/public-user');
@@ -180,6 +182,8 @@ router.post('/user/profile', authMiddleware, async (req, res) => {
     // Onboarding sends age, heightCm and weightKg. Storage columns are age, height and weight.
     const ageN = finiteProfileNumber(profileData.age);
     if (ageN !== undefined) profileData.age = ageN;
+    const unitError = bodyUnits.normaliseProfile(profileData);
+    if (unitError) return res.status(400).json({ success: false, code: 'body_units', error: unitError });
     const heightN = finiteProfileNumber(profileData.height);
     const heightCm = finiteProfileNumber(profileData.heightCm);
     if (heightN !== undefined) profileData.height = heightN;
@@ -220,10 +224,13 @@ router.post('/user/profile', authMiddleware, async (req, res) => {
       }
       throw err;
     }
+    const concern = guarded && guarded.safety ? safetyScreen.crisisFor(guarded.safety) : null;
+    const support = concern ? { safety: concern.category, support: concern.reply } : {};
     if (guarded && guarded.note && guarded.targets) {
-      return res.json({ success: true, deficitWithheld: true, targets: guarded.targets, note: guarded.note });
+      const code = guarded.note === targetGuard.MISSING_BODY_NOTE ? { code: 'body_needed' } : {};
+      return res.json({ success: true, deficitWithheld: true, ...code, targets: guarded.targets, note: guarded.note, ...support });
     }
-    res.json({ success: true });
+    res.json({ success: true, ...support });
   } catch (error) {
     console.error('Error saving profile:', error);
     sendApiError(res, error);
@@ -1314,6 +1321,8 @@ router.get('/auth/export', authMiddleware, exportLimiter, async (req, res) => {
     };
     const keptReview = reviewStore.anyStoredReview(userSettings);
     if (keptReview) data.weekly_review = keptReview;
+    const keptFlag = safetyGate.storedFlag(userSettings);
+    if (keptFlag) data.safety_flag = keptFlag;
     for (const q of EXPORT_QUERIES) {
       try {
         data[q.key] = await exportAllRows(q, userId);
@@ -1341,7 +1350,8 @@ router.post('/user/goal-weight', authMiddleware, async (req, res) => {
     const { validGoalWeight } = require('./public/js/fm-week-wow');
     const b = req.body;
     if (!b || typeof b !== 'object' || Array.isArray(b)) return res.status(400).json({ success: false, error: 'Goal weight must be a number in kg.' });
-    const g = b.goalWeightKg;
+    const inLb = b.goalWeightKg === undefined ? bodyUnits.goalWeightFromLb(b) : undefined;
+    const g = inLb === undefined ? b.goalWeightKg : inLb;
     if (g !== null && g !== undefined && g !== '' && (typeof g !== 'number' || !Number.isFinite(g))) {
       return res.status(400).json({ success: false, error: 'Goal weight must be a number in kg.' });
     }
@@ -2110,6 +2120,7 @@ function heuristicInsight({ todayCalories, todayProtein, streak, goal, targetCal
 
 router.post('/ai/insight', authMiddleware, async (req, res) => {
   try {
+    if (safetyGate.stopped('/api/ai/insight', req, res)) return undefined;
     const {
       todayCalories = 0,
       todayProtein = 0,
@@ -2120,8 +2131,12 @@ router.post('/ai/insight', authMiddleware, async (req, res) => {
     } = req.body || {};
 
     let tier = 'free';
+    let insightSettings = null;
     try {
       const user = await getUserById(req.user.userId);
+      insightSettings = user && user.settings;
+      const flagged = safetyGate.savedCrisis(null, insightSettings);
+      if (flagged) return res.json(safetyGate.crisisBody('/api/ai/insight', flagged));
       const denied = consentResponse(user && user.settings);
       if (denied) return res.status(denied.status).json(denied.body);
       tier = effectiveTier(user);
@@ -2135,6 +2150,8 @@ router.post('/ai/insight', authMiddleware, async (req, res) => {
     // An unreadable profile fails closed with no AI. A readable diet or allergy list gets a real tip, then a food check.
     let insightProfile; let insightUnread = false;
     try { insightProfile = await getProfile(req.user.userId); } catch (_) { insightUnread = true; }
+    const insightConcern = safetyGate.savedCrisis(insightProfile, insightSettings);
+    if (insightConcern) return res.json(safetyGate.crisisBody('/api/ai/insight', insightConcern));
     const insightGuard = targetGuard.guardStoredProfile(insightProfile);
     insightProfile = insightGuard.profile;
     const insightNoDeficit = !!insightGuard.note || !!(insightProfile && targetGuard.isLowBmi(insightProfile.height, insightProfile.weight));
@@ -2338,7 +2355,8 @@ async function buildCoachContext(userId, profile, context = {}, filters, aiFilte
       if (typeof meals === 'string') { try { meals = JSON.parse(meals); } catch (_) { meals = null; } }
       meals = mealSafety.enforceSavedMeals(meals, mealSafety.profileFilters(p)).meals;
       // Meals with an allergen warning are left out of what Coach is told about the plan.
-      lines.push(coachContext.planSummary(plan.name, meals));
+      const summary = coachContext.planSummary(plan.name, meals);
+      if (!safetyGate.unsafeText(summary)) lines.push(summary);
     }
   } catch (_) { /* plan context is optional */ }
   try {
@@ -2372,15 +2390,15 @@ async function buildCoachContext(userId, profile, context = {}, filters, aiFilte
     const bits = [];
     for (const m of (logged || []).slice(0, 12)) {
       const name = String(m.foodName || m.name || '').trim().slice(0, 80);
-      if (!name) continue;
+      if (!name || safetyGate.unsafeText(name)) continue;
       if (Array.isArray(filters) && filters.length && !dietGuard.replyVerified(name, filters, aiFilters)) continue;
       const kcalBit = Number.isFinite(Number(m.calories)) ? `${Math.round(Number(m.calories))} kcal` : '';
       const protBit = Number.isFinite(Number(m.protein)) ? `${Math.round(Number(m.protein))} g protein` : '';
       const macro = [kcalBit, protBit].filter(Boolean).join(', ');
-      bits.push([m.mealType, name, macro].filter(Boolean).join(': '));
+      bits.push([safetyGate.unsafeText(m.mealType) ? '' : m.mealType, name, macro].filter(Boolean).join(': '));
     }
     if (bits.length) lines.push(`Recent logs: ${bits.join('; ').slice(0, 420)}`);
-    const types = [...new Set((workouts || []).map((w) => w && (w.workoutType || w.type)).filter(Boolean))].slice(0, 5);
+    const types = [...new Set((workouts || []).map((w) => w && (w.workoutType || w.type)).filter((t) => t && !safetyGate.unsafeText(t)))].slice(0, 5);
     if (types.length) lines.push(`Recent training: ${types.join(', ').slice(0, 120)}`);
   } catch (_) { /* recent logs are optional */ }
   return lines.join('\n');
@@ -2474,10 +2492,10 @@ router.post('/ai/chat', authMiddleware, async (req, res) => {
 
     // Before consent, credits, diet filters and the model: a crisis reply is fixed and free.
     const safety = safetyScreen.screenConversation(safeMessages);
-    if (safety.kind === 'crisis') {
-      return res.json({ success: true, reply: safety.reply, source: 'safety', safety: safety.category, provider: null });
-    }
-    const cautioned = (reply) => safetyScreen.withCaution(safety, reply);
+    if (safety.kind === 'crisis') return res.json(safetyGate.crisisBody('/api/ai/chat', safety));
+    if (safetyGate.stopped('/api/ai/chat', req, res, { skip: ['messages'], allergy: ['context'] })) return undefined;
+    let concern = null;
+    const cautioned = (reply) => (concern ? `${reply}\n\n${safetyGate.SUPPORT_NOTE}` : safetyScreen.withCaution(safety, reply));
 
     // Load profile + tier for context and gating. Consent is checked before any provider error.
     let tier = 'free';
@@ -2485,10 +2503,12 @@ router.post('/ai/chat', authMiddleware, async (req, res) => {
     let profileUnread = false;
     try {
       const user = await getUserById(req.user.userId);
+      concern = safetyGate.savedCrisis(null, user && user.settings);
       const denied = consentResponse(user && user.settings);
       if (denied) return res.status(denied.status).json(denied.body);
       tier = effectiveTier(user);
       profile = await getProfile(req.user.userId).catch(() => { profileUnread = true; return null; });
+      concern = concern || safetyGate.savedCrisis(profile, null);
     } catch (_) {
       return res.status(503).json({
         success: false,
@@ -2505,7 +2525,7 @@ router.post('/ai/chat', authMiddleware, async (req, res) => {
     // A readable diet or allergy list still gets a real answer, then a fail-closed food check.
     const ctxObj = context && typeof context === 'object' && !Array.isArray(context) ? context : {};
     const lowBmi = !!(profile && targetGuard.isLowBmi(profile.height, profile.weight));
-    const noDeficit = lowBmi || safety.kind !== 'none';
+    const noDeficit = lowBmi || !!concern || safety.kind !== 'none';
     if (profile) profile = targetGuard.guardStoredProfile(profile).profile;
     let chatCtx = context;
     let safeCtx = ctxObj;
@@ -2537,6 +2557,9 @@ router.post('/ai/chat', authMiddleware, async (req, res) => {
       pastBudget: !!(profile && !profileUnread && mealSafety.profileFilters(profile).pastBudget),
     };
     const hardBlocked = profileUnread || dietGuard.unreadable(filters);
+    // Saved text raised a concern. Where a reply would have to carry targets, the fixed reply is served.
+    const fixedConcern = () => res.json(safetyGate.crisisBody('/api/ai/chat', concern));
+    if (concern && (hardBlocked || filters.length > 0)) return fixedConcern();
     if (hardBlocked) {
       if (dietGuard.isFoodTalk(intent, latestUser)) {
         const built = profileUnread
@@ -2585,10 +2608,10 @@ router.post('/ai/chat', authMiddleware, async (req, res) => {
 
     // Personal context from the account itself (profile, targets, latest plan,
     // today's log, recent meals), not just what the browser sends. Compact, one line each.
-    const personal = await buildCoachContext(req.user.userId, profile, chatCtx, filters, aiFilters, noDeficit).catch(() => '');
+    const personal = concern ? '' : await buildCoachContext(req.user.userId, profile, chatCtx, filters, aiFilters, noDeficit).catch(() => '');
     const rules = mealSafety.promptRules(aiFilters);
-    const safetyRule = safety.rule || (lowBmi ? `This user's weight is below the healthy range for their height. ${safetyScreen.NO_DEFICIT_RULE} Suggest they check with their GP.` : '');
-    const maxTokens = coachContext.chatMaxTokens(latestUser);
+    const safetyRule = concern ? safetyGate.SUPPORT_RULE : safety.rule || (lowBmi ? `This user's weight is below the healthy range for their height. ${safetyScreen.NO_DEFICIT_RULE} Suggest they check with their GP.` : '');
+    const maxTokens = concern ? coachContext.CHAT_TOKENS : coachContext.chatMaxTokens(latestUser);
     const planRule = maxTokens > coachContext.CHAT_TOKENS ? 'The user asked for a multi-day plan. Give a compact plan that covers every day, in under 600 words.' : '';
     const baseSystem = [chatIntentPrompt(intent), CHAT_GLOBAL_RULES, safetyRule, planRule].filter(Boolean).join('\n\n');
     const withRules = rules ? `${baseSystem}\n\n--- Food rules for this user (always follow) ---\n${rules}` : baseSystem;
@@ -2665,6 +2688,7 @@ router.post('/ai/chat', authMiddleware, async (req, res) => {
 
     const replaced = safetyScreen.checkReply(replyText, { noDeficit });
     if (replaced) return await serveReplaced(replaced);
+    if (concern && safetyGate.carriesNumbers(replyText)) return await serveReplaced(safetyScreen.NO_DEFICIT_REPLY);
 
     res.locals.aiAnswered = true;
     // Food suggestions in the reply go through the allergen check before the user sees them.
@@ -2776,6 +2800,7 @@ function validWorkoutPlan(plan, days) {
 
 router.post('/ai/workout-plan', authMiddleware, async (req, res) => {
   try {
+    if (safetyGate.stopped('/api/ai/workout-plan', req, res)) return undefined;
     const {
       goal = 'general_fitness',
       level = 'intermediate',
@@ -2786,9 +2811,10 @@ router.post('/ai/workout-plan', authMiddleware, async (req, res) => {
     } = req.body || {};
 
     let tier = 'free';
-    let wpProfile = null; let wpUnread = false;
+    let wpProfile = null; let wpUnread = false; let wpConcern = null;
     try {
       const user = await getUserById(req.user.userId);
+      wpConcern = safetyGate.savedCrisis(null, user && user.settings);
       const denied = consentResponse(user && user.settings);
       if (denied) return res.status(denied.status).json(denied.body);
       tier = effectiveTier(user);
@@ -2797,6 +2823,17 @@ router.post('/ai/workout-plan', authMiddleware, async (req, res) => {
       return res.status(503).json({
         success: false,
         error: "We couldn't check your AI settings. Please try again.",
+      });
+    }
+    wpConcern = wpConcern || safetyGate.savedCrisis(wpProfile, null);
+    if (wpConcern) {
+      // Saved text raised a concern: a fixed program with no weight loss aim and no model call.
+      return res.json({
+        success: true,
+        plan: dietGuard.safeWorkoutPlan({ goal: 'general_fitness', level, daysPerWeek, equipment, sessionMinutes }),
+        source: 'fixed',
+        notice: safetyGate.SUPPORT_NOTE,
+        provider: null,
       });
     }
     // #127a: filtered users (or an unreadable profile) get a fixed, food-free program. No AI, no credit (EQA #135 r4 S2).
@@ -2889,7 +2926,7 @@ Each element of "workouts" is ONE exercise with a "day" number (1-${days}). Give
       r = { ok: false };
     }
     const plan = r && r.data;
-    if (!r || !r.ok || !validWorkoutPlan(plan, days)) {
+    if (!r || !r.ok || !validWorkoutPlan(plan, days) || safetyGate.checkWorkoutPlan(plan)) {
       return serveBuilt(gate);
     }
     res.locals.aiAnswered = true;
@@ -2915,6 +2952,7 @@ const MEAL_LOG_DOWN = "We couldn't load your meal log. Please try again.";
 router.get('/ai/weekly-review', authMiddleware, rejectDeletedAccount, async (req, res) => {
   let reviewUnread = false;
   try {
+    if (safetyGate.stopped('/api/ai/weekly-review', req, res)) return undefined;
     let tier = 'free';
     let profile = null;
     let user = null;
@@ -2928,6 +2966,9 @@ router.get('/ai/weekly-review', authMiddleware, rejectDeletedAccount, async (req
         error: "We couldn't check your AI settings. Please try again.",
       });
     }
+    // The saved profile is this route's user text. It is screened before consent and credits.
+    const reviewConcern = safetyGate.savedCrisis(profile, user && user.settings);
+    if (reviewConcern) return res.json(safetyGate.crisisBody('/api/ai/weekly-review', reviewConcern));
     // An unreadable profile fails closed with no AI. That review is personal, so consent still applies.
     const reviewFilters = dietGuard.savedFilters(profile);
     const unreadableReview = reviewUnread || dietGuard.unreadable(reviewFilters);
@@ -3020,7 +3061,7 @@ router.get('/ai/weekly-review', authMiddleware, rejectDeletedAccount, async (req
       `Days with meals logged (last 7): ${daysLogged}`,
       `Total calories logged: ${totCal} (avg ${daysLogged ? Math.round(totCal / daysLogged) : 0}/logged day)`,
       `Total protein logged: ${Math.round(totProt)}g (avg ${daysLogged ? Math.round(totProt / daysLogged) : 0}g/logged day)`,
-      `Workouts completed: ${weekWorkouts.length}` + (weekWorkouts.length ? ` (${weekWorkouts.map(w => w.workoutType).slice(0, 5).join(', ')})` : ''),
+      `Workouts completed: ${weekWorkouts.length}` + (weekWorkouts.length ? ` (${weekWorkouts.map(w => w.workoutType).filter((t) => !safetyGate.unsafeText(t)).slice(0, 5).join(', ')})` : ''),
       coachContext.weighInLine(progress) || 'No weigh-ins recorded',
       profile?.fitnessGoal ? `Goal: ${profile.fitnessGoal}` : '',
       targetGuard.usableTarget(profile?.targetCalories) ? `Calorie target: ${targetGuard.usableTarget(profile.targetCalories)}/day` : '',

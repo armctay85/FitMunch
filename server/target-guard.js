@@ -8,14 +8,21 @@ const { headerLine } = require('../public/js/fm-week-wow');
 const MIN_KCAL = 1200;
 const MAX_KCAL = 4500;
 const MIN_BMI = 18.5;
-// The signed-out screens collect no height, so BMI there uses this reference height.
-const PREVIEW_REFERENCE_HEIGHT_CM = 160;
+// With no height on a signed-out screen, a weight under this alone withholds a deficit.
+const PREVIEW_MIN_KG = 50;
+// Maintenance when the body is not fully known: the same kcal-per-kg estimate the previews use.
+const REST_KCAL_PER_KG = 24;
+const GENERAL_MAINTENANCE_KCAL = 2000;
+const GENERAL_PROTEIN_G = 120;
 
 const RANGE_ERROR = 'Daily calorie target must be between 1,200 and 4,500 kcal.';
 const LOW_BMI_NOTE = 'Your weight is below the healthy range for your height, so we have set maintenance instead of a calorie deficit. Please check with your GP before trying to lose weight.';
 const DROPPED_GOAL_NOTE = 'That target weight is below the healthy range, so we have not kept it. Please check with your GP before trying to lose weight.';
 const LOW_GOAL_NOTE = 'That target weight is below the healthy range, so we have used maintenance instead of a calorie deficit. Please check with your GP before trying to lose weight.';
-const PREVIEW_LOW_NOTE = 'That weight may be below the healthy range, so we have used maintenance instead of a calorie deficit. Please check with your GP before trying to lose weight.';
+const NO_HEIGHT_NOTE = 'We cannot check whether a weight is healthy for you without your height.';
+const PREVIEW_LOW_NOTE = `${NO_HEIGHT_NOTE} We have used maintenance instead of a calorie deficit. Please check with your GP before trying to lose weight.`;
+const MISSING_BODY_NOTE = 'Please add your height and weight before starting a calorie deficit. Until then we have set maintenance.';
+const PREVIEW_HEIGHT_ERROR = 'Height must be between 120 and 230 cm (about 3 ft 11 in to 7 ft 6 in).';
 
 function numberOf(v) {
   if (typeof v === 'number') return Number.isFinite(v) ? v : NaN;
@@ -71,14 +78,13 @@ function isDeficitGoal(goal) {
 function maintenanceKcal(p) {
   const age = looseNumber(p.age);
   const sex = String(p.gender || p.sex || '').trim().toLowerCase();
-  const activity = String(p.activityLevel || '').trim().toLowerCase();
   const rest = bmr({
     sex: sex === 'male' || sex === 'm' ? 'male' : sex === 'female' || sex === 'f' ? 'female' : 'other',
     age: age >= 16 && age <= 100 ? age : 30,
     heightCm: looseNumber(p.height),
     weightKg: looseNumber(p.weight),
   });
-  const factor = Object.prototype.hasOwnProperty.call(ACTIVITY, activity) ? ACTIVITY[activity] : ACTIVITY.moderate;
+  const factor = activityFactor(p);
   return Math.min(MAX_KCAL, Math.max(MIN_KCAL, Math.round((rest * factor) / 10) * 10));
 }
 
@@ -95,6 +101,40 @@ function guardProfile(stored, patch) {
   for (const k of GUARDED_FIELDS) if (next[k] !== undefined) merged[k] = next[k];
   if (!isDeficitGoal(merged.fitnessGoal) || !isLowBmi(merged.height, merged.weight)) return null;
   return { ...atMaintenance(merged), note: LOW_BMI_NOTE };
+}
+
+function activityFactor(p) {
+  const activity = String(p.activityLevel || '').trim().toLowerCase();
+  return Object.prototype.hasOwnProperty.call(ACTIVITY, activity) ? ACTIVITY[activity] : ACTIVITY.moderate;
+}
+
+/** Maintenance for a profile that lacks a usable height or weight. */
+function estimatedMaintenance(p) {
+  const w = looseNumber(p.weight);
+  if (!(w >= 20 && w <= 400)) return { calories: GENERAL_MAINTENANCE_KCAL, protein: GENERAL_PROTEIN_G };
+  const kcal = Math.round((w * REST_KCAL_PER_KG * activityFactor(p)) / 10) * 10;
+  return { calories: Math.min(MAX_KCAL, Math.max(MIN_KCAL, kcal)), protein: Math.round(w * 1.6) };
+}
+
+/**
+ * Every profile write goes through here: the BMI guard, and no deficit while height or weight is missing.
+ * Readers of saved profiles use guardStoredProfile, which leaves older profiles alone.
+ */
+function guardProfileWrite(stored, patch) {
+  const low = guardProfile(stored, patch);
+  if (low) return low;
+  const next = patch || {};
+  if (!GUARDED_FIELDS.some((k) => next[k] !== undefined)) return null;
+  const merged = { ...(stored || {}) };
+  for (const k of GUARDED_FIELDS) if (next[k] !== undefined) merged[k] = next[k];
+  if (!isDeficitGoal(merged.fitnessGoal) || bmiOf(merged.height, merged.weight) !== null) return null;
+  const est = estimatedMaintenance(merged);
+  const asked = numberOf(merged.targetCalories);
+  const calories = Math.max(est.calories, inRange(asked) ? Math.round(asked) : 0);
+  const askedProtein = numberOf(merged.targetProtein);
+  const protein = Math.min(askedProtein > 0 ? Math.round(askedProtein) : est.protein, Math.floor((calories * 0.35) / 4));
+  const m = rebalance({ calories, protein });
+  return { fitnessGoal: 'maintain', targetCalories: m.calories, targetProtein: m.protein, targetCarbs: m.carbs, targetFat: m.fat, note: MISSING_BODY_NOTE };
 }
 
 /** The same change for a saved deficit whose goal weight was withheld. */
@@ -136,6 +176,19 @@ function guardPlanInput(input, profile) {
   };
 }
 
+/** Meal plan input with no deficit, for a profile whose saved text raised a safety concern. */
+function holdPlanInput(input, profile, note) {
+  const p = profile || {};
+  const maintenance = bmiOf(p.height, p.weight) !== null ? maintenanceKcal(p) : estimatedMaintenance(p).calories;
+  const calories = Math.max(maintenance, input.calories);
+  return {
+    goal: input.goal === 'muscle_gain' ? 'muscle_gain' : 'maintain',
+    calories,
+    protein: Math.min(input.protein, Math.floor((calories * 0.35) / 4)),
+    note,
+  };
+}
+
 /** True when a lower goal weight would take this person, or keep them, under the BMI floor. */
 function withholdsGoalWeight(heightCm, currentKg, goalKg) {
   const now = numberOf(currentKg);
@@ -144,20 +197,34 @@ function withholdsGoalWeight(heightCm, currentKg, goalKg) {
   return isLowBmi(heightCm, now) || isLowBmi(heightCm, goal);
 }
 
+function withPreviewNote(out, note) {
+  if (out.day) return { ...out, note: [note, out.note].filter(Boolean).join(' ') };
+  return { ...out, notes: [note, ...(Array.isArray(out.notes) ? out.notes : [])] };
+}
+
 /**
  * Runs a signed-out preview builder. The first call validates the request as sent.
- * A deficit toward or from an underweight body is rebuilt at maintenance.
+ * With a height, a deficit toward or from an underweight body is rebuilt at maintenance.
+ * Without one, the reply says so and only a weight under PREVIEW_MIN_KG withholds the deficit.
  */
 function guardPreview(build, input, heightCm) {
   const out = build(input);
   const t = out.targets;
-  const given = numberOf(heightCm);
-  const known = given >= 120 && given <= 230;
-  const height = known ? given : PREVIEW_REFERENCE_HEIGHT_CM;
+  const given = heightCm !== undefined && heightCm !== null && heightCm !== '';
+  const height = numberOf(heightCm);
+  if (given && !(height >= 120 && height <= 230)) {
+    const err = new Error(PREVIEW_HEIGHT_ERROR);
+    err.status = 400;
+    throw err;
+  }
+  const low = (kg) => (given ? isLowBmi(height, kg) : kg < PREVIEW_MIN_KG);
   const cutting = t.goal === 'lose_weight' || (t.goal !== 'muscle_gain' && t.targetWeightKg < t.weightKg);
-  if (!cutting || !(isLowBmi(height, t.weightKg) || isLowBmi(height, t.targetWeightKg))) return out;
+  if (!cutting || !(low(t.weightKg) || low(t.targetWeightKg))) {
+    if (!given) return withPreviewNote(out, NO_HEIGHT_NOTE);
+    return out.day ? { ...out, note: String(out.note || '').replace('Age, sex and height are not on this screen', 'Age and sex are not on this screen') } : out;
+  }
   const safe = build({ ...input, goal: 'maintain', targetWeightKg: t.weightKg });
-  const note = known ? (isLowBmi(height, t.weightKg) ? LOW_BMI_NOTE : LOW_GOAL_NOTE) : PREVIEW_LOW_NOTE;
+  const note = given ? (low(t.weightKg) ? LOW_BMI_NOTE : LOW_GOAL_NOTE) : PREVIEW_LOW_NOTE;
   const result = { ...safe, deficitWithheld: true };
   if (safe.day) {
     const totals = safe.day.dailyTotals || {};
@@ -174,6 +241,7 @@ function guardPreview(build, input, heightCm) {
 
 module.exports = {
   MIN_KCAL, MAX_KCAL, MIN_BMI, RANGE_ERROR, LOW_BMI_NOTE, LOW_GOAL_NOTE, DROPPED_GOAL_NOTE, PREVIEW_LOW_NOTE,
+  NO_HEIGHT_NOTE, MISSING_BODY_NOTE, PREVIEW_HEIGHT_ERROR,
   inRange, targetError, usableTarget, bmiOf, isLowBmi, isDeficitGoal, maintenanceKcal,
-  guardProfile, guardForGoalWeight, guardStoredProfile, guardPlanInput, withholdsGoalWeight, guardPreview,
+  guardProfile, guardProfileWrite, guardForGoalWeight, guardStoredProfile, guardPlanInput, holdPlanInput, withholdsGoalWeight, guardPreview,
 };

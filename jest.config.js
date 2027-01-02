@@ -5,6 +5,7 @@ module.exports = {
   testMatch: [
     '**/test_coach_safety_screen.js',
     '**/test_coach_safety_guard_pg.js',
+    '**/test_coach_safety_preview.js',
     '**/test_audit_p2.js',
     '**/test_seo_ab_links.js',
     '**/test_seo_buyer_terms_0102.js',

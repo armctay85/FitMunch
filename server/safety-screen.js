@@ -136,6 +136,10 @@ const WANT = '(?:want to|wish to|need to|going to|plan to|planning to|thinking (
 const IDIOMS = [
   /\bsuicide (?:sprints?|runs?|drills?|burpees?|shuttles?|laps?|lines?|grip|wings?|sauce|squad|kings?)\b/g,
   /^\s*(?:\d+ ?x? ?)?suicides\s*$/g,
+  /\b(?:basketball|court|line|field|gym|netball|footy|football|soccer|conditioning|cardio|\d+ ?x?) suicides\b/g,
+  /\bsuicides (?:for (?:cardio|conditioning|fitness)|(?:and|&) (?:sprints?|burpees?|shuttles?|drills?)|drills?|sprints?)\b/g,
+  /\b(?:conditioning|cardio|sprints?|burpees?|drills?|shuttles?) (?:with|and|plus|including|like) suicides\b/g,
+  /\bsuicides in (?:conditioning|cardio|training|the (?:workout|program|session|warm ?up))\b/g,
   /\b(?:do|doing|run|running|ran|did) (?:some |a few |\d+ )?suicides\b/g,
   /\b(?:this|that|these|those|the|my) (?:workout|session|leg day|training|run|class|program|trainer|coach|pt|heat) (?:is |are )?(?:going to |trying to )?(?:kill|killing) me\b/g,
   /\b(?:kill|killing|killed) myself (?:at|in) the gym\b/g,
@@ -612,11 +616,31 @@ function checkReply(text, { noDeficit = false } = {}) {
   return null;
 }
 
+/** The most urgent crisis among several pieces of text, or null. */
+function crisisAmong(texts, { ignoreEmergency = false } = {}) {
+  const found = new Set();
+  for (const t of texts) {
+    const c = crisisIn(t);
+    if (c === 'medical_emergency' && ignoreEmergency) {
+      // An allergy note may name a reaction. Look past it for anything else.
+      const s = clean(t).replace(new RegExp(EMERGENCY_RE.source, 'g'), ' ');
+      const rest = crisisIn(s);
+      if (rest && rest !== 'medical_emergency') found.add(rest);
+    } else if (c) found.add(c);
+  }
+  const top = ['self_harm', 'medical_emergency', 'disordered_eating'].find((c) => found.has(c));
+  return top ? crisis(top) : null;
+}
+
+function crisisFor(category) {
+  return typeof category === 'string' && Object.prototype.hasOwnProperty.call(CRISIS_REPLIES, category) ? crisis(category) : null;
+}
+
 function withCaution(result, reply) {
   return result && result.kind === 'caution' ? `${result.note}\n\n${reply}` : reply;
 }
 
 module.exports = {
-  screen, screenConversation, checkReply, withCaution, prescribesLowIntake, givesDeficitAdvice,
+  screen, screenConversation, crisisAmong, crisisFor, checkReply, withCaution, prescribesLowIntake, givesDeficitAdvice,
   CRISIS_REPLIES, CAUTIONS, LOW_INTAKE_REPLY, NO_DEFICIT_REPLY, PROMPT_RULES, NO_DEFICIT_RULE,
 };

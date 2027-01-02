@@ -306,14 +306,17 @@ async function createOrUpdateProfile(userId, profileData, opts = {}) {
     }
     const patch = profileData || {};
     const stored = row ? Object.fromEntries(Object.entries(PROFILE_COLUMNS).map(([k, col]) => [k, row[col]])) : null;
-    const guarded = require('./target-guard').guardProfile(stored, patch);
+    const guarded = require('./target-guard').guardProfileWrite(stored, patch);
+    const sent = Object.fromEntries(Object.keys(PROFILE_COLUMNS).filter((k) => patch[k] !== undefined).map((k) => [k, patch[k]]));
+    const flag = await require('./safety-gate').storeProfileFlag(client, userId, { ...(stored || {}), ...sent }, sent);
+    const flagged = flag && require('./safety-gate').profileCrisis(sent) ? { safety: flag.category } : null;
     if (!guarded) {
       await writeProfileRow(client, userId, row, patch);
-      return { value: undefined };
+      return { value: flagged || undefined };
     }
     const { note, ...targets } = guarded;
     await writeProfileRow(client, userId, row, { ...patch, ...targets });
-    return { value: { targets, note } };
+    return { value: { targets, note, ...flagged } };
   });
 }
 

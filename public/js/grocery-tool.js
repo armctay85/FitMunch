@@ -102,6 +102,7 @@
       goal: f.goal.value,
       weightKg: f.weightKg.value,
       targetWeightKg: f.targetWeightKg.value,
+      heightCm: f.heightCm && f.heightCm.value ? f.heightCm.value : undefined,
       training: f.training.value,
       allergies: split(f.allergies.value),
       excludeOwned: split(f.owned.value)
@@ -112,6 +113,12 @@
       .then(function (r) { return r.json().catch(function () { return {}; }).then(function (j) { return { ok: r.ok, j: j }; }); })
       .then(function (x) {
         btn.disabled = false;
+        if (x.ok && x.j.source === 'safety') {
+          out.textContent = '';
+          say('');
+          String(x.j.notice || '').split('\n\n').forEach(function (line) { out.appendChild(el('p', 'gt-note', line)); });
+          return;
+        }
         if (!x.ok || !x.j.success) { out.textContent = ''; say(x.j.error || 'Check those numbers and try again.', true); return; }
         say('Your list is ready.');
         render(x.j);

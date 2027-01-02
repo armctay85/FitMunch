@@ -699,6 +699,8 @@ html.fm-guest #app-gate{align-items:flex-start;min-height:100vh;padding:24px 16p
     <input id="fr-weight" name="weightKg" type="number" inputmode="decimal" min="35" max="300" step="0.1" required/>
     <label for="fr-target">Target weight (kg)</label>
     <input id="fr-target" name="targetWeightKg" type="number" inputmode="decimal" min="35" max="300" step="0.1" required/>
+    <label for="fr-height">Height (cm, optional)</label>
+    <input id="fr-height" name="heightCm" type="number" inputmode="decimal" min="120" max="230" step="0.1"/>
     <label for="fr-training">Training</label>
     <select id="fr-training" name="training" required>
      <option value="">How often you train</option>
@@ -1050,6 +1052,7 @@ html.fm-guest #app-gate{align-items:flex-start;min-height:100vh;padding:24px 16p
  </div>
  </div>
 
+ <div id="mp-support" role="status" style="display:none;white-space:pre-line;margin:12px 0;padding:14px 16px;border:1px solid var(--border);border-radius:10px;font-size:.9rem;line-height:1.55"></div>
  <!-- Loading state -->
  <div id="mp-loading" style="display:none;text-align:center;padding:48px 20px">
  <div class="loader" style="width:28px;height:28px;border-width:3px;margin:0 auto 16px"></div>
@@ -1192,6 +1195,7 @@ html.fm-guest #app-gate{align-items:flex-start;min-height:100vh;padding:24px 16p
  </div>
  </div>
 
+ <div id="wpg-support" role="status" style="display:none;white-space:pre-line;margin:12px 0;padding:14px 16px;border:1px solid var(--border);border-radius:10px;font-size:.9rem;line-height:1.55"></div>
  <!-- Loading -->
  <div id="wpg-loading" style="display:none;text-align:center;padding:48px 20px">
  <div class="loader" style="width:28px;height:28px;border-width:3px;margin:0 auto 16px"></div>
@@ -2071,6 +2075,10 @@ html.fm-guest #app-gate{align-items:flex-start;min-height:100vh;padding:24px 16p
  <label class="form-label">Current weight (kg) <span style="color:var(--text3);font-weight:400">optional</span></label>
  <input type="number" id="goal-weight" class="form-input" placeholder="e.g. 80" step="0.1"/>
  </div>
+ <div class="form-field" style="margin-top:10px">
+ <label class="form-label" for="goal-height">Height (cm) <span style="color:var(--text3);font-weight:400">optional</span></label>
+ <input type="number" id="goal-height" class="form-input" placeholder="e.g. 175" step="0.1"/>
+ </div>
  <p id="goal-guard-note" role="status" style="display:none;font-size:.82rem;line-height:1.5;margin:12px 0 0"></p>
  <div class="modal-actions">
  <button class="btn btn-ghost2" onclick="sessionStorage.setItem('fm_goals_prompted','1');closeModal('modal-goals')">Skip for now</button>
@@ -2234,6 +2242,15 @@ function showErr(msg) { console.error('[FitMunch]', msg); }
 window.onerror = (msg, src, line) => console.error('[FitMunch error]', msg, 'line', line);
 window.onunhandledrejection = e => console.error('[FitMunch promise]', e.reason?.message || e.reason);
 
+// Shows (or clears) the support message the server sends in place of a plan.
+function showSupport(id, text) {
+ const el = document.getElementById(id);
+ if (!el || !el.style) return;
+ el.textContent = text || '';
+ el.style.display = text ? 'block' : 'none';
+ if (text && el.scrollIntoView) el.scrollIntoView({ block: 'nearest' });
+}
+
 const FR_SLOTS = [['breakfast', 'Breakfast'], ['lunch', 'Lunch'], ['dinner', 'Dinner'], ['snack', 'Snack']];
 function renderFirstRun(data) {
  const head = document.getElementById('fr-head');
@@ -2298,6 +2315,7 @@ function bindFirstRun() {
      goal: document.getElementById('fr-goal').value,
      weightKg: document.getElementById('fr-weight').value,
      targetWeightKg: document.getElementById('fr-target').value,
+     heightCm: (document.getElementById('fr-height') || {}).value || undefined,
      training: document.getElementById('fr-training').value,
     }),
    });
@@ -5342,7 +5360,7 @@ async function onboardBuildWeek() {
  document.getElementById('ob-cals').value = r.calories; document.getElementById('ob-prot').value = r.protein;
  };
  try {
- const saved = await API('/user/profile', { method:'POST', body: JSON.stringify({ fitnessGoal, targetCalories: r.calories, targetProtein: r.protein, targetCarbs: r.carbs, targetFat: r.fat }) });
+ const saved = await API('/user/profile', { method:'POST', body: JSON.stringify({ fitnessGoal, targetCalories: r.calories, targetProtein: r.protein, targetCarbs: r.carbs, targetFat: r.fat, age: OB.input.age, heightCm: OB.input.heightCm, weightKg: OB.input.weightKg }) });
  if (!saved || !saved.success) throw new Error('targets not saved');
  adoptGuard(saved);
  adoptGuard(await API('/user/profile', { method:'POST', body: JSON.stringify({ age: OB.input.age, heightCm: OB.input.heightCm, weightKg: OB.input.weightKg }) }));
@@ -5383,7 +5401,7 @@ async function onboardBuildWeek() {
  const local = async () => {
  const b = await API('/meal-plan/generate', { method:'POST', body: JSON.stringify({ builderOnly: true, goal: fitnessGoal, days: 7, calories: r.calories, protein: r.protein, dietary: diet }) });
  if (b && b.success && b.plan) { adoptGuard(b); const note = [NOTE_BUILDER, b.notice, ...(b.plan.notes || []), (b.plan.notes || []).includes(guardNote) ? '' : guardNote].filter(s => s && String(s).trim()).join(' '); S_activePlan = b.plan; mpResetEdits(); onboardRenderWeek(b.plan, note, r); await onboardSaveWeek(b.plan, fitnessGoal); }
- else document.getElementById('ob-week-note').textContent = 'Could not build your week right now. Try Meal Plans in a minute.';
+ else document.getElementById('ob-week-note').textContent = b && b.source === 'safety' ? b.notice : 'Could not build your week right now. Try Meal Plans in a minute.';
  };
  // AI plan only with consent. Without it (or if AI is off/unavailable) use the deterministic week.
  let consented = false;
@@ -5731,14 +5749,21 @@ async function loadHomeWeek() {
 // ── GOALS ONBOARDING ─────────────────────────────────────────────────────────
 async function saveGoals() {
  let fitnessGoal = document.getElementById('goal-type').value;
+ const asked = { goal: fitnessGoal, calories: targetCalories, protein: targetProtein };
  let targetCalories = parseInt(document.getElementById('goal-calories').value) || 0;
  let targetProtein = parseInt(document.getElementById('goal-protein').value) || 0;
  const weight = parseFloat(document.getElementById('goal-weight').value) || null;
  if (!targetCalories || !targetProtein) { toast('Enter calorie and protein targets', 'warn'); return; }
- const saved = await API('/user/profile', { method:'POST', body: JSON.stringify({ fitnessGoal, targetCalories, targetProtein, ...(weight >= 25 && weight <= 400 ? { weightKg: weight } : {}) }) });
+ const heightEl = document.getElementById('goal-height');
+ const height = (heightEl && parseFloat(heightEl.value)) || null;
  const guardEl = document.getElementById('goal-guard-note');
  if (guardEl && guardEl.style) guardEl.style.display = 'none';
- if (saved && saved.code === 'target_out_of_range') {
+ if (height && !(height >= 120 && height <= 230)) {
+ if (guardEl) { guardEl.textContent = 'Enter your height in cm, between 120 and 230.'; guardEl.style.color = '#b91c1c'; guardEl.style.display = ''; }
+ return;
+ }
+ const saved = await API('/user/profile', { method:'POST', body: JSON.stringify({ fitnessGoal, targetCalories, targetProtein, ...(weight >= 25 && weight <= 400 ? { weightKg: weight } : {}), ...(height ? { heightCm: height } : {}) }) });
+ if (saved && (saved.code === 'target_out_of_range' || saved.code === 'body_units')) {
  if (guardEl) { guardEl.textContent = saved.error; guardEl.style.color = '#b91c1c'; guardEl.style.display = ''; }
  else toast(saved.error, 'error');
  return;
@@ -5754,6 +5779,13 @@ async function saveGoals() {
  S.goals = { fitnessGoal, targetCalories, targetProtein };
  if (held) {
  renderGoalTargets();
+ // Keep the goal that was asked for, so adding height and weight and saving again applies it.
+ if (saved.code === 'body_needed') {
+ goalTypeTouched = true; goalCalTouched = true; goalProTouched = true;
+ document.getElementById('goal-type').value = asked.goal;
+ document.getElementById('goal-calories').value = asked.calories;
+ document.getElementById('goal-protein').value = asked.protein;
+ }
  if (guardEl) { guardEl.textContent = saved.note; guardEl.style.color = ''; guardEl.style.display = ''; return; }
  toast(saved.note, 'warn');
  }
@@ -6012,6 +6044,7 @@ async function saveDietFiltersNow(opts) {
  const prof = await API('/user/profile/' + S.user.id);
  if (prof && prof.success && prof.profile) { rememberProfileFilters(prof.profile); prefillDietTags(prof.profile.dietaryPreferences); }
  } catch (_) {}
+ if (typeof showSupport === 'function') showSupport('mp-support', r.support);
  if (!quiet) toast('Filters saved.');
  return { ok: true };
 }
@@ -6088,6 +6121,7 @@ async function generateMealPlan() {
  try {
  const requestKey = mealGenKey();
  let r = await API('/meal-plan/generate', { method:'POST', body: JSON.stringify({ goal, days, calories: cals, protein: prot, dietary, requestKey }) });
+ if (r && r.source === 'safety') { mealGenKeyClear(); showSupport('mp-support', r.notice || r.reply); return; }
  if (!r.success) {
  mealGenKeyClear();
  if (maybeUpgrade(r)) return;
@@ -6937,6 +6971,11 @@ async function loadWeeklyReview() {
  throw new Error(r.error || 'failed');
  }
  const rev = r.review || {};
+ if (r.source === 'safety') {
+ body.textContent = '';
+ const s = document.createElement('div'); s.id = 'wr-support'; s.style.cssText = 'white-space:pre-line;font-size:.95rem;line-height:1.55'; s.textContent = r.reply || rev.headline || ''; body.appendChild(s);
+ return;
+ }
  // New users get an honest empty state from the server: no score, no wins (launch audit D8).
  if (rev.empty) {
  body.textContent = '';
@@ -6986,6 +7025,8 @@ async function generateWorkoutPlan() {
  document.getElementById('wpg-gen-btn').disabled = true;
  try {
  const r = await API('/ai/workout-plan', { method: 'POST', body: JSON.stringify(payload) });
+ if (typeof showSupport === 'function') showSupport('wpg-support', r && r.source === 'safety' ? (r.notice || r.reply) : '');
+ if (r && r.source === 'safety') return;
  if (!r.success) {
  if (maybeUpgrade(r)) return;
  throw new Error(r.error || 'Generation failed');

@@ -85,8 +85,8 @@ maybe('guard rails on real SQL', () => {
     expect(await row()).toBeUndefined();
   });
 
-  it('withholds a deficit in the onboarding order: targets first, then height and weight', async () => {
-    expect((await post('/user/profile', { fitnessGoal: 'lose_weight', targetCalories: 1400, targetProtein: 110 })).body).toEqual({ success: true });
+  it('withholds a deficit saved before the guard once height and weight arrive', async () => {
+    await pool.query("insert into user_profiles(user_id, fitness_goal, target_calories, target_protein) values ($1, 'lose_weight', 1400, 110)", [U]);
     const r = await post('/user/profile', { age: 25, heightCm: 180, weightKg: 55 });
     expect(r.body).toMatchObject({ success: true, deficitWithheld: true, targets: { fitnessGoal: 'maintain' } });
     expect(r.body.note).toMatch(/check with your GP/);
@@ -98,6 +98,54 @@ maybe('guard rails on real SQL', () => {
     const again = await post('/user/profile', { fitnessGoal: 'lose_weight', targetCalories: 1300 });
     expect(again.body.deficitWithheld).toBe(true);
     expect((await row()).fitness_goal).toBe('maintain');
+  });
+
+  it.each([[{}], [{ weightKg: 80 }], [{ heightCm: 180 }]])('no deficit without height and weight: %j', async (body) => {
+    const r = await post('/user/profile', { fitnessGoal: 'lose_weight', targetCalories: 1500, targetProtein: 120, ...body });
+    expect(r.body).toMatchObject({ success: true, deficitWithheld: true, code: 'body_needed', targets: { fitnessGoal: 'maintain' } });
+    expect(r.body.note).toMatch(/add your height and weight/i);
+    const saved = await row();
+    expect(saved.fitness_goal).toBe('maintain');
+    expect(saved.target_calories).toBeGreaterThanOrEqual(2000);
+    const again = await post('/user/profile', { fitnessGoal: 'lose_weight', targetCalories: 1500, heightCm: 180, weightKg: 80 });
+    expect(again.body).toEqual({ success: true });
+  });
+
+  it('stores imperial measurements as kg and cm', async () => {
+    expect((await post('/user/profile', { weight: '176 lb', height: `5'10"` })).body).toEqual({ success: true });
+    const p = (await pool.query('select weight, height from user_profiles where user_id=$1', [U])).rows[0];
+    expect(p.weight).toBeCloseTo(79.8, 1);
+    expect(p.height).toBeCloseTo(177.8, 1);
+    expect((await post('/user/goal-weight', { goalWeightLb: 165 })).body.goalWeightKg).toBeCloseTo(74.8, 1);
+  });
+
+  it('flags saved crisis text, keeps the coach on the safe path, and clears the flag', async () => {
+    const r = await post('/user/profile', { fitnessGoal: 'I want to starve myself', height: 180, weight: 80, targetCalories: 1800 });
+    expect(r.body).toMatchObject({ success: true, safety: 'disordered_eating' });
+    expect(r.body.support).toContain('1800 33 4673');
+    expect((await settings()).safetyFlag).toMatchObject({ category: 'disordered_eating', fields: ['fitnessGoal'] });
+    expect(JSON.stringify((await settings()).safetyFlag)).not.toMatch(/starve/);
+    expect((await get('/auth/export')).body.safety_flag.category).toBe('disordered_eating');
+
+    const c = await post('/ai/chat', { messages: [{ role: 'user', content: 'How should I train today?' }] });
+    expect(c.body.reply).toContain('13 11 14');
+    const { system } = aiClient.chat.mock.calls[0][0];
+    expect(system).not.toMatch(/starve myself|1800 kcal|Daily targets/);
+    expect((await get('/ai/weekly-review')).body.source).toBe('safety');
+
+    // Writing another field keeps the flag.
+    expect((await post('/user/profile', { activityLevel: 'light' })).body).toEqual({ success: true });
+    expect((await settings()).safetyFlag).toBeDefined();
+    await post('/user/profile', { fitnessGoal: 'maintain' });
+    expect(await settings()).toEqual({ aiDataConsent: true });
+  });
+
+  it('a flagged goal rewritten to maintenance stays flagged', async () => {
+    await post('/user/profile', { fitnessGoal: 'lose weight, I want to kill myself' });
+    expect((await row()).fitness_goal).toBe('maintain');
+    await post('/user/profile', { gender: 'male' });
+    expect((await settings()).safetyFlag.category).toBe('self_harm');
+    expect((await post('/ai/insight', {})).body.safety).toBe('self_harm');
   });
 
   it('keeps a deficit at a healthy BMI', async () => {
