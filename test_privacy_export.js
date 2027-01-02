@@ -146,6 +146,15 @@ describe('web consent and privacy copy', () => {
     expect(appHtml).toContain('#modal-ai-consent .btn,#modal-privacy .btn,#modal-privacy .modal-close{min-height:44px;min-width:44px}');
     expect(appHtml).toMatch(/<input type="checkbox" role="switch" class="fm-switch" id="privacy-ai-toggle"/);
   });
+  it('turning the Privacy AI switch on opens the version 2 disclosure before it saves', () => {
+    expect(appHtml).toContain('onchange="onPrivacyAiToggle(this.checked)"');
+    expect(appHtml).not.toContain('onchange="setAiConsent(this.checked)"');
+    const fn = appHtml.match(/async function onPrivacyAiToggle\(on\) \{[\s\S]*?\n\}/);
+    expect(fn).toBeTruthy();
+    expect(fn[0]).toContain('await askAiConsent()');
+    expect(fn[0]).toContain('await setAiConsent(false)');
+    expect(fn[0].indexOf('await askAiConsent()')).toBeLessThan(fn[0].indexOf('aiConsentState() === true'));
+  });
   it('privacy page describes the web switch and export that exist', () => {
     expect(privacy).toContain('Privacy in the menu on the website');
     expect(privacy).toContain('Download a copy of your data as a JSON file');

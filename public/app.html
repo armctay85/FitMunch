@@ -1744,7 +1744,7 @@ html.fm-guest #app-gate{align-items:flex-start;min-height:100vh;padding:24px 16p
 <div class="modal-overlay" id="modal-privacy" onclick="closeOnOverlay(event)">
  <div class="modal" role="dialog" aria-labelledby="privacy-title">
  <div class="modal-title" id="privacy-title">Privacy<button class="modal-close" onclick="closeModal('modal-privacy')" aria-label="Close">✕</button></div>
- <label class="privacy-switch-row"><input type="checkbox" role="switch" class="fm-switch" id="privacy-ai-toggle" onchange="setAiConsent(this.checked)" aria-describedby="privacy-ai-desc"/><span><b>AI features</b><br><span id="privacy-ai-desc" style="color:var(--text2);font-size:.8rem">Coach, meal plans, workout plans, reviews and receipt scans. When off, nothing is sent to an AI provider and the rest of FitMunch keeps working. The week built at sign-up does not use AI. Turn on AI in Privacy for AI-written plans.</span></span></label>
+ <label class="privacy-switch-row"><input type="checkbox" role="switch" class="fm-switch" id="privacy-ai-toggle" onchange="onPrivacyAiToggle(this.checked)" aria-describedby="privacy-ai-desc"/><span><b>AI features</b><br><span id="privacy-ai-desc" style="color:var(--text2);font-size:.8rem">Coach, meal plans, workout plans, reviews and receipt scans. When off, nothing is sent to an AI provider and the rest of FitMunch keeps working. The week built at sign-up does not use AI. Turn on AI in Privacy for AI-written plans.</span></span></label>
  <div style="border-top:1px solid var(--line);margin:16px 0"></div>
  <div style="font-size:.88rem"><b>Your data</b><br><span style="color:var(--text2);font-size:.8rem">Download your account, profile, logs, progress, plans, shopping lists, favourites, achievements, activity, AI usage counts and trainer links as a JSON file. Up to 5 times an hour.</span></div>
  <div class="modal-actions" style="justify-content:flex-start"><button class="btn btn-ghost2" id="privacy-export-btn" onclick="downloadMyData()">Download my data</button></div>
@@ -2157,10 +2157,17 @@ const AI_OFF_RESULT = { success: false, code: 'ai_consent_off', error: 'AI featu
 function aiConsentState() { return S.user ? S.user.aiDataConsent : null; }
 async function setAiConsent(allowed) {
  const r = await fetch('/api/auth/ai-consent', { method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + S.token }, body: JSON.stringify({ allowed: !!allowed, version: 2 }) }).then(x => x.json()).catch(() => ({}));
- if (r && r.success) { if (S.user) S.user.aiDataConsent = r.aiDataConsent; toast(r.aiDataConsent ? 'AI features on' : 'AI features off'); }
+ if (r && r.success) { if (S.user) { S.user.aiDataConsent = r.aiDataConsent; S.user.aiDataConsentVersion = r.aiDataConsentVersion; } toast(r.aiDataConsent ? 'AI features on' : 'AI features off'); }
  else toast('Could not save your choice. Try again.', 'error');
  const t = document.getElementById('privacy-ai-toggle'); if (t) t.checked = aiConsentState() === true;
  return !!(r && r.success && r.aiDataConsent);
+}
+async function onPrivacyAiToggle(on) {
+ const t = document.getElementById('privacy-ai-toggle');
+ if (!on) { await setAiConsent(false); return; }
+ if (t) t.checked = false;
+ const ok = await askAiConsent();
+ if (t) t.checked = ok || aiConsentState() === true;
 }
 function askAiConsent() {
  return new Promise((resolve) => {
