@@ -86,6 +86,7 @@ async function setAIDataConsent(userId, allowed) {
   const user = await getUserById(userId);
   if (!user) return null;
   const settings = mergeChoice(user.settings, allowed);
+  if (settings.aiDataConsent !== true) delete settings.weeklyReview;
   await db.update(schema.users)
     .set({
       settings,
@@ -303,8 +304,16 @@ async function createOrUpdateProfile(userId, profileData, opts = {}) {
     if (stale) {
       const err = new Error('Profile changed since it was loaded'); err.code = 'PROFILE_STALE'; throw err;
     }
-    await writeProfileRow(client, userId, row, profileData || {});
-    return { value: undefined };
+    const patch = profileData || {};
+    const stored = row ? Object.fromEntries(Object.entries(PROFILE_COLUMNS).map(([k, col]) => [k, row[col]])) : null;
+    const guarded = require('./target-guard').guardProfile(stored, patch);
+    if (!guarded) {
+      await writeProfileRow(client, userId, row, patch);
+      return { value: undefined };
+    }
+    const { note, ...targets } = guarded;
+    await writeProfileRow(client, userId, row, { ...patch, ...targets });
+    return { value: { targets, note } };
   });
 }
 

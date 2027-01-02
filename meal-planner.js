@@ -15,6 +15,7 @@ const mealSafety = require('./lib/meal-safety');
 const dietGuard = require('./lib/diet-guard');
 const mealJob = require('./lib/meal-plan-job');
 const { shoppingAisle } = require('./lib/grocery-aisle');
+const targetGuard = require('./server/target-guard');
 const router  = express.Router();
 
 async function userTier(userId) {
@@ -270,6 +271,21 @@ async function blocksAi(userId) {
   } catch (_) { return !!process.env.DATABASE_URL; }
 }
 
+// Withholds a deficit for an underweight profile on every path that serves a plan.
+function guardPlan(res, input, profile) {
+  const g = targetGuard.guardPlanInput(input, profile);
+  if (!g) return;
+  input.goal = g.goal;
+  input.calories = g.calories;
+  input.protein = g.protein;
+  const send = res.json.bind(res);
+  res.json = (body) => {
+    if (!body || !body.plan || typeof body.plan !== 'object') return send(body);
+    const notes = [g.note, ...(Array.isArray(body.plan.notes) ? body.plan.notes : [])];
+    return send({ ...body, plan: { ...body.plan, notes }, deficitWithheld: true, targets: { goal: g.goal, calories: g.calories, protein: g.protein } });
+  };
+}
+
 router.post('/generate', requireAuth, async (req, res) => {
   const parsed = planInput(req.body);
   if (parsed.error) return res.status(400).json({ success: false, error: parsed.error });
@@ -285,6 +301,7 @@ router.post('/generate', requireAuth, async (req, res) => {
   let stored = mealSafety.profileFilters(profile);
   const merged = mealSafety.mergeFilters(stored, { dietary: parsed.dietary });
   const input = { ...parsed, dietary: parsed.dietary, allergies: merged.allergies };
+  guardPlan(res, input, profile);
   // Deterministic food-DB plan only: no AI call, no data leaves FitMunch, no
   // credit, so no AI consent is needed. Used by onboarding without consent.
   if (req.body && req.body.builderOnly === true) {
@@ -359,6 +376,7 @@ router.post('/generate', requireAuth, async (req, res) => {
       if (process.env.DATABASE_URL) return unreadPlan(res);
       saved = null;
     }
+    guardPlan(res, input, profile);
     if (saved === null || saved.length) return await filteredPlan(saved || [], !!(stored && stored.pastBudget));
     if (hasAi && mealJob.enabled()) {
       // Job path (FM_MEAL_JOBS): read the shared allowance, take the one live slot, charge only on delivery.

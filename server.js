@@ -904,6 +904,7 @@ async function quickCheckoutEmailLimited(canonical) {
 
 // Signed-out first week. No account, no AI, no saved sample day.
 const { previewWeek } = require('./lib/first-run-plan');
+const { guardPreview } = require('./server/target-guard');
 const firstRunLimiter = rateLimit({
   windowMs: 15 * 60 * 1000,
   limit: 30,
@@ -915,12 +916,12 @@ const firstRunLimiter = rateLimit({
 app.post('/api/first-run/preview', firstRunLimiter, (req, res) => {
   try {
     const body = req.body || {};
-    const out = previewWeek({
+    const out = guardPreview(previewWeek, {
       goal: body.goal,
       weightKg: body.weightKg,
       targetWeightKg: body.targetWeightKg,
       training: body.training,
-    });
+    }, body.heightCm);
     res.set('Cache-Control', 'no-store');
     res.json(out);
   } catch (err) {
@@ -948,14 +949,14 @@ app.post('/api/grocery-tool/generate', groceryToolLimiter, (req, res) => {
   res.set('Cache-Control', 'no-store');
   try {
     const body = req.body || {};
-    const out = previewGroceryWeek({
+    const out = guardPreview(previewGroceryWeek, {
       goal: body.goal,
       weightKg: body.weightKg,
       targetWeightKg: body.targetWeightKg,
       training: body.training,
       allergies: body.allergies,
       excludeOwned: body.excludeOwned,
-    });
+    }, body.heightCm);
     res.json(groceryNeutral(out));
   } catch (err) {
     const status = Number(err && err.status) || 500;
