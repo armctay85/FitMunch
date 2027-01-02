@@ -162,8 +162,7 @@ struct PaywallView: View {
     private func trialTimelineSection(_ timeline: PaywallPricing.TrialTimeline) -> some View {
         VStack(alignment: .leading, spacing: 4) {
             timelineRow("1", timeline.today, identifier: "paywall-trial-today")
-            timelineRow("2", timeline.reminder, identifier: "paywall-trial-reminder")
-            timelineRow("3", timeline.billed, identifier: "paywall-trial-billing")
+            timelineRow("2", timeline.billed, identifier: "paywall-trial-billing")
         }
         .padding(.horizontal, 12)
         .padding(.vertical, 6)
@@ -455,7 +454,7 @@ struct PaywallView: View {
 enum PaywallBenefits {
     static let rows: [(icon: String, title: String)] = [
         ("doc.viewfinder", "Unlimited receipt scans + haul scores"),
-        ("sparkles", "AI coach that knows your shop"),
+        ("sparkles", "AI coach for meals and training"),
         ("calendar", "High-protein week planned for you"),
         ("fork.knife", "Unlimited meal logging and full history"),
     ]

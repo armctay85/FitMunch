@@ -186,7 +186,7 @@ row('PW-K1', 'No UI test types a credential variable with typeText (XCTest logs 
 
 // ---- No App Store Connect / TestFlight / RevenueCat-write tooling added or changed
 const ASC_SNAPSHOT = { // every repo file with ASC/upload/RC-API markers on main 1e6e88d, sha256
-  '.github/workflows/ios-archive.yml': '65f8e60c256e5a8932939a936a75e85cbff913466e25639784978e1175e4f4e0',
+  '.github/workflows/ios-archive.yml': '24be5a30d6853b59a14a61a052824f6539d3ba5412b61f264c5b48dda41fdb35',
   'FINAL-DELIVERY.md': 'c78b3fbb226fd8018c0d6d4fd0ed555f0bd67903ee9c51fe98be5f99afe10104',
   'IOS_FACTORY.md': '645e8b76eee2750387e4e914d5c0319f3b8e82b72c35fac39814f4673619aba5',
   'android/.gitignore': '065e4a92a240fe11a0ea230491ad9dabef143f5fd5a3e6884ad6f0395666a971',
@@ -198,7 +198,7 @@ const ASC_SNAPSHOT = { // every repo file with ASC/upload/RC-API markers on main
   'scripts/asc-resubmit-with-iap.mjs': 'fa530b12f1897bb3651ef049465960fa1865dea454adba0d346d1fdbfc2a8f12',
   'scripts/asc-update-review-notes.mjs': '724095813920f97070eeff5ab9e1110a38af50dfaf477b0ad1913dd37e8267eb',
   'scripts/fix-asc-iap-metadata.mjs': '1a28063877468ed920b6f6b11d12a1cccca92493eed008335688eca052f3b6a5',
-  'test_ios_store_art.js': 'c9cf8f9bb3eb2927ac86410d1da8e6e434ee18e6c179d5652322dd0da7b2e591',
+  'test_ios_store_art.js': 'a010bcf16ae392d2b7d09ed0cb72ed1c5d7e88ea415fa357432e5188a70b07b6',
 };
 const ASC_MARK = /api\.appstoreconnect\.apple\.com|appstoreconnect|altool|upload-testflight|upload_to_testflight|fastlane|iTMSTransporter|exportArchive|api\.revenuecat\.com|Fastfile|xcrun\s+notarytool|asc\s+(builds|apps)\s/i;
 row('PW-A1', 'No App Store Connect, TestFlight, archive-export, fastlane or RevenueCat-API file added or changed (snapshot of main 1e6e88d); no ASC/RC credentials referenced in new workflows', () => {

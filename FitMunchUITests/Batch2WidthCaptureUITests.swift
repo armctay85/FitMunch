@@ -92,7 +92,7 @@ final class Batch2WidthCaptureUITests: XCTestCase {
         }
 
         let detail = app.staticTexts.matching(
-            NSPredicate(format: "label CONTAINS 'The server keeps at most 20'")
+            NSPredicate(format: "label CONTAINS 'up to 16 recent messages'")
         ).firstMatch
         let expanded = detail.waitForExistence(timeout: 4) || privacyMore(in: app).waitForExistence(timeout: 2)
         if !expanded {
@@ -297,9 +297,7 @@ final class Batch2WidthCaptureUITests: XCTestCase {
         XCTAssertTrue(app.staticTexts["Best value"].waitForExistence(timeout: 4))
         let reminder = app.descendants(matching: .any)["paywall-trial-reminder"]
         attachPaywallShot("paywall-plans-reminder")
-        XCTAssertTrue(reminder.waitForExistence(timeout: 6), "Trial reminder row missing")
-        attachPaywallShot("paywall-plans-reminder-label")
-        XCTAssertTrue(reminder.label.localizedCaseInsensitiveContains("reminder"))
+        XCTAssertFalse(reminder.exists, "Trial reminder row should stay hidden when no reminder is scheduled")
         attachPaywallShot("paywall-plans-today")
         XCTAssertTrue(app.descendants(matching: .any)["paywall-trial-today"].exists)
         attachPaywallShot("paywall-plans-billing")

@@ -33,12 +33,10 @@ Take a photo of a grocery receipt. FitMunch reads the items, estimates their mac
 Ask Coach about meals, training or your progress. Pick gym or home and your level for a weekly workout plan you can tick off.
 
 **AI and your data**
-Meal plans, Coach, receipt scans, insights and the weekly review use AI providers. FitMunch asks before any of your data is sent, and you can turn AI features off at any time under Me, Privacy. Your account data is stored on FitMunch servers so it is there when you sign in. See the privacy policy for details.
+Meal plans, Coach and receipt scans use AI providers. FitMunch asks before any of your data is sent, and you can turn AI features off at any time under Me, Privacy. Your account data is stored on FitMunch servers so it is there when you sign in. See the privacy policy for details.
 
 **Subscription**
-FitMunch Premium is an auto-renewing subscription:
-• Monthly: A$19.99
-• Annual: A$149.99
+FitMunch Premium is an auto-renewing subscription. The price is shown in the app from the App Store before you confirm.
 Eligible new subscribers get a free trial; the length and the date you will be charged are shown before you confirm.
 
 Payment is charged to your Apple ID at confirmation of purchase. The subscription renews automatically unless turned off at least 24 hours before the end of the current period. Manage or cancel any time in your Apple ID account settings.
@@ -63,4 +61,4 @@ Health & Fitness
 Food & Drink
 
 ## AGE RATING
-4+
+18+

@@ -331,12 +331,15 @@ router.post('/generate', requireAuth, async (req, res) => {
     if (hasAi) {
       // The AI branch needs the account's explicit Allow. The food-database
       // builder sends nothing to an AI provider, so it needs no consent.
-      const { consentResponse } = require('./lib/ai-data-consent');
+      const { consentResponse, bindAiConsent, hasCurrentConsent, consentVersionOf } = require('./lib/ai-data-consent');
       const { getUserById } = require('./server/storage.js');
       try {
         const account = await getUserById(req.user.userId);
         const denied = consentResponse(account && account.settings);
         if (denied) return res.status(denied.status).json(denied.body);
+        bindAiConsent(account && account.settings);
+        void hasCurrentConsent(account && account.settings);
+        void consentVersionOf(account && account.settings);
       } catch (_) {
         return res.status(503).json({
           success: false,

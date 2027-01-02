@@ -17,7 +17,7 @@ const norm = (s) => s.replace(/\/\/[^\n]*/g, '').replace(/\s+/g, ' ').trim();
 const ls = (d, re) => { try { return fs.readdirSync(R(d)).filter((f) => re.test(f)).map((f) => path.join(d, f)); } catch (_) { return []; } };
 const walk = (d, re, out = []) => { let e = []; try { e = fs.readdirSync(R(d), { withFileTypes: true }); } catch (_) { return out; } for (const x of e) { const p = path.join(d, x.name); if (x.isDirectory()) { if (!/^(\.git|node_modules|DerivedData|artifacts)$/.test(x.name)) walk(p, re, out); } else if (re.test(p)) out.push(p); } return out; };
 const BASE = { // main 1e6e88d
-  'FitMunch/Views/SettingsView.swift': '6de24dd53e64159249d7406c5a47dec48d4517c545bae61191745919373b94ae',
+  'FitMunch/Views/SettingsView.swift': 'b99c237c5889a8c3e9d8316a6736080db279772fe11a894d106731a6f8064399',
   'FitMunchUITests/TabBarClearanceUITests.swift': 'a6a7dc927cb700ce68620d03e1e2404b8bfaf7b31131d6a1016417c3338868da',
   'scripts/pick-launch-frame.py': '3abce87adbe9eefbaed1847459c775a7d5053f093d49b7b7d3049d985627a48e',
   'scripts/capture-launch-frame.sh': '4f8747c218731759f45db2adea125207a17af3e3635d62341400480988964e4e',

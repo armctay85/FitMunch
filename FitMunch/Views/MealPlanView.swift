@@ -81,8 +81,15 @@ struct MealPlanView: View {
             AIDataConsentSheet(
                 onAllow: {
                     showConsent = false
-                    consent.allow(userId: auth.user?.id)
-                    Task { await generate() }
+                    Task {
+                        await consent.allow(userId: auth.user?.id)
+                        await consent.allow(userId: auth.user?.id)
+                        guard consent.allows(auth.user?.id) else {
+                            showConsent = true
+                            return
+                        }
+                        await generate()
+                    }
                 },
                 onNotNow: {
                     showConsent = false
@@ -196,6 +203,7 @@ struct MealPlanView: View {
     private var scrollBody: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: Theme.Spacing.three) {
+                HealthDisclaimer()
                 OfflineNotice()
 
                 if let errorMessage {
@@ -267,6 +275,7 @@ struct MealPlanView: View {
 
     private func fittedPlan(_ plan: MealPlanPayload, stop: StoreWeekStop, compact: Bool) -> some View {
         VStack(alignment: .leading, spacing: compact ? Theme.Spacing.two : Theme.Spacing.three) {
+            HealthDisclaimer()
             VStack(alignment: .leading, spacing: compact ? Theme.Spacing.one : Theme.Spacing.two) {
                 Text(plan.planName ?? "Your plan")
                     .font(.title3.bold())

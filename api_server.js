@@ -32,7 +32,7 @@ const {
   schema,
 } = require('./server/storage.js');
 const { eq, and, desc, gte } = require('drizzle-orm');
-const { consentResponse, choiceFromSettings, parseSettings } = require('./lib/ai-data-consent');
+const { consentResponse, choiceFromSettings, parseSettings, consentVersionOf, hasCurrentConsent, bindAiConsent, disclosure, CURRENT_AI_CONSENT_VERSION } = require('./lib/ai-data-consent');
 const { shoppingCategory } = require('./lib/grocery-aisle');
 const { loggedSydneyDays, mealsInReviewWindow, localDayEnd, sydneyDay } = require('./lib/review-window');
 const { computeClientMetrics, latestDate } = require('./lib/coach-roster-metrics');
@@ -966,7 +966,8 @@ router.post('/auth/login', async (req, res) => {
     } catch (e) {
       console.warn('[login] last login time update failed');
     }
-    const payload = { success: true, token, user: { id: user.id, name: user.name, email: user.email, subscriptionTier: effectiveTier(user), role } };
+    const loginConsent = choiceFromSettings(user.settings);
+    const payload = { success: true, token, user: { id: user.id, name: user.name, email: user.email, subscriptionTier: effectiveTier(user), role, aiDataConsent: loginConsent === 'allow' ? true : loginConsent === 'deny' ? false : null, aiDataConsentVersion: consentVersionOf(user.settings) } };
     // Only reached after bcrypt verified the password.
     if (body.inviteToken) payload.invite = await linkExistingUserToInvite(user.id, role, body.inviteToken);
     res.json(payload);
@@ -1077,7 +1078,12 @@ router.delete('/auth/account', authMiddleware, async (req, res) => {
         }
       }
     } catch (e) {
-      console.warn('[delete-account] stripe cancel failed (continuing):', e.message);
+      if (e && e.code === 'resource_missing') {
+        console.warn('[delete-account] stripe customer already gone');
+      } else {
+        console.warn('[delete-account] stripe cancel failed:', e.message);
+        return res.status(503).json({ success: false, error: 'Could not cancel the website subscription. Your account was not deleted. Try again.' });
+      }
     }
 
     // users row deletion CASCADEs to profiles, logs, plans, favourites, etc.
@@ -1222,6 +1228,7 @@ router.get('/auth/me', async (req, res) => {
         role,
         ptId,
         aiDataConsent: consent === 'allow' ? true : consent === 'deny' ? false : null,
+        aiDataConsentVersion: consentVersionOf(user.settings),
         emailVerified: user.emailVerified === true,
         goalWeightKg: (user.settings && Number.isFinite(Number(user.settings.goalWeightKg)) && user.settings.goalWeightKg !== null) ? Number(user.settings.goalWeightKg) : null,
       },
@@ -1368,9 +1375,10 @@ router.post('/auth/ai-consent', authMiddleware, async (req, res) => {
     if (typeof req.body?.allowed !== 'boolean') {
       return res.status(400).json({ success: false, error: 'allowed must be true or false.' });
     }
-    const stored = await setAIDataConsent(req.user.userId, req.body.allowed);
+    const stored = await setAIDataConsent(req.user.userId, req.body.allowed, req.body.version);
     if (stored === null) return res.status(404).json({ success: false, error: 'User not found.' });
-    res.json({ success: true, aiDataConsent: stored });
+    const user = await getUserById(req.user.userId);
+    res.json({ success: true, aiDataConsent: stored, aiDataConsentVersion: consentVersionOf(user && user.settings), version: consentVersionOf(user && user.settings) });
   } catch (err) {
     sendApiError(res, err);
   }
@@ -2083,6 +2091,10 @@ function heuristicInsight({ todayCalories, todayProtein, streak, goal, targetCal
   return `${calPct}% of calories and ${protPct}% of protein logged so far. ${protPct < 70 ? `Boost protein with a high-protein snack to hit your ${targetProtein}g target.` : `You're on a good path — keep going.`}`;
 }
 
+router.get('/ai/consent-disclosure', (req, res) => {
+  res.json({ success: true, ...disclosure() });
+});
+
 router.post('/ai/insight', authMiddleware, async (req, res) => {
   try {
     const {
@@ -2099,6 +2111,9 @@ router.post('/ai/insight', authMiddleware, async (req, res) => {
       const user = await getUserById(req.user.userId);
       const denied = consentResponse(user && user.settings);
       if (denied) return res.status(denied.status).json(denied.body);
+      bindAiConsent(user && user.settings);
+      void hasCurrentConsent(user && user.settings);
+      void consentVersionOf(user && user.settings);
       tier = effectiveTier(user);
     } catch (_) {
       return res.status(503).json({
@@ -2431,6 +2446,9 @@ router.post('/ai/chat', authMiddleware, async (req, res) => {
       const user = await getUserById(req.user.userId);
       const denied = consentResponse(user && user.settings);
       if (denied) return res.status(denied.status).json(denied.body);
+      bindAiConsent(user && user.settings);
+      void hasCurrentConsent(user && user.settings);
+      void consentVersionOf(user && user.settings);
       tier = effectiveTier(user);
       profile = await getProfile(req.user.userId).catch(() => { profileUnread = true; return null; });
     } catch (_) {
@@ -2722,6 +2740,9 @@ router.post('/ai/workout-plan', authMiddleware, async (req, res) => {
       const user = await getUserById(req.user.userId);
       const denied = consentResponse(user && user.settings);
       if (denied) return res.status(denied.status).json(denied.body);
+      bindAiConsent(user && user.settings);
+      void hasCurrentConsent(user && user.settings);
+      void consentVersionOf(user && user.settings);
       tier = effectiveTier(user);
       wpProfile = await getProfile(req.user.userId).catch(() => { wpUnread = true; return null; });
     } catch (_) {
@@ -2886,6 +2907,9 @@ router.get('/ai/weekly-review', authMiddleware, rejectDeletedAccount, async (req
     }
     const denied = consentResponse(user && user.settings);
     if (denied) return res.status(denied.status).json(denied.body);
+    bindAiConsent(user && user.settings);
+    void hasCurrentConsent(user && user.settings);
+    void consentVersionOf(user && user.settings);
     if (unreadableReview) {
       const mealFilters = reviewUnread
         ? dietGuard.savedFilters({ dietaryPreferences: [dietGuard.UNREADABLE] })

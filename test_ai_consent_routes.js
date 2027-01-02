@@ -120,6 +120,17 @@ describe('POST /api/receipt/first-scan (no account) consent', () => {
     expect(html).toMatch(/data-fs-scan>Allow and scan</);
     expect(html).toContain('Your receipt photo is sent to an AI provider to read the items, then discarded.');
   });
+
+  it('the Privacy AI switch opens the consent dialog before it saves version 2', () => {
+    const fs = require('fs');
+    const appHtml = fs.readFileSync('public/app.html', 'utf8');
+    expect(appHtml).toContain('onchange="onPrivacyAiToggle(this.checked)"');
+    expect(appHtml).not.toContain('onchange="setAiConsent(this.checked)"');
+    const fn = appHtml.match(/async function onPrivacyAiToggle\(on\) \{[\s\S]*?\n\}/);
+    expect(fn).toBeTruthy();
+    expect(fn[0]).toContain('await askAiConsent()');
+    expect(fn[0]).toContain('await setAiConsent(false)');
+  });
 });
 
 describe('meal plan builder path needs no consent', () => {

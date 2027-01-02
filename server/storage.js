@@ -81,11 +81,11 @@ async function getUserById(id, opts) {
   return rows[0];
 }
 
-async function setAIDataConsent(userId, allowed) {
+async function setAIDataConsent(userId, allowed, version) {
   const { mergeChoice } = require('../lib/ai-data-consent');
   const user = await getUserById(userId);
   if (!user) return null;
-  const settings = mergeChoice(user.settings, allowed);
+  const settings = mergeChoice(user.settings, allowed, version);
   await db.update(schema.users)
     .set({
       settings,
@@ -93,6 +93,13 @@ async function setAIDataConsent(userId, allowed) {
     })
     .where(eq(schema.users.id, userId));
   return settings.aiDataConsent === true;
+}
+
+async function readAIDataConsentVersion(userId) {
+  const { consentVersionOf } = require('../lib/ai-data-consent');
+  const user = await getUserById(userId);
+  if (!user) return null;
+  return consentVersionOf(user.settings);
 }
 
 async function updateUserSubscription(userId, tier, expiresAt) {
@@ -553,6 +560,7 @@ module.exports = {
   getUserById,
   updateUserSubscription,
   setAIDataConsent,
+  readAIDataConsentVersion,
   updateUserCoachBilling,
   promoteUserToPt,
   rememberConsumerBilling,
