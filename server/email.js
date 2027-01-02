@@ -29,6 +29,13 @@ function singleReplyTo(value) {
   return text;
 }
 
+const DEFAULT_REPLY_TO = 'support@fitmunch.com.au';
+
+// RESEND_REPLY_TO when it is one valid address, else the support inbox.
+function defaultReplyTo() {
+  return singleReplyTo(process.env.RESEND_REPLY_TO) || DEFAULT_REPLY_TO;
+}
+
 /**
  * @param {{ to: string, subject: string, bodyHtml: string, bodyText?: string, replyTo?: string }} opts
  */
@@ -54,7 +61,8 @@ async function sendEmail(opts) {
     html: opts.bodyHtml,
     text: opts.bodyText || undefined,
   };
-  const replyTo = singleReplyTo(opts.replyTo || opts.reply_to);
+  // Explicit replyTo wins. Otherwise a customer reply goes to the support inbox.
+  const replyTo = singleReplyTo(opts.replyTo || opts.reply_to) || defaultReplyTo();
   if (replyTo) payload.reply_to = replyTo;
   if (opts.headers) payload.headers = opts.headers;
 
@@ -306,6 +314,38 @@ async function sendPaymentFailedOwnerAlert(to, details) {
   });
 }
 
+/**
+ * Owner heads-up for each new account. `to` is the ALERT_EMAIL_TO value (comma
+ * list allowed); one send per address. Never throws. Caller gates on
+ * OWNER_SIGNUP_NOTIFY_ENABLED === "1".
+ */
+async function sendOwnerSignupEmail(to, details) {
+  try {
+    const info = details || {};
+    const oneLine = (v) => String(v || '').replace(/[\r\n\t]+/g, ' ').trim().slice(0, 200);
+    const lines = [
+      'A new FitMunch account was created.',
+      `Name: ${oneLine(info.name) || '(none)'}`,
+      `Email: ${oneLine(info.email)}`,
+      `Signed up: ${oneLine(info.signedUpAt) || new Date().toISOString()}`,
+    ];
+    const bodyHtml = lines.map((line) => `<p style="font-size:16px;color:#0c1210;line-height:1.6">${escapeHtml(line)}</p>`).join('');
+    const recipients = String(to || '').split(',').map((s) => s.trim()).filter(Boolean);
+    const results = [];
+    for (const recipient of recipients) {
+      results.push(await sendEmail({
+        to: recipient,
+        subject: 'FitMunch: new signup',
+        bodyHtml,
+        bodyText: lines.join('\n\n'),
+      }));
+    }
+    return results.length ? results[0] : { success: false, error: 'No owner address' };
+  } catch (e) {
+    return { success: false, error: e.message };
+  }
+}
+
 // Sign in, then Billing opens the existing /api/billing-portal route, which
 // is where a trial can be cancelled. A portal session URL would expire.
 const TRIAL_CANCEL_URL = 'https://www.fitmunch.com.au/login.html?next=billing';
@@ -316,7 +356,11 @@ function plainPersonName(value) {
   return name || 'there';
 }
 
-function brandedNote({ headline, lede, paragraphs, buttonUrl, buttonLabel, senderLine }) {
+function brandedNote({ headline, lede, paragraphs, buttonUrl, buttonLabel, senderLine, secondaryUrl, secondaryLabel }) {
+  const secondaryHtml = secondaryUrl && secondaryLabel
+    ? `\n    <p style="font-size:15px;color:#0c1210;line-height:1.6;margin:0 0 8px"><a href="${escapeHtml(secondaryUrl)}" style="color:#16803c;font-weight:600">${escapeHtml(secondaryLabel)}</a></p>`
+    : '';
+  const secondaryText = secondaryUrl && secondaryLabel ? `${secondaryLabel}: ${secondaryUrl}\n\n` : '';
   const senderHtml = senderLine ? `<br>\n      ${escapeHtml(senderLine)}` : '';
   const bodyHtml = `
 <!DOCTYPE html>
@@ -333,7 +377,7 @@ function brandedNote({ headline, lede, paragraphs, buttonUrl, buttonLabel, sende
     ${paragraphs.map((line) => `<p style="font-size:16px;color:#0c1210;line-height:1.6">${escapeHtml(line)}</p>`).join('\n    ')}
     <div style="text-align:left;margin:28px 0">
       <a href="${escapeHtml(buttonUrl)}" style="display:inline-block;background:#1f9d4a;color:#fff;text-decoration:none;padding:14px 28px;font-family:system-ui,sans-serif;font-size:15px;font-weight:700">${escapeHtml(buttonLabel)}</a>
-    </div>
+    </div>${secondaryHtml}
     <p style="font-size:13px;color:#8a9a91;border-top:1px solid #cfd9d2;padding-top:16px;margin-top:24px">
       Questions? <a href="https://www.fitmunch.com.au/support" style="color:#16803c">fitmunch.com.au/support</a><br>
       FitMunch. Made in Australia for Australian shops.${senderHtml}
@@ -342,7 +386,7 @@ function brandedNote({ headline, lede, paragraphs, buttonUrl, buttonLabel, sende
 </div>
 </body>
 </html>`.trim();
-  const bodyText = `${paragraphs.join('\n\n')}\n\n${buttonLabel}: ${buttonUrl}\n\nSupport: https://www.fitmunch.com.au/support\n${senderLine ? `${senderLine}\n` : ''}`;
+  const bodyText = `${paragraphs.join('\n\n')}\n\n${buttonLabel}: ${buttonUrl}\n\n${secondaryText}Support: https://www.fitmunch.com.au/support\n${senderLine ? `${senderLine}\n` : ''}`;
   return { bodyHtml, bodyText };
 }
 
@@ -359,9 +403,10 @@ async function sendTrialReminderEmail(to, options = {}) {
   const cancelUrl = TRIAL_CANCEL_URL;
   const paragraphs = [
     `Hi ${name},`,
+    'Your planned week is waiting in FitMunch, with your meals, your shopping list and your scans in one place.',
     `Your trial ends on ${phrase}.`,
     `After that, the plan continues at ${priceLabel}. Cancel before then and you are not charged.`,
-    'The button signs you in and opens Billing. Billing opens the Stripe page where you can cancel.',
+    'To cancel, sign in and Billing opens the Stripe page where you can cancel.',
   ];
   // Signed retention unsubscribe link, only when the account id is known.
   const unsubUrl = retentionUnsubscribeUrl(options.userId);
@@ -369,8 +414,10 @@ async function sendTrialReminderEmail(to, options = {}) {
     headline: 'Your trial ends soon',
     lede: `Your trial ends on ${phrase}.`,
     paragraphs,
-    buttonUrl: cancelUrl,
-    buttonLabel: 'Cancel trial',
+    buttonUrl: APP_URL,
+    buttonLabel: 'Open my week',
+    secondaryUrl: cancelUrl,
+    secondaryLabel: 'Cancel trial',
     senderLine: require('../lib/email-dry-run-sink').FITMUNCH_SENDER_LINE,
   }), unsubUrl);
   return sendEmail({
@@ -689,6 +736,7 @@ module.exports = {
   sendSignInToManageEmail,
   sendPaymentFailedEmail,
   sendPaymentFailedOwnerAlert,
+  sendOwnerSignupEmail,
   sendTrialReminderEmail,
   sendPremiumActivatedEmail,
   sendSupportReceivedEmail,

@@ -763,6 +763,21 @@ router.post('/auth/register', async (req, res) => {
 
     sendWelcomeEmail(user, req);
 
+    // Owner heads-up per signup. Off unless OWNER_SIGNUP_NOTIFY_ENABLED is exactly "1".
+    // Background only: it can never fail or slow the signup.
+    try {
+      const ownerTo = String(process.env.ALERT_EMAIL_TO || '').trim();
+      if (process.env.OWNER_SIGNUP_NOTIFY_ENABLED === '1' && ownerTo) {
+        backgroundTask(require('./server/email.js').sendOwnerSignupEmail(ownerTo, {
+          name: user.name,
+          email: user.email,
+          signedUpAt: new Date().toISOString(),
+        }));
+      }
+    } catch (_) {
+      /* the owner note must not affect sign-up */
+    }
+
     const token = jwt.sign({ userId: user.id, name: user.name, email: user.email, role }, JWT_SECRET, { expiresIn: JWT_EXPIRES });
     res.status(201).json({ success: true, token, user: { id: user.id, name: user.name, email: user.email, role } });
   } catch (err) {
@@ -1104,6 +1119,12 @@ router.post('/revenuecat/webhook', async (req, res) => {
   }
   try {
     const event = req.body?.event || {};
+    // Sandbox purchases (TestFlight, store test accounts) must not change real
+    // accounts. Preview or testing can opt in with REVENUECAT_ALLOW_SANDBOX=1.
+    if (String(event.environment || '').toUpperCase() === 'SANDBOX' && process.env.REVENUECAT_ALLOW_SANDBOX !== '1') {
+      console.log(`[revenuecat] skipped SANDBOX event (${String(event.type || 'unknown').slice(0, 40)})`);
+      return res.json({ success: true, skipped: 'sandbox' });
+    }
     const userId = event.app_user_id;
     if (!userId || /^\$RCAnonymousID/.test(userId)) {
       return res.json({ success: true, skipped: 'anonymous or missing app_user_id' });

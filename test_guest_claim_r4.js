@@ -141,7 +141,8 @@ describe('claim link window', () => {
       expect(payload.text).toContain('This link works once, within 7 days.');
       expect(payload.html + payload.text).not.toMatch(/expires soon/i);
       // No tracking options or pixels of our own; Resend tracking is per domain.
-      expect(Object.keys(payload).sort()).toEqual(['from', 'html', 'subject', 'text', 'to']);
+      expect(Object.keys(payload).sort()).toEqual(['from', 'html', 'reply_to', 'subject', 'text', 'to']);
+      expect(payload.reply_to).toBe('support@fitmunch.com.au');
       expect(payload.html).not.toMatch(/<img/i);
     }
   });

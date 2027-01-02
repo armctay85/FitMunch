@@ -776,7 +776,7 @@ html.fm-guest #app-gate{align-items:flex-start;min-height:100vh;padding:24px 16p
  <span class="logo-w">Fit<span>Munch</span></span>
  </a>
  <div class="nav-spacer"></div>
- <span class="nav-plan" id="nav-plan-badge" style="display:none"></span>
+ <span class="nav-plan" id="nav-plan-badge" role="button" tabindex="0" aria-label="Plan, open Billing" style="display:none;cursor:pointer" onclick="nav('billing')" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();nav('billing')}"></span>
  <div class="nav-user"><div class="nav-av" id="nav-av"></div><span id="nav-name"></span></div>
  <button class="nav-btn btn-upgrade" id="btn-upgrade" onclick="nav('billing')" style="display:none">Upgrade</button>
  <button class="nav-btn btn-logout" onclick="openPrivacy()">Privacy</button>
@@ -822,6 +822,8 @@ html.fm-guest #app-gate{align-items:flex-start;min-height:100vh;padding:24px 16p
  <button class="sb-item" onclick="nav('portal-shopping')" id="nav-portal-shopping"><span class="sb-icon" aria-hidden="true"><svg class="fm-ico" width="20" height="20" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><use href="#fi-cart"/></svg></span>Shopping List</button>
  <button class="sb-item" onclick="nav('receipt-scanner')" id="nav-receipt-scanner-c"><span class="sb-icon" aria-hidden="true"><svg class="fm-ico" width="20" height="20" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><use href="#fi-camera"/></svg></span>Receipt Scanner</button>
  <button class="sb-item" onclick="nav('portal-favourites')" id="nav-portal-favourites"><span class="sb-icon" aria-hidden="true"><svg class="fm-ico" width="20" height="20" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><use href="#fi-heart"/></svg></span>Favourites</button>
+ <div class="sb-section-label">Account</div>
+ <button class="sb-item" data-nav="billing" onclick="nav('billing')" id="nav-billing-c"><span class="sb-icon" aria-hidden="true"><svg class="fm-ico" width="20" height="20" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><use href="#fi-card"/></svg></span>Billing</button>
 </nav>
 
 <div class="main" id="app-main">
@@ -1328,6 +1330,11 @@ html.fm-guest #app-gate{align-items:flex-start;min-height:100vh;padding:24px 16p
  </div>
  <p style="max-width:700px;margin:16px 0 0;font-size:.8rem;color:var(--text2)">Already subscribed? Update the card or cancel in Billing.</p>
  <button type="button" class="btn btn-ghost2" id="billing-update-card" style="display:block;width:100%;max-width:700px;min-height:44px;margin-top:8px" onclick="openBillingPortal(this)">Update your card</button>
+ <div id="billing-manage-row" hidden style="max-width:700px;margin-top:8px">
+ <button type="button" class="btn btn-ghost2" id="billing-manage-sub" style="display:block;width:100%;min-height:44px" onclick="openBillingPortal(this)">Manage subscription</button>
+ <button type="button" class="btn btn-ghost2" id="billing-cancel-sub" style="display:block;width:100%;min-height:44px;margin-top:8px" onclick="openBillingPortal(this, { cancelIntent: true })">Cancel subscription</button>
+ </div>
+ <p style="max-width:700px;margin:12px 0 0;font-size:.8rem;color:var(--text2)">Need a hand? <a href="/support" style="color:var(--leaf)">Visit support</a>.</p>
  </div>
 </div>
 
@@ -2668,6 +2675,7 @@ async function boot() {
  const badge = document.getElementById('nav-plan-badge');
  badge.textContent = me.user.subscriptionTier.charAt(0).toUpperCase()+me.user.subscriptionTier.slice(1);
  badge.style.display = '';
+ badge.setAttribute('aria-label', badge.textContent + ' plan, open Billing');
  }
  // Show correct sidebar
  if (S.role === 'client') {
@@ -2807,6 +2815,7 @@ function setupMobileNav(role) {
  {id:'portal-shopping', icon:'cart', label:'Shopping'},
  {id:'portal-favourites',icon:'heart', label:'Favourites'},
  {id:'receipt-scanner', icon:'camera', label:'Receipt'},
+ {id:'billing', icon:'card', label:'Billing'},
  ];
  const coachOnly = ['dashboard', 'clients', 'coach-plans'];
  const ptMoreShown = S.role === 'pt' ? ptMore : ptMore.filter(i => !coachOnly.includes(i.id));
@@ -2820,7 +2829,7 @@ function setupMobileNav(role) {
  }).join('');
  moreEl.innerHTML = moreItems.map(item =>
  `<button class="mob-more-btn" onclick="mobNav('${item.id}')">${fmIco(item.icon)} ${escapeHtml(item.label)}</button>`
- ).join('') + `<button class="mob-more-btn" onclick="openPrivacy()">${fmIco('lock')} Privacy</button><button class="mob-more-btn" onclick="logout()">${fmIco('out')} Sign Out</button>`;
+ ).join('') + `<button class="mob-more-btn" onclick="location.href='/support'">${fmIco('clip')} Support</button><button class="mob-more-btn" onclick="openPrivacy()">${fmIco('lock')} Privacy</button><button class="mob-more-btn" onclick="logout()">${fmIco('out')} Sign Out</button>`;
  // Highlight first active - everyone lands on Home now
  const firstBtn = document.getElementById('mob-nav-portal-home');
  if (firstBtn) firstBtn.classList.add('active');
@@ -6584,12 +6593,14 @@ async function loadCoachBilling() {
 }
 
 let billingPortalInFlight = null;
-async function openBillingPortal(button) {
+async function openBillingPortal(button, opts) {
  if (billingPortalInFlight) return billingPortalInFlight;
  if (button) button.disabled = true;
  billingPortalInFlight = (async () => {
  try {
- const r = await API('/billing-portal', { method: 'POST', body: JSON.stringify({ returnTo: 'app' }) });
+ const r = (opts && opts.cancelIntent === true)
+ ? await API('/billing-portal', { method: 'POST', body: JSON.stringify({ returnTo: 'app', cancelIntent: true }) })
+ : await API('/billing-portal', { method: 'POST', body: JSON.stringify({ returnTo: 'app' }) });
  if (r && r.url) { window.location.href = r.url; return; }
  toast('Billing portal unavailable. Please try again.', 'error');
  } catch (e) {
@@ -6640,6 +6651,8 @@ function paintBillingSubscriber() {
  const title = document.querySelector('#view-billing .view-title');
  const sub = document.querySelector('#view-billing .view-sub');
  if (!cta) return;
+ const manageRow = document.getElementById('billing-manage-row');
+ if (manageRow) manageRow.hidden = !subscribed;
  if (cta.dataset.orig === undefined) {
   cta.dataset.orig = cta.textContent;
   if (title) title.dataset.orig = title.textContent;
