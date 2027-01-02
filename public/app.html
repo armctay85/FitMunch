@@ -321,6 +321,7 @@ body{font-family:'Literata','Literata Fallback',Georgia,serif;background:var(--p
 .home-plan-empty{display:flex;flex-direction:column;gap:8px}
 .home-plan-empty[hidden]{display:none!important}
 #portal-home-retry[hidden]{display:none!important}
+#billing-update-card[hidden]{display:none!important}
 .home-plan-empty p{font-size:.78rem;color:var(--mute2);line-height:1.45;margin:0}
 .home-start-here{font-size:.875rem;font-weight:800;text-transform:uppercase;letter-spacing:.04em;color:#14532d;font-family:'Bricolage Grotesque','Bricolage Grotesque Fallback',system-ui,sans-serif}
 .meal-section-title{justify-content:space-between}
@@ -1329,13 +1330,13 @@ html.fm-guest #app-gate{align-items:flex-start;min-height:100vh;padding:24px 16p
  </div>
  </div>
  <p style="max-width:700px;margin:16px 0 0;font-size:.8rem;color:var(--text2)">Already subscribed? Update the card or cancel in Billing.</p>
- <button type="button" class="btn btn-ghost2" id="billing-update-card" style="display:block;width:100%;max-width:700px;min-height:44px;margin-top:8px" onclick="openBillingPortal(this)">Update your card</button>
+ <button type="button" class="btn btn-ghost2" id="billing-update-card" hidden style="display:block;width:100%;max-width:700px;min-height:44px;margin-top:8px" onclick="openBillingPortal(this)">Update your card</button>
  <div id="billing-manage-row" hidden style="max-width:700px;margin-top:8px">
  <button type="button" class="btn btn-ghost2" id="billing-manage-sub" style="display:block;width:100%;min-height:44px" onclick="openBillingPortal(this)">Manage subscription</button>
  <button type="button" class="btn btn-ghost2" id="billing-cancel-sub" style="display:block;width:100%;min-height:44px;margin-top:8px" onclick="openBillingPortal(this, { cancelIntent: true })">Cancel subscription</button>
  </div>
  <div id="billing-appstore-row" hidden style="max-width:700px;margin-top:8px">
- <a class="btn btn-ghost2" id="billing-appstore-manage" href="https://apps.apple.com/account/subscriptions" target="_blank" rel="noopener" style="display:block;width:100%;min-height:44px;text-align:center;box-sizing:border-box">Manage in App Store</a>
+ <a class="btn btn-ghost2" id="billing-appstore-manage" href="https://apps.apple.com/account/subscriptions" target="_blank" rel="noopener" style="display:block;width:100%;min-height:44px;text-align:center;box-sizing:border-box;text-decoration:none">Manage in App Store</a>
  </div>
  <p style="max-width:700px;margin:12px 0 0;font-size:.8rem;color:var(--text2)">Need a hand? <a href="/support" style="color:var(--leaf)">Visit support</a>.</p>
  </div>
@@ -6655,9 +6656,13 @@ function paintBillingSubscriber() {
  const sub = document.querySelector('#view-billing .view-sub');
  if (!cta) return;
  const manageRow = document.getElementById('billing-manage-row');
- if (manageRow) manageRow.hidden = !(subscribed && u.hasStripeSubscription === true);
+ // Stripe controls follow a live Stripe sub (active, trialing, past_due, or Coach), not the tier.
+ if (manageRow) manageRow.hidden = u.hasStripeSubscription !== true;
+ const updateCard = document.getElementById('billing-update-card');
+ if (updateCard) updateCard.hidden = u.hasStripeSubscription !== true;
+ // An active App Store entitlement always shows its link, even beside a live Stripe sub.
  const storeRow = document.getElementById('billing-appstore-row');
- if (storeRow) storeRow.hidden = !(subscribed && u.hasStripeSubscription !== true && u.hasAppStoreSubscription === true);
+ if (storeRow) storeRow.hidden = u.hasAppStoreSubscription !== true;
  if (cta.dataset.orig === undefined) {
   cta.dataset.orig = cta.textContent;
   if (title) title.dataset.orig = title.textContent;

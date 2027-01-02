@@ -16,6 +16,8 @@ module.exports = {
     '**/test_jest_testmatch_guard.js',
     '**/test_fm_run2_money_email.js',
     '**/test_fm_run2_money_ui.js',
+    '**/test_fm_billing_source_server.js',
+    '**/test_fm_billing_source_ui.js',
     '**/test_revenuecat_sandbox.js',
     '**/test_fm_ff5.js',
     '**/test_fm_ff7.js',

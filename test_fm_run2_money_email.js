@@ -91,6 +91,17 @@ describe('F4 reply-to default', () => {
     warn.mockRestore();
   });
 
+  test('values containing CR or LF are rejected, not stripped, and fall back to support@ with a log', async () => {
+    for (const bad of ['a@x.com\nBcc: evil@x.com', 'a@x.com\r\nBcc: evil@x.com', 'a@x.com\n', '\ra@x.com', ['a@x.com\nb@x.com']]) {
+      expect(emailApi.singleReplyTo(bad)).toBe('');
+    }
+    const warn = jest.spyOn(console, 'warn').mockImplementation(() => {});
+    await emailApi.sendEmail({ ...base, replyTo: 'ada@example.com\r\nBcc: evil@example.com' });
+    expect(sent[sent.length - 1].reply_to).toBe('support@fitmunch.com.au');
+    expect(warn.mock.calls.map((c) => c.join(' ')).join(' ')).toMatch(/reply-to rejected/);
+    warn.mockRestore();
+  });
+
   test('an explicit replyTo is kept, and sendSupportInboxEmail still sets the submitter', async () => {
     await emailApi.sendEmail({ ...base, replyTo: 'ada@example.com' });
     expect(sent[0].reply_to).toBe('ada@example.com');

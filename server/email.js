@@ -21,13 +21,15 @@ function fromAddress() {
   return process.env.RESEND_FROM || 'FitMunch <hello@fitmunch.com.au>';
 }
 
-// One reply-to address. Newlines would become extra headers, so they are dropped.
+// One reply-to address. A value with CR or LF would become extra headers, so it is rejected.
 // Strict local@domain.tld. Only support@fitmunch.com.au is allowed on the own domain.
 const REPLY_TO_RE = /^[A-Za-z0-9.!#$%&'*+\/=?^_`{|}~-]+@[A-Za-z0-9](?:[A-Za-z0-9-]*[A-Za-z0-9])?(?:\.[A-Za-z0-9](?:[A-Za-z0-9-]*[A-Za-z0-9])?)+$/;
 const OWN_DOMAIN = 'fitmunch.com.au';
 function singleReplyTo(value) {
   const raw = Array.isArray(value) ? value[0] : value;
-  const text = String(raw || '').replace(/[\r\n]/g, '').trim();
+  const rawText = String(raw || '');
+  if (/[\r\n]/.test(rawText)) return '';
+  const text = rawText.trim();
   if (!text || text.length > 254 || !REPLY_TO_RE.test(text)) return '';
   const at = text.lastIndexOf('@');
   const domain = text.slice(at + 1).toLowerCase();

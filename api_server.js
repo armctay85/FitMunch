@@ -16,6 +16,7 @@ const {
   setAIDataConsent,
   effectiveTier,
   setSandboxPremiumUntil,
+  setAppStoreBilling,
   billingSources,
   consumerBillingFromUser,
   createOrUpdateProfile,
@@ -1125,7 +1126,9 @@ router.delete('/auth/account', authMiddleware, async (req, res) => {
 router.post('/revenuecat/webhook', async (req, res) => {
   const expected = process.env.REVENUECAT_WEBHOOK_AUTH;
   if (!expected) return res.status(503).json({ success: false, error: 'RevenueCat webhook not configured.' });
-  if ((req.headers['authorization'] || '') !== expected) {
+  // Hash both sides so the buffers are equal length for timingSafeEqual.
+  const sha = (v) => require('crypto').createHash('sha256').update(String(v)).digest();
+  if (!require('crypto').timingSafeEqual(sha(req.headers['authorization'] || ''), sha(expected))) {
     return res.status(401).json({ success: false, error: 'Unauthorised' });
   }
   try {
@@ -1170,6 +1173,16 @@ router.post('/revenuecat/webhook', async (req, res) => {
     if (PREMIUM_EVENTS.includes(event.type)) newTier = 'premium';
     else if (FREE_EVENTS.includes(event.type)) newTier = 'free';
     // CANCELLATION = auto-renew off but still entitled until expiration, no change.
+
+    // PRODUCTION only: persist the billing source. CANCELLATION leaves it active until expiry.
+    if (newTier) {
+      const expMs = Number(event.expiration_at_ms);
+      await setAppStoreBilling(userId, {
+        active: newTier === 'premium',
+        expiresAtMs: Number.isFinite(expMs) && event.expiration_at_ms ? expMs : null,
+        productId: event.product_id || event.new_product_id,
+      });
+    }
 
     if (newTier && (user.subscriptionTier || 'free') !== newTier) {
       const expiresAt = event.expiration_at_ms ? new Date(event.expiration_at_ms) : null;

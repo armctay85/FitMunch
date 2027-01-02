@@ -7,6 +7,7 @@ process.env.JWT_SECRET = process.env.JWT_SECRET || 'fitmunch-dev-secret';
 const mockGetUserById = jest.fn();
 const mockUpdateUserSubscription = jest.fn();
 const mockSetSandbox = jest.fn();
+const mockSetAppStore = jest.fn();
 
 jest.mock('pg', () => ({
   Pool: class {
@@ -20,6 +21,7 @@ jest.mock('./server/storage.js', () => {
     getUserById: (...a) => mockGetUserById(...a),
     updateUserSubscription: (...a) => mockUpdateUserSubscription(...a),
     setSandboxPremiumUntil: (...a) => mockSetSandbox(...a),
+    setAppStoreBilling: (...a) => mockSetAppStore(...a),
   };
 });
 
@@ -46,6 +48,8 @@ beforeEach(() => {
   mockGetUserById.mockReset();
   mockUpdateUserSubscription.mockReset();
   mockSetSandbox.mockReset();
+  mockSetAppStore.mockReset();
+  mockSetAppStore.mockResolvedValue(undefined);
   mockGetUserById.mockResolvedValue({ id: 'u1', email: 'a@example.com', subscriptionTier: 'free' });
   mockUpdateUserSubscription.mockResolvedValue({});
   mockSetSandbox.mockResolvedValue(undefined);
@@ -72,6 +76,45 @@ describe('PRODUCTION events keep today\'s tier behaviour', () => {
     expect(mockUpdateUserSubscription).toHaveBeenCalledTimes(1);
     expect(mockUpdateUserSubscription.mock.calls[0][1]).toBe('free');
     expect(mockSetSandbox).not.toHaveBeenCalled();
+  });
+});
+
+describe('PRODUCTION events persist settings.appStoreBilling', () => {
+  test.each(['INITIAL_PURCHASE', 'RENEWAL', 'PRODUCT_CHANGE', 'UNCANCELLATION', 'SUBSCRIPTION_EXTENDED'])('%s sets it active', async (type) => {
+    const r = await post({ type, environment: 'PRODUCTION', app_user_id: 'u1', expiration_at_ms: 1900000000000, product_id: 'fm.premium.monthly' });
+    expect(r.status).toBe(200);
+    expect(mockSetAppStore).toHaveBeenCalledWith('u1', { active: true, expiresAtMs: 1900000000000, productId: 'fm.premium.monthly' });
+  });
+
+  test('a renewal on an already premium account still refreshes it', async () => {
+    mockGetUserById.mockResolvedValue({ id: 'u1', email: 'a@example.com', subscriptionTier: 'premium' });
+    await post({ type: 'RENEWAL', environment: 'PRODUCTION', app_user_id: 'u1', expiration_at_ms: 1900000000000 });
+    expect(mockUpdateUserSubscription).not.toHaveBeenCalled();
+    expect(mockSetAppStore).toHaveBeenCalledTimes(1);
+  });
+
+  test('EXPIRATION clears it (active false)', async () => {
+    mockGetUserById.mockResolvedValue({ id: 'u1', email: 'a@example.com', subscriptionTier: 'premium' });
+    await post({ type: 'EXPIRATION', environment: 'PRODUCTION', app_user_id: 'u1', expiration_at_ms: 1700000000000 });
+    expect(mockSetAppStore.mock.calls[0][1].active).toBe(false);
+  });
+
+  test('CANCELLATION keeps it active until expiry (no write)', async () => {
+    mockGetUserById.mockResolvedValue({ id: 'u1', email: 'a@example.com', subscriptionTier: 'premium' });
+    await post({ type: 'CANCELLATION', environment: 'PRODUCTION', app_user_id: 'u1', expiration_at_ms: 1900000000000 });
+    expect(mockSetAppStore).not.toHaveBeenCalled();
+    expect(mockUpdateUserSubscription).not.toHaveBeenCalled();
+  });
+
+  test('SANDBOX events never write it', async () => {
+    await post({ type: 'INITIAL_PURCHASE', environment: 'SANDBOX', app_user_id: 'u1', expiration_at_ms: future() });
+    await post({ type: 'EXPIRATION', environment: 'SANDBOX', app_user_id: 'u1' });
+    expect(mockSetAppStore).not.toHaveBeenCalled();
+  });
+
+  test('missing environment never writes it', async () => {
+    await post({ type: 'INITIAL_PURCHASE', app_user_id: 'u1', expiration_at_ms: future() });
+    expect(mockSetAppStore).not.toHaveBeenCalled();
   });
 });
 
@@ -148,6 +191,18 @@ describe('SANDBOX events grant a separate time-limited entitlement', () => {
     for (const l of lines) expect(l).not.toMatch(/@/);
   });
 
+  test('webhook auth: exact match passes, any other length or value is 401, unconfigured is 503', async () => {
+    const send = (auth) => request(app).post('/api/revenuecat/webhook').set('Authorization', auth).send({ event: { environment: 'SANDBOX' } });
+    expect((await send(AUTH)).status).toBe(200);
+    expect((await send(`${AUTH}x`)).status).toBe(401);
+    expect((await send('x')).status).toBe(401);
+    expect((await send('rc-test-autH')).status).toBe(401);
+    const noHeader = await request(app).post('/api/revenuecat/webhook').send({ event: {} });
+    expect(noHeader.status).toBe(401);
+    delete process.env.REVENUECAT_WEBHOOK_AUTH;
+    expect((await send(AUTH)).status).toBe(503);
+  });
+
   test('auth checks still run first', async () => {
     const r = await request(app).post('/api/revenuecat/webhook').set('Authorization', 'wrong').send({ event: { environment: 'SANDBOX' } });
     expect(r.status).toBe(401);
@@ -205,8 +260,8 @@ describe('hasStripeSubscription rule (stored data only)', () => {
     expect(s).toEqual({ hasStripeSubscription: true, hasAppStoreSubscription: false });
   });
 
-  test('older paid account with a Stripe customer and no snapshot', () => {
-    expect(b({ subscriptionTier: 'premium', stripeCustomerId: 'cus_1', settings: {} }).hasStripeSubscription).toBe(true);
+  test('a Stripe customer id alone is never a live Stripe subscription', () => {
+    expect(b({ subscriptionTier: 'premium', stripeCustomerId: 'cus_1', settings: {} }).hasStripeSubscription).toBe(false);
   });
 
   test('iOS (RevenueCat) subscriber: paid tier, no Stripe signal', () => {
