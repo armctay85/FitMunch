@@ -92,7 +92,7 @@ final class Batch2WidthCaptureUITests: XCTestCase {
         }
 
         let detail = app.staticTexts.matching(
-            NSPredicate(format: "label CONTAINS 'The server keeps at most 20'")
+            NSPredicate(format: "label CONTAINS 'up to 16 recent messages'")
         ).firstMatch
         let expanded = detail.waitForExistence(timeout: 4) || privacyMore(in: app).waitForExistence(timeout: 2)
         if !expanded {
