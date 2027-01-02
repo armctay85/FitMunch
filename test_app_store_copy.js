@@ -18,10 +18,9 @@ describe('App Store copy', () => {
   it('has no store names, entity or tax wording, or internal names', () => {
     expect(md).not.toMatch(/Woolworths|Coles|Aldi|IGA|Pty Ltd|GST|Grok|OpenClaw|MRR/i);
   });
-  it('discloses AI use and consent, and matches the A$ prices', () => {
+  it('discloses AI use and consent, and does not hard-code a price', () => {
     expect(desc).toMatch(/asks before any of your data is sent/);
-    expect(desc).toContain('A$19.99');
-    expect(desc).toContain('A$149.99');
+    expect(desc).not.toMatch(/A\$\d/);
   });
   it('fits App Store limits', () => {
     expect(section('APP NAME').length).toBeLessThanOrEqual(30);
@@ -34,7 +33,7 @@ describe('App Store copy', () => {
     expect(section('SUPPORT URL')).toBe('https://www.fitmunch.com.au/support');
     expect(section('PRIVACY POLICY URL')).toBe('https://www.fitmunch.com.au/privacy');
     expect(section('PRIMARY CATEGORY')).toBe('Health & Fitness');
-    expect(section('AGE RATING')).toBe('4+');
+    expect(section('AGE RATING')).toBe('18+');
   });
   it('keywords do not repeat words from the app name or subtitle (plurals stemmed)', () => {
     const stem = (w) => w.replace(/s$/, '');
@@ -46,12 +45,8 @@ describe('App Store copy', () => {
     expect(section('PROMOTIONAL TEXT')).toBe('Plan a week of meals to your calorie and protein targets, then scan a grocery receipt for item macros and a haul score.');
     expect(desc.trim().startsWith('FitMunch plans your meals around your goal, helps you log what you eat, and scores your grocery shop.')).toBe(true);
   });
-  it('listed prices match the StoreKit config (App Store Connect is checked by hand)', () => {
-    const sk = JSON.parse(fs.readFileSync(path.join(__dirname, 'FitMunchUITests', 'FitMunchProducts.storekit'), 'utf8'));
-    const subs = sk.subscriptionGroups.flatMap((g) => g.subscriptions);
-    const price = (id) => subs.find((s) => s.productID === id).displayPrice;
-    expect(desc).toContain(`Monthly: A$${price('fitmunch_monthly')}`);
-    expect(desc).toContain(`Annual: A$${price('fitmunch_annual')}`);
+  it('does not hard-code StoreKit prices in the listing file', () => {
+    expect(desc).toMatch(/price is shown in the app from the App Store/);
   });
   it('meal, workout and AI claims match the iOS views (MealPlanView, WorkoutView, WorkoutPlanGenerator)', () => {
     // MealPlanView rows show kcal, protein per serve and prep minutes; no quantities.
@@ -61,7 +56,7 @@ describe('App Store copy', () => {
     expect(desc).not.toMatch(/goal and schedule/i);
     expect(desc).toContain('Pick gym or home and your level for a weekly workout plan');
     // Workout plans are not AI.
-    expect(desc).toContain('Meal plans, Coach, receipt scans, insights and the weekly review use AI providers.');
+    expect(desc).toContain('Meal plans, Coach and receipt scans use AI providers.');
     expect(desc).not.toMatch(/workout plans?[^.]*use AI/i);
     const swift = (p) => fs.readFileSync(path.join(__dirname, 'FitMunch', 'Views', p), 'utf8');
     expect(swift('WorkoutPlanGenerator.swift')).not.toMatch(/APIClient|URLSession|\/api\//);

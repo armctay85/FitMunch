@@ -101,18 +101,20 @@ struct APIUser: Decodable {
     let role: String?
     /// Account AI choice. Nil means the account has not answered.
     let aiDataConsent: Bool?
+    let aiDataConsentVersion: Int?
 
-    init(id: String, name: String, email: String, subscriptionTier: String?, role: String?, aiDataConsent: Bool? = nil) {
+    init(id: String, name: String, email: String, subscriptionTier: String?, role: String?, aiDataConsent: Bool? = nil, aiDataConsentVersion: Int? = nil) {
         self.id = id
         self.name = name
         self.email = email
         self.subscriptionTier = subscriptionTier
         self.role = role
         self.aiDataConsent = aiDataConsent
+        self.aiDataConsentVersion = aiDataConsentVersion
     }
 
     enum CodingKeys: String, CodingKey {
-        case id, name, email, subscriptionTier, role, aiDataConsent
+        case id, name, email, subscriptionTier, role, aiDataConsent, aiDataConsentVersion
     }
 
     init(from decoder: Decoder) throws {
@@ -123,6 +125,7 @@ struct APIUser: Decodable {
         subscriptionTier = try container.decodeIfPresent(String.self, forKey: .subscriptionTier)
         role = try container.decodeIfPresent(String.self, forKey: .role)
         aiDataConsent = try container.decodeIfPresent(Bool.self, forKey: .aiDataConsent)
+        aiDataConsentVersion = try container.decodeIfPresent(Int.self, forKey: .aiDataConsentVersion)
     }
 }
 

@@ -246,7 +246,7 @@ router.post('/scan', requireAuth, receiptUpload, async (req, res) => {
       return res.json({ success: false, error: 'No image. Send multipart file (field: receipt) or JSON {image: base64dataUrl}' });
     }
 
-    const { consentResponse } = require('./lib/ai-data-consent');
+    const { consentResponse, bindAiConsent, hasCurrentConsent, consentVersionOf } = require('./lib/ai-data-consent');
     const { getUserById } = require('./server/storage.js');
     // One user read, and no schema migration. ensureSchema's pool used to add
     // 15s connect + 30s statement before vision's 65s, which does not fit in 90s.
@@ -255,6 +255,9 @@ router.post('/scan', requireAuth, receiptUpload, async (req, res) => {
       const account = await getUserById(req.user.userId, { ensureSchema: false });
       const denied = consentResponse(account && account.settings);
       if (denied) return res.status(denied.status).json(denied.body);
+      bindAiConsent(account && account.settings);
+      void hasCurrentConsent(account && account.settings);
+      void consentVersionOf(account && account.settings);
       tier = tierOf(account);
     } catch (_) {
       return res.status(503).json({

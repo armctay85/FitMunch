@@ -1,4 +1,5 @@
 import SwiftUI
+import UIKit
 
 /// AI Coach chat. Same brain as the web app, grounded in the user's account.
 struct CoachView: View {
@@ -61,6 +62,10 @@ struct CoachView: View {
                     .padding(.vertical, Theme.Spacing.two)
                 }
                 .sensoryFeedback(.selection, trigger: intent)
+
+                HealthDisclaimer()
+                    .padding(.horizontal, Theme.Spacing.four)
+                    .padding(.top, Theme.Spacing.two)
 
                 ScrollViewReader { proxy in
                     ScrollView {
@@ -152,8 +157,10 @@ struct CoachView: View {
                 AIDataConsentSheet(
                     onAllow: {
                         showConsent = false
-                        consent.allow(userId: auth.user?.id)
-                        send()
+                        Task {
+                            await consent.allow(userId: auth.user?.id)
+                            send()
+                        }
                     },
                     onNotNow: {
                         showConsent = false
@@ -280,13 +287,24 @@ struct CoachView: View {
     private func bubble(_ message: ChatMessage) -> some View {
         HStack {
             if message.role == "user" { Spacer(minLength: 40) }
-            Text(message.content)
-                .font(.subheadline)
-                .padding(.horizontal, 14)
-                .padding(.vertical, 10)
-                .background(message.role == "user" ? Theme.buttonFill : Color(.secondarySystemBackground))
-                .foregroundStyle(message.role == "user" ? Color.white : Color.primary)
-                .clipShape(RoundedRectangle(cornerRadius: Theme.Radius.large, style: .continuous))
+            VStack(alignment: message.role == "user" ? .trailing : .leading, spacing: 4) {
+                Text(message.content)
+                    .font(.subheadline)
+                    .padding(.horizontal, 14)
+                    .padding(.vertical, 10)
+                    .background(message.role == "user" ? Theme.buttonFill : Color(.secondarySystemBackground))
+                    .foregroundStyle(message.role == "user" ? Color.white : Color.primary)
+                    .clipShape(RoundedRectangle(cornerRadius: Theme.Radius.large, style: .continuous))
+                if message.role != "user" {
+                    Button("Report this answer") {
+                        if let url = URL(string: "mailto:support@fitmunch.com.au?subject=Report%20this%20answer") {
+                            UIApplication.shared.open(url)
+                        }
+                    }
+                    .font(.footnote)
+                    .accessibilityIdentifier("coach-report-answer")
+                }
+            }
             if message.role != "user" { Spacer(minLength: 40) }
         }
     }

@@ -110,7 +110,7 @@ final class AuthManager: ObservableObject {
             if me.success, let user = me.user {
                 self.user = user
                 self.isAuthenticated = true
-                AIDataConsent.shared.applyServer(user.aiDataConsent, userId: user.id)
+                AIDataConsent.shared.applyServer(user.aiDataConsent, version: user.aiDataConsentVersion, userId: user.id)
                 identifyRevenueCat(userId: user.id)
             } else {
                 KeychainStore.token = nil
@@ -148,7 +148,7 @@ final class AuthManager: ObservableObject {
             }
             self.user = user
             self.isAuthenticated = true
-            AIDataConsent.shared.applyServer(user.aiDataConsent, userId: user.id)
+            AIDataConsent.shared.applyServer(user.aiDataConsent, version: user.aiDataConsentVersion, userId: user.id)
             identifyRevenueCat(userId: user.id)
             return true
         } catch {
@@ -163,7 +163,7 @@ final class AuthManager: ObservableObject {
         if let me = try? await APIClient.request("/auth/me", as: MeResponse.self), me.success {
             self.user = me.user
             if let user = me.user {
-                AIDataConsent.shared.applyServer(user.aiDataConsent, userId: user.id)
+                AIDataConsent.shared.applyServer(user.aiDataConsent, version: user.aiDataConsentVersion, userId: user.id)
             }
         }
     }
@@ -177,6 +177,16 @@ final class AuthManager: ObservableObject {
         }
     }
 
+    /// Clears on-device logs and per-user defaults after the server deletes the account.
+    func wipeLocalAccountData() {
+        let defaults = UserDefaults.standard
+        for key in defaults.dictionaryRepresentation().keys where key.hasPrefix("aiDataConsent.") || key.hasPrefix("aiDataConsentVersion.") {
+            defaults.removeObject(forKey: key)
+        }
+        defaults.removeObject(forKey: "completedWorkoutDays")
+        NotificationCenter.default.post(name: Notification.Name("fitmunch.wipeLocalAccountData"), object: nil)
+    }
+
     /// Permanent server-side deletion (App Store requirement).
     func deleteAccount() async -> Bool {
         isLoading = true
@@ -184,6 +194,7 @@ final class AuthManager: ObservableObject {
         do {
             let res = try await APIClient.request("/auth/account", method: "DELETE", as: GenericResponse.self)
             if res.success == true {
+                wipeLocalAccountData()
                 logout()
                 return true
             }

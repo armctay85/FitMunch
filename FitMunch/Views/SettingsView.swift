@@ -23,6 +23,8 @@ struct SettingsView: View {
     @State private var showLogoutAlert = false
     @State private var showResetAlert = false
     @State private var showDeleteAlert = false
+    @State private var showDeleteError = false
+    @State private var deleteErrorText = ""
     @State private var navigateToOnboarding = false
     @State private var showPaywall = false
     @State private var exportCSV: String?
@@ -206,7 +208,7 @@ struct SettingsView: View {
                         get: { consent.allows(auth.user?.id) },
                         set: { turnedOn in
                             if turnedOn {
-                                consent.allow(userId: auth.user?.id)
+                                Task { await consent.allow(userId: auth.user?.id) }
                             } else {
                                 consent.deny(userId: auth.user?.id)
                             }
@@ -277,6 +279,12 @@ struct SettingsView: View {
                 
                 // Support section
                 Section {
+                    NavigationLink {
+                        SourcesView()
+                    } label: {
+                        Text("Sources")
+                            .accessibilityIdentifier("me-sources")
+                    }
                     Button("Rate the App") {
                         if let url = URL(string: "https://apps.apple.com/app/id6760215679?action=write-review") {
                             UIApplication.shared.open(url)
@@ -380,11 +388,29 @@ struct SettingsView: View {
             }
             .alert("Delete Account", isPresented: $showDeleteAlert) {
                 Button("Cancel", role: .cancel) { }
+                Button("Manage Subscription") {
+                    if let url = URL(string: "https://apps.apple.com/account/subscriptions") {
+                        UIApplication.shared.open(url)
+                    }
+                }
                 Button("Delete Everything", role: .destructive) {
-                    Task { _ = await auth.deleteAccount() }
+                    Task {
+                        let deleted = await auth.deleteAccount()
+                        if deleted {
+                            wipeLocalAccountData()
+                        } else {
+                            deleteErrorText = auth.errorMessage ?? "Could not delete account."
+                            showDeleteError = true
+                        }
+                    }
                 }
             } message: {
-                Text("This permanently deletes your FitMunch account and all data (meals, plans, progress and subscriptions) on all devices. This cannot be undone.")
+                Text("This permanently deletes your FitMunch account and all data (meals, plans and progress) on all devices. Apple billing continues until you cancel it. This cannot be undone.")
+            }
+            .alert("Could not delete account", isPresented: $showDeleteError) {
+                Button("OK", role: .cancel) { }
+            } message: {
+                Text(deleteErrorText)
             }
             .alert("Reset Data", isPresented: $showResetAlert) {
                 Button("Cancel", role: .cancel) { }
@@ -465,6 +491,14 @@ struct SettingsView: View {
         }
         DispatchQueue.main.asyncAfter(deadline: .now() + 0.8) {
             proxy.scrollTo("me-privacy", anchor: .top)
+        }
+    }
+
+    private func wipeLocalAccountData() {
+        resetLocalLogs()
+        if let userId = auth.user?.id {
+            UserDefaults.standard.removeObject(forKey: "aiDataConsent.\(userId)")
+            UserDefaults.standard.removeObject(forKey: "aiDataConsentVersion.\(userId)")
         }
     }
 

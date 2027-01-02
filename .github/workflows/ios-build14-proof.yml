@@ -1,0 +1,83 @@
+name: iOS Build 14 proof
+
+# Locked Build 14 unit and UI tests, plus 6.9in and 6.5in customer-view captures.
+# Does not archive, upload, or edit App Store Connect.
+
+on:
+  pull_request:
+    paths:
+      - "FitMunch/**"
+      - "FitMunchTests/**"
+      - "FitMunchUITests/**"
+      - "project.yml"
+      - "scripts/run-build14-customer-view.sh"
+      - ".github/workflows/ios-build14-proof.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.head_ref || github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  proof:
+    runs-on: macos-26
+    timeout-minutes: 90
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+
+      - name: Select Xcode
+        run: |
+          sudo xcode-select -s "$(ls -d /Applications/Xcode*.app | sort -V | tail -1)/Contents/Developer"
+          xcodebuild -version
+
+      - name: Install XcodeGen
+        run: brew install xcodegen
+
+      - name: Download RevenueCat XCFramework
+        run: |
+          curl -L -o RevenueCat.xcframework.zip \
+            https://github.com/RevenueCat/purchases-ios/releases/download/5.84.0/RevenueCat.xcframework.zip
+          unzip -q RevenueCat.xcframework.zip -d rc_tmp
+          XCFW=$(find rc_tmp -maxdepth 3 -name "RevenueCat.xcframework" -type d | head -1)
+          mv "$XCFW" ./RevenueCat.xcframework
+          rm -rf rc_tmp
+          xattr -cr RevenueCat.xcframework || true
+
+      - name: Generate Xcode project
+        run: |
+          xcodegen generate
+          python3 scripts/attach-storekit-test-action.py
+          python3 scripts/log-storekit-scheme-path.py
+
+      - name: Gate STOREFRONT country=AUS
+        run: |
+          set -euo pipefail
+          bash scripts/run-storefront-gate.sh artifacts/storefront-gate
+          grep -E 'STOREFRONT country=|GATE_PRICE' artifacts/storefront-gate/storefront.log || true
+
+      - name: Build 14 customer view
+        run: bash scripts/run-build14-customer-view.sh
+
+      - name: Extract iOS failure evidence
+        if: failure()
+        run: |
+          python3 scripts/extract-ios-failure.py \
+            --from artifacts \
+            --out artifacts/build14-failure
+
+      - name: Upload Build 14 customer view
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: ios-consent-customer-view
+          path: |
+            artifacts/build14-customer-view/
+            artifacts/build14-failure/
+            !**/DerivedData/**
+          if-no-files-found: warn
+          retention-days: 14

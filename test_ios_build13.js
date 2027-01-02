@@ -41,16 +41,16 @@ describe('iOS build 13: app icon', () => {
 });
 
 describe('iOS build 13: build number and archive checks', () => {
-  it('project.yml is build 13', () => {
-    expect(read('project.yml')).toMatch(/CURRENT_PROJECT_VERSION:\s*"13"/);
+  it('project.yml is build 14', () => {
+    expect(read('project.yml')).toMatch(/CURRENT_PROJECT_VERSION:\s*"14"/);
   });
 
   it('the archive workflow still asserts REVENUECAT_API_KEY', () => {
     const archive = read('.github/workflows/ios-archive.yml');
     expect(archive).toContain("Print :REVENUECAT_API_KEY");
     expect(archive).toContain('Refusing to export: unexpected REVENUECAT_API_KEY in archived Info.plist');
-    expect(archive).toMatch(/CURRENT_PROJECT_VERSION=13\s*\\/);
-    expect(archive).toMatch(/expected 13/);
+    expect(archive).toMatch(/CURRENT_PROJECT_VERSION=14\s*\\/);
+    expect(archive).toMatch(/expected 14/);
   });
 });
 

@@ -223,15 +223,14 @@ enum PaywallPricing {
     }
 
     /// Trial timeline only when StoreKit has a free intro and the account is eligible.
-    /// The reminder row names the day to check the subscription. It does not schedule a notification.
+    /// No reminder is scheduled, so the timeline does not name a reminder day.
     static func trialTimeline(intro: PaywallIntroOffer?, eligible: Bool) -> TrialTimeline? {
         guard eligible, let intro, intro.isFreeTrial else { return nil }
         let days = introDays(intro)
         guard days >= 1 else { return nil }
-        let reminderDay = max(1, days - 2)
         return TrialTimeline(
             today: "Today full access",
-            reminder: "Day \(reminderDay) reminder",
+            reminder: "",
             billed: "Day \(days) billed"
         )
     }

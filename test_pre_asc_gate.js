@@ -57,10 +57,10 @@ describe('PRE-ASC device audit gate', () => {
     expect(camera).not.toContain('isSourceTypeAvailable');
   });
 
-  it('archives build 13 and unit-tests the processed camera plist', () => {
-    expect(project).toMatch(/CURRENT_PROJECT_VERSION:\s*"13"/);
-    expect(archive).toMatch(/CURRENT_PROJECT_VERSION=13\s*\\/);
-    expect(archive).toMatch(/expected 13/);
+  it('archives build 14 and unit-tests the processed camera plist', () => {
+    expect(project).toMatch(/CURRENT_PROJECT_VERSION:\s*"14"/);
+    expect(archive).toMatch(/CURRENT_PROJECT_VERSION=14\s*\\/);
+    expect(archive).toMatch(/expected 14/);
     expect(archive).not.toMatch(/submit-for-review|SubmitForReview/);
     expect(project).toContain('FitMunchTests');
     expect(catalogTests).toContain('fitmunch_monthly');

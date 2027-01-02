@@ -46,6 +46,7 @@ struct ReceiptScanView: View {
         NavigationStack {
             ScrollView {
                 VStack(spacing: 16) {
+                    HealthDisclaimer()
                     if let scan = scan, scan.scannerProvider != "fallback" {
                         if !network.isOnline {
                             OfflineNotice()
@@ -106,10 +107,12 @@ struct ReceiptScanView: View {
                 AIDataConsentSheet(
                     onAllow: {
                         showConsent = false
-                        consent.allow(userId: auth.user?.id)
                         let next = pendingScan
                         pendingScan = nil
-                        runScan(next)
+                        Task {
+                            await consent.allow(userId: auth.user?.id)
+                            runScan(next)
+                        }
                     },
                     onNotNow: {
                         showConsent = false

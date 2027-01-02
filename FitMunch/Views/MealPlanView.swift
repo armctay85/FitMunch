@@ -65,6 +65,9 @@ struct MealPlanView: View {
 
     private var planContent: some View {
         VStack(spacing: 0) {
+            HealthDisclaimer()
+                .padding(.horizontal, Theme.Spacing.four)
+                .padding(.top, Theme.Spacing.two)
             targetsHeader
             planScroll
             generateBar
@@ -81,8 +84,10 @@ struct MealPlanView: View {
             AIDataConsentSheet(
                 onAllow: {
                     showConsent = false
-                    consent.allow(userId: auth.user?.id)
-                    Task { await generate() }
+                    Task {
+                        await consent.allow(userId: auth.user?.id)
+                        await generate()
+                    }
                 },
                 onNotNow: {
                     showConsent = false

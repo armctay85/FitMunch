@@ -1733,7 +1733,7 @@ html.fm-guest #app-gate{align-items:flex-start;min-height:100vh;padding:24px 16p
 <div class="modal-overlay" id="modal-ai-consent">
  <div class="modal" role="dialog" aria-labelledby="ai-consent-title">
  <div class="modal-title" id="ai-consent-title">Allow AI features?</div>
- <div style="font-size:.85rem;color:var(--text2);line-height:1.5">Coach, meal plans, workout plans, reviews and receipt scans send the details you enter (and a receipt photo for scans) to an AI provider to produce your answer. Nothing is sent until you allow it. You can change this any time in Privacy. <a id="ai-consent-privacy" href="/privacy" target="_blank" rel="noopener">Privacy policy</a></div>
+ <div style="font-size:.85rem;color:var(--text2);line-height:1.5">Coach, meal plans, workout plans, reviews and receipt scans send the details you enter (and a receipt photo for scans) through OpenRouter, or to xAI, OpenAI or Anthropic, to produce your answer. Nothing is sent until you allow it. You can change this any time in Privacy. <a id="ai-consent-privacy" href="/privacy" target="_blank" rel="noopener">Privacy policy</a></div>
  <div class="modal-actions">
  <button class="btn btn-ghost2" id="ai-consent-no">Not now</button>
  <button class="btn btn-green" id="ai-consent-yes">Allow</button>
@@ -2156,7 +2156,7 @@ const AI_PATHS = ['/ai/chat', '/ai/weekly-review', '/ai/workout-plan', '/meal-pl
 const AI_OFF_RESULT = { success: false, code: 'ai_consent_off', error: 'AI features are off. Turn them on in Privacy.' };
 function aiConsentState() { return S.user ? S.user.aiDataConsent : null; }
 async function setAiConsent(allowed) {
- const r = await fetch('/api/auth/ai-consent', { method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + S.token }, body: JSON.stringify({ allowed: !!allowed }) }).then(x => x.json()).catch(() => ({}));
+ const r = await fetch('/api/auth/ai-consent', { method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + S.token }, body: JSON.stringify({ allowed: !!allowed, version: 2 }) }).then(x => x.json()).catch(() => ({}));
  if (r && r.success) { if (S.user) S.user.aiDataConsent = r.aiDataConsent; toast(r.aiDataConsent ? 'AI features on' : 'AI features off'); }
  else toast('Could not save your choice. Try again.', 'error');
  const t = document.getElementById('privacy-ai-toggle'); if (t) t.checked = aiConsentState() === true;
