@@ -318,6 +318,90 @@ describe('retention nudges', () => {
     expect(retention.selectDueNudges([onlyPlan], NOW).due[0].thresholdDays).toBe(14);
   });
 
+  test('cancel intent opens the portal on the cancel step for the live subscription, and falls back to the portal home', async () => {
+    const user = paidUser(USER_A, { email: 'flow@example.com' });
+    storage.getUserById = async (id) => (id === user.id ? user : null);
+    const create = armCron([]);
+    const list = jest.fn(async () => ({ data: [{ id: 'sub_old', status: 'canceled' }, { id: 'sub_live', status: 'active', metadata: { product: 'fitmunch' } }] }));
+    app._private.setStripeForTests({ subscriptions: { list }, billingPortal: { sessions: { create } } });
+    const send = () => request(app)
+      .post('/api/billing-portal')
+      .set('Authorization', `Bearer ${tokenFor(user)}`)
+      .set('Origin', 'https://www.fitmunch.com.au')
+      .send({ returnTo: 'app', cancelIntent: true });
+
+    const ok = await send();
+    expect(ok.status).toBe(200);
+    expect(create.mock.calls[0][0].flow_data).toEqual({ type: 'subscription_cancel', subscription_cancel: { subscription: 'sub_live' } });
+
+    list.mockImplementationOnce(async () => { throw new Error('stripe down'); });
+    const fallback = await send();
+    expect(fallback.status).toBe(200);
+    expect(create.mock.calls[1][0].flow_data).toBeUndefined();
+
+    list.mockImplementationOnce(async () => ({ data: [] }));
+    const none = await send();
+    expect(none.status).toBe(200);
+    expect(create.mock.calls[2][0].flow_data).toBeUndefined();
+
+    // Card updates never look up subscriptions or use a flow.
+    list.mockClear();
+    await request(app)
+      .post('/api/billing-portal')
+      .set('Authorization', `Bearer ${tokenFor(user)}`)
+      .set('Origin', 'https://www.fitmunch.com.au')
+      .send({ returnTo: 'app' });
+    expect(list).not.toHaveBeenCalled();
+    expect(create.mock.calls[3][0].flow_data).toBeUndefined();
+  });
+
+  test('cancel flow only targets a single live FitMunch subscription, else the portal home', async () => {
+    const fm = { product: 'fitmunch' };
+    const user = paidUser(USER_A, {
+      email: 'flow2@example.com',
+      settings: { coach: { subscriptionId: 'sub_storedcoach', tier: 'active' } },
+    });
+    storage.getUserById = async (id) => (id === user.id ? user : null);
+    const create = armCron([]);
+    let rows = [];
+    const list = jest.fn(async () => ({ data: rows }));
+    app._private.setStripeForTests({ subscriptions: { list }, billingPortal: { sessions: { create } } });
+    const flowFor = async () => {
+      create.mockClear();
+      const r = await request(app)
+        .post('/api/billing-portal')
+        .set('Authorization', `Bearer ${tokenFor(user)}`)
+        .set('Origin', 'https://www.fitmunch.com.au')
+        .send({ returnTo: 'app', cancelIntent: true });
+      expect(r.status).toBe(200);
+      return create.mock.calls[0][0].flow_data;
+    };
+
+    rows = [{ id: 'sub_other', status: 'active', metadata: {} }];
+    expect(await flowFor()).toBeUndefined(); // not a FitMunch subscription
+
+    rows = [{ id: 'sub_pd', status: 'past_due', metadata: fm }];
+    expect(await flowFor()).toEqual({ type: 'subscription_cancel', subscription_cancel: { subscription: 'sub_pd' } });
+
+    rows = [{ id: 'sub_coach', status: 'active', metadata: { ...fm, plan: 'coach-39' } }];
+    expect(await flowFor()).toEqual({ type: 'subscription_cancel', subscription_cancel: { subscription: 'sub_coach' } });
+
+    rows = [
+      { id: 'sub_coach', status: 'active', metadata: { ...fm, plan: 'coach-39' } },
+      { id: 'sub_cons', status: 'trialing', metadata: fm },
+    ];
+    expect(await flowFor()).toBeUndefined(); // more than one live FitMunch sub
+
+    rows = [
+      { id: 'sub_cons', status: 'active', metadata: fm },
+      { id: 'sub_foreign', status: 'active', metadata: {} },
+    ];
+    expect(await flowFor()).toEqual({ type: 'subscription_cancel', subscription_cancel: { subscription: 'sub_cons' } });
+
+    rows = []; // stored coach id is never used unless confirmed live
+    expect(await flowFor()).toBeUndefined();
+  });
+
   test('cancel intent queues one dry-run win-back and does not change Stripe', async () => {
     const user = paidUser(USER_A, { email: 'cancel@example.com' });
     const other = paidUser(USER_B, { email: 'card@example.com' });

@@ -736,6 +736,7 @@ const {
   createFitMunchCustomer,
   checkoutSessionIsFitMunch,
   subscriptionMatchesAllowlist,
+  isFitMunchSubscription,
   cancelNewerDuplicatesAcrossCustomers,
   linkedCustomerHasLiveFitMunchSub,
   LIVE_SUBSCRIPTION_STATUSES,
@@ -1620,13 +1621,46 @@ app.post('/api/billing-portal', async (req, res) => {
     // In-app opens return to Billing in the app; other callers keep /pricing.
     const inApp = req.body && req.body.returnTo === 'app';
     const returnPath = inApp ? '/app.html#billing' : '/pricing';
-    const portal = await stripe.billingPortal.sessions.create(
-      {
-        customer: customerId,
-        return_url: `${origin}${returnPath}`,
-      },
-      { idempotencyKey: stripeIdempotencyKey(['portal', user.id, customerId, inApp ? 'app' : 'web']) }
-    );
+    // Cancel opens the portal on the cancel step only when exactly one live FitMunch
+    // subscription is found (active, trialing or past_due, passing isFitMunchSubscription).
+    // Coach subs are told apart by isCoachSubscription (coach price id or metadata plan).
+    // A single live consumer sub is targeted; when more than one FitMunch sub is live
+    // (consumer plus Coach), or none, or the lookup fails, the portal home opens. A stored
+    // coach subscription id is never used unless it was confirmed live here.
+    const cancelIntent = !!(req.body && req.body.cancelIntent === true);
+    let cancelSubId = null;
+    if (cancelIntent) {
+      try {
+        const subs = await stripe.subscriptions.list({ customer: customerId, status: 'all', limit: 10 });
+        const liveFitMunch = ((subs && subs.data) || []).filter((s) =>
+          s && ['active', 'trialing', 'past_due'].includes(s.status) && isFitMunchSubscription(s));
+        if (liveFitMunch.length === 1 && typeof liveFitMunch[0].id === 'string' && liveFitMunch[0].id) {
+          cancelSubId = liveFitMunch[0].id;
+        }
+      } catch (_) {
+        cancelSubId = null;
+      }
+    }
+    const portalParams = {
+      customer: customerId,
+      return_url: `${origin}${returnPath}`,
+    };
+    if (cancelSubId) {
+      portalParams.flow_data = { type: 'subscription_cancel', subscription_cancel: { subscription: cancelSubId } };
+    }
+    const idemParts = ['portal', user.id, customerId, inApp ? 'app' : 'web'];
+    if (cancelSubId) idemParts.push('cancel', cancelSubId);
+    let portal;
+    try {
+      portal = await stripe.billingPortal.sessions.create(portalParams, { idempotencyKey: stripeIdempotencyKey(idemParts) });
+    } catch (flowErr) {
+      if (!cancelSubId) throw flowErr;
+      // Stripe refused the cancel flow (for example a subscription that cannot be cancelled there).
+      portal = await stripe.billingPortal.sessions.create(
+        { customer: customerId, return_url: `${origin}${returnPath}` },
+        { idempotencyKey: stripeIdempotencyKey(['portal', user.id, customerId, inApp ? 'app' : 'web']) }
+      );
+    }
     // Cancel subscription links set cancelIntent. Card updates do not.
     // Stripe session params stay the same either way. The portal URL is
     // returned without waiting for the win-back write.

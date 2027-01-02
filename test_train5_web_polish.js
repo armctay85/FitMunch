@@ -31,7 +31,7 @@ describe('WEB-09: SVG nav icons', () => {
   const spans = [...sidebars.matchAll(/<span class="sb-icon"([^>]*)>([\s\S]*?)<\/span>/g)];
 
   test('every sidebar icon is an aria-hidden inline SVG with no emoji', () => {
-    expect(spans.length).toBe(24);
+    expect(spans.length).toBe(25);
     for (const m of spans) {
       expect(m[1]).toContain('aria-hidden="true"');
       expect(m[2]).toMatch(/^<svg class="fm-ico" width="20" height="20" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><use href="#fi-[a-z]+"\/><\/svg>$/);
