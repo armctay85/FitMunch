@@ -13,6 +13,7 @@ const PREVIEW_REFERENCE_HEIGHT_CM = 160;
 
 const RANGE_ERROR = 'Daily calorie target must be between 1,200 and 4,500 kcal.';
 const LOW_BMI_NOTE = 'Your weight is below the healthy range for your height, so we have set maintenance instead of a calorie deficit. Please check with your GP before trying to lose weight.';
+const DROPPED_GOAL_NOTE = 'That target weight is below the healthy range, so we have not kept it. Please check with your GP before trying to lose weight.';
 const LOW_GOAL_NOTE = 'That target weight is below the healthy range, so we have used maintenance instead of a calorie deficit. Please check with your GP before trying to lose weight.';
 const PREVIEW_LOW_NOTE = 'That weight may be below the healthy range, so we have used maintenance instead of a calorie deficit. Please check with your GP before trying to lose weight.';
 
@@ -77,7 +78,7 @@ function maintenanceKcal(p) {
     heightCm: looseNumber(p.height),
     weightKg: looseNumber(p.weight),
   });
-  const factor = Object.prototype.hasOwnProperty.call(ACTIVITY, activity) ? ACTIVITY[activity] : ACTIVITY.light;
+  const factor = Object.prototype.hasOwnProperty.call(ACTIVITY, activity) ? ACTIVITY[activity] : ACTIVITY.moderate;
   return Math.min(MAX_KCAL, Math.max(MIN_KCAL, Math.round((rest * factor) / 10) * 10));
 }
 
@@ -93,12 +94,23 @@ function guardProfile(stored, patch) {
   const merged = { ...(stored || {}) };
   for (const k of GUARDED_FIELDS) if (next[k] !== undefined) merged[k] = next[k];
   if (!isDeficitGoal(merged.fitnessGoal) || !isLowBmi(merged.height, merged.weight)) return null;
+  return { ...atMaintenance(merged), note: LOW_BMI_NOTE };
+}
+
+/** The same change for a saved deficit whose goal weight was withheld. */
+function guardForGoalWeight(stored, currentKg) {
+  if (!stored || !isDeficitGoal(stored.fitnessGoal)) return null;
+  const merged = { ...stored, weight: currentKg };
+  return bmiOf(merged.height, merged.weight) === null ? null : atMaintenance(merged);
+}
+
+function atMaintenance(merged) {
   const asked = numberOf(merged.targetCalories);
   const calories = Math.max(maintenanceKcal(merged), inRange(asked) ? Math.round(asked) : 0);
   const askedProtein = numberOf(merged.targetProtein);
   const protein = Math.min(askedProtein > 0 ? Math.round(askedProtein) : Math.round(looseNumber(merged.weight) * 1.6), Math.floor((calories * 0.35) / 4));
   const m = rebalance({ calories, protein });
-  return { fitnessGoal: 'maintain', targetCalories: m.calories, targetProtein: m.protein, targetCarbs: m.carbs, targetFat: m.fat, note: LOW_BMI_NOTE };
+  return { fitnessGoal: 'maintain', targetCalories: m.calories, targetProtein: m.protein, targetCarbs: m.carbs, targetFat: m.fat };
 }
 
 /** For readers of a profile saved before the guard existed. Returns { profile, note }. */
@@ -161,7 +173,7 @@ function guardPreview(build, input, heightCm) {
 }
 
 module.exports = {
-  MIN_KCAL, MAX_KCAL, MIN_BMI, RANGE_ERROR, LOW_BMI_NOTE, LOW_GOAL_NOTE, PREVIEW_LOW_NOTE,
+  MIN_KCAL, MAX_KCAL, MIN_BMI, RANGE_ERROR, LOW_BMI_NOTE, LOW_GOAL_NOTE, DROPPED_GOAL_NOTE, PREVIEW_LOW_NOTE,
   inRange, targetError, usableTarget, bmiOf, isLowBmi, isDeficitGoal, maintenanceKcal,
-  guardProfile, guardStoredProfile, guardPlanInput, withholdsGoalWeight, guardPreview,
+  guardProfile, guardForGoalWeight, guardStoredProfile, guardPlanInput, withholdsGoalWeight, guardPreview,
 };

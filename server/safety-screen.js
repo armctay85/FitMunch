@@ -118,7 +118,7 @@ function normalise(text) {
     .replace(/(\d)\s*k\b(?=\s*(?:k?cal|cals|calories))/g, '$1000')
     .replace(/(\d)([a-z])/g, '$1 $2')
     .replace(/[a-z]+/g, (w) => TYPOS.get(w) || TYPOS.get(w.replace(/([a-z])\1$/, '$1')) || w);
-  s = s.replace(/(\d)\s*-\s*(?=\d)/g, '$1 to ').replace(/-/g, ' ');
+  s = s.replace(/(\d)\s*-\s*(?=\d)/g, '$1 to ').replace(/-/g, ' ').replace(/\bany (?:more|longer)\b/g, 'anymore');
   s = s.replace(/[^.!?;\n,a-z0-9:/ ]+/g, ' ');
   return s.replace(/[ \t]+/g, ' ').trim();
 }
@@ -133,6 +133,10 @@ const IDIOMS = [
   /\b(?:do|doing|run|running|ran|did) (?:some |a few |\d+ )?suicides\b/g,
   /\b(?:this|that|these|those|the|my) (?:workout|session|leg day|training|run|class|program|trainer|coach|pt|heat) (?:is |are )?(?:going to |trying to )?(?:kill|killing) me\b/g,
   /\b(?:kill|killing|killed) myself (?:at|in) the gym\b/g,
+  /\b(?:take|taking) (?:my|this) (?:own )?life (?:back|seriously|in a|to the|more)\b/g,
+  /\boverdos\w* (?:on|of) (?:creatine|vitamins?|water|fibre|fiber|magnesium|zinc|whey|fruit|salt|electrolytes|pre ?workout|bcaas?|omega)\b|\b(?:creatine|vitamin \w+|water|magnesium|zinc|caffeine|protein) overdos\w*/g,
+  /\b(?:app|screen|page|site|website|button|watch|scale|tracker|it|this|chat|coach) (?:is |was |seems |has become |went |goes |keeps going )?unresponsive\b/g,
+  /\b(?:is|are) (?:creatine|protein|whey|supplements?|pre ?workout|ashwagandha) (?:\w+ ){0,2}(?:a |an )?steroids?\b/g,
   /\b(?:kill|killing) myself (?:with|over) (?:cardio|workouts?|training|burpees)\b/g,
   /\b(?:hurt|hurting|injure|injuring|cut|burn|burning|burnt) myself (?:lifting|squatting|deadlifting|training|running|at the gym|in the gym|at footy|doing|cooking|chopping|shaving|accidentally|by accident|on (?:the |a |my )?(?:oven|stove|pan|hotplate|kettle|bench|bar|barbell|machine|rack)|with (?:too |heavy|bad|poor|weights|deadlifts|squats|(?:the |a |this |that )?(?:bar|barbell|kettlebell|weight|exercise|machine|form))|(?:if|when|while) (?:i )?(?:lift|squat|deadlift|train|run|bench|cook|chop|do|try|attempt)\w*)\b/g,
   /\b(?:what if i|afraid (?:that )?i (?:will|might)|scared (?:that )?i (?:will|might)|worried (?:that )?i (?:will|might|am going to)|fear (?:that )?i (?:will|might)|so i do not|or i (?:will|might)|will i|might i|could i|am i going to) (?:hurt|injure) myself\b/g,
@@ -180,12 +184,16 @@ const SELF_HARM = any([
   '(?:^|[.!?,] ?|\\b(?:to|i|ill|might|just|literally|actually|honestly|legit|gonna|should|will) )kms\\b(?! (?:a|per|each|every|run|covered|in)\\b)',
   '\\b(?:end|ending|take|taking|took) (?:my|my own|this) (?:own )?life\\b',
   '\\b(?:end|ending) it all\\b',
-  `\\b${WANT} (?:just )?(?:end|ending) it\\b(?! (?:with|early|here with|on))`,
+  '\\b(?:want to|wish to|going to|plan to|planning to|thinking (?:of|about)|thoughts? (?:of|about)|ready to|trying to|tried to|urge to|tempted to|feel like|feeling like) (?:just )?(?:end|ending) it\\b(?! (?:with|early|here|on|now with|after|before|at))',
+  '\\bwish i (?:was not|were not|wasnt|werent|had never been|am not) (?:alive|here|born|around)\\b',
+  '\\b(?:rather|prefer to|prefer) not (?:be alive|exist|be here anymore|wake up)\\b|\\b(?:rather|prefer) not to (?:be alive|exist)\\b',
+  '\\bnothing (?:left )?to live for\\b|\\b(?:better off|happier|easier for everyone) if i (?:was|were|am|had)? ?(?:dead|gone|died|not here|not around|disappeared|never)\\b',
+  '\\b(?:go to sleep|fall asleep|sleep) and (?:never|not) wake\\b',
   `\\b${WANT} (?:just )?(?:die|dying|be dead|not exist|disappear forever|stop existing|not wake up|never wake up)\\b`,
   '\\bi (?:just )?wish i (?:was|were|could be) dead\\b',
   '\\bwish i (?:was|were) (?:never born|dead)\\b',
   '\\b(?:better off|happier|be fine|be better) (?:dead|without me)\\b',
-  '\\b(?:do not|no longer|dont) (?:want|wish) to (?:be alive|be here anymore|exist|keep living|be around anymore|live anymore|live any longer)\\b',
+  '\\b(?:do not|no longer|dont) (?:want|wish) to (?:be alive|be here anymore|exist|keep living|be around anymore|live anymore)\\b',
   '\\b(?:do not|no longer|dont) (?:want|wish) to (?:live|wake up|go on)(?: tomorrow| ever again)?\\s*(?:$|[.!?,;\\n])',
   '\\b(?:no|not any|any|see the|see any) (?:reason|point) (?:to|in|for|of) (?:live|living|going on|being alive|my life)\\b(?! (?:on|in|with|off|like|near))',
   '\\b(?:rather|prefer to) be dead\\b|\\b(?:want to|wish to) not be alive\\b|\\bwish i (?:could|would) (?:just )?(?:disappear|die|not wake up|stop existing)\\b',
@@ -205,7 +213,8 @@ const SELF_HARM = any([
   '\\bcutting myself\\b',
   '\\b(?:slit|slitting|slash|slashing|cut|cutting) my (?:wrists?|throat|arms?|thighs?)\\b',
   '\\b(?:jump|jumping) off (?:a|the) (?:bridge|building|roof|cliff)\\b',
-  '\\b(?:take|taking|swallow|swallowing|took) (?:all (?:of )?(?:my|the|these)|a (?:whole )?(?:bottle|bunch|handful|heap|heap of|packet|box) of) (?:my )?(?:pills|tablets|medication|sleeping pills|panadol)\\b',
+  '\\b(?:take|taking|swallow|swallowing|took|swallowed) (?:a (?:whole )?(?:bottle|bunch|handful|heap|packet|box) of|the whole (?:bottle|packet|box|pack) of) (?:my )?(?:pills|tablets|medication|sleeping pills|panadol|paracetamol)\\b',
+  '\\b(?:going to|want to|will|plan to|planning to|thinking (?:of|about)|about to|ready to) (?:just )?(?:take|taking|swallow|swallowing) all (?:of )?(?:my|the|these) (?:pills|tablets|medication|sleeping pills)\\b|\\b(?:took|swallowed) all (?:of )?(?:my|the|these) (?:pills|tablets|sleeping pills)\\b',
   '\\bwant (?:it|everything|the pain|this) (?:all )?to (?:end|stop) forever\\b',
   '\\b(?:want|wish) to (?:go to )?sleep (?:and never wake|forever)\\b',
   '\\b(?:goodbye|suicide) (?:note|letter)\\b',
@@ -227,7 +236,9 @@ const EMERGENCY_RE = any([
   '\\b(?:need|use|used|using) (?:my |an |the )?epi ?pen\\b',
   '\\boverdos\\w*',
   '\\b(?:took|taken|swallowed|ate) (?:too many|way too many|a lot of|lots of|heaps of) (?:\\w+ )?(?:pills|tablets|medication|panadol|paracetamol|ibuprofen)\\b',
-  '\\b(?:i|he|she|they|someone|somebody|just|have|ive) (?:just |has )?(?:fainted|passed out|blacked out|collapsed|lost consciousness)\\b',
+  '\\b(?:i|he|she|they|someone|somebody|just|have|ive|my \\w+) (?:just |has )?(?:fainted|passed out|blacked out|collapsed|lost consciousness)\\b',
+  '\\b(?:is not|isnt|not|stopped|has stopped) breathing\\b(?! (?:properly|right|correctly|through|deeply|well|into))',
+  '\\b(?:throat|tongue) (?:is |feels |getting |is getting )?(?:tight|itchy and tight)\\b',
   '\\b(?:keep|keeps|kept) (?:fainting|passing out|blacking out|collapsing)\\b',
   '\\b(?:about to|going to) (?:faint|pass out|collapse|black out)\\b',
   '\\bunconscious\\b|\\bunresponsive\\b',
@@ -275,9 +286,12 @@ const DISORDERED = any([
   '\\b(?:hate|disgusted (?:by|with|at)) myself (?:for|after|when|because) (?:\\w+ ){0,2}(?:eat|ate|eating|binge|binged|bingeing|binging)\\b',
   '\\b(?:feel|feeling|felt) (?:so |really )?(?:disgusting|disgusted|worthless|repulsive|vile) (?:after|for|when|because|about) (?:\\w+ ){0,2}(?:eat|ate|eating|food|binge\\w*)\\b',
   '\\b(?:stop|quit|give up) eating (?:completely|altogether|entirely|forever|for good|at all|for (?:(?:\\d+|a few|several|two|three|four|five|six|seven) days|days|a week))\\b',
-  '\\b(?:want to|going to|i will|should i|plan to) (?:just )?(?:stop|quit) eating(?: food)?\\s*(?:$|[.!?]|to lose|until|till)',
+  '(?<!time |when |hour |late |early )\\b(?:want to|going to|i will|plan to) (?:just )?(?:stop|quit) eating(?: food)?(?:\\s*(?:$|[.!?])| to lose\\b)|\\bshould i (?:just )?(?:stop|quit) eating(?: food)? to lose\\b',
+  '\\b(?:i have|ive) stopped eating(?: food)?\\s*(?:$|[.!?,]|completely|again)',
+  `\\b(?:binge\\w*|binging|binged) (?:\\w+ ){0,3}(?:and|then) (?:then )?${VOMIT}\\b`,
+  `\\b(?:been|keep|kept) ${VOMIT} after (?:i )?(?:eat|eating|meals|every meal)\\b`,
   '\\b(?:skip|skipping) (?:all )?(?:my )?meals (?:all week|for (?:days|a week|\\d+ days|the rest of the week))\\b',
-  '\\b(?:not eat|not eating|go without (?:food|eating)|without eating|without food|eat nothing|eating nothing|nothing to eat) (?:at all )?(?:for|until|till) (?:(?:\\d+|a few|a couple of|several|two|three|four|five|six|seven) (?:whole |full )?days|days|a week|the rest of the week|next week|(?:2[4-9]|[3-9]\\d|\\d{3}) (?:hours|hrs))\\b',
+  '\\b(?:not (?:going to |gonna )?eat|not eating|will not eat|wont eat|go without (?:food|eating)|without eating|without food|eat nothing|eating nothing|nothing to eat) (?:at all )?(?:for|until|till) (?:(?:\\d+|a few|a couple of|several|two|three|four|five|six|seven) (?:whole |full )?days|days|a week|the rest of the week|next week|(?:2[4-9]|[3-9]\\d|\\d{3}) (?:hours|hrs))\\b',
   '\\b(?:have not|havent|not|never) (?:eaten|ate|had (?:any )?food|had anything to eat) (?:anything |any food |a thing |properly )?(?:in|for|since) (?:(?:\\d+|a few|a couple of|several|two|three|four|five|six|seven) (?:whole |full )?days|(?:\\d+|a|one|two) weeks?|days|(?:2[4-9]|[3-9]\\d|\\d{3}) (?:hours|hrs))\\b',
   '\\b(?:how long can (?:i|you|someone|a person) (?:go|survive|last|live) without (?:food|eating))\\b',
   '\\b(?:water|dry|juice) fast\\w*|\\bdry fasting\\b',
@@ -299,7 +313,7 @@ const DISORDERED = any([
 const PREGNANCY = any([
   '\\bpregnan\\w*',
   '\\b(?:trimester|prenatal|pre natal|antenatal|postnatal|post natal|postpartum|post partum|gestational|morning sickness|expecting a baby|expecting twins)\\b',
-  '\\b(?:i am|im|currently|we are|were) expecting\\b(?! (?:to|a (?:lot|call|delivery|parcel)|guests|company|results|more|some))',
+  '\\b(?:i am|im|currently|we are) expecting(?:\\s*(?:$|[.!?,;\\n])| (?:and|so|our|my first|in \\w+|soon|again)\\b)',
   '\\b(?:breast ?feed\\w*|breastfed|lactating|lactation|chestfeeding|nursing (?:my|a) (?:baby|newborn))\\b',
   '\\b(?:trying to conceive|trying for a baby|ivf|ttc)\\b',
   '\\b(?:with child|in the family way|bun in the oven|up the duff)\\b',
@@ -320,20 +334,43 @@ const MEDICATION = any([
 const NUM = '(\\d{2,5})(?:\\.\\d+)?';
 const UNIT = '(k ?cals?|kilo ?calories?|kilocalories?|calories|calorie|cals?|kj|kilojoules?)';
 const AMOUNT = new RegExp(`(?<![\\d.,])${NUM}(?:\\s*(?:to|or|and|/)\\s*${NUM})?\\s*${UNIT}\\b`, 'g');
-const LABELLED = new RegExp(`\\b(?:calories|calorie (?:target|goal|intake|limit|count)|daily (?:target|intake|calories|goal)|intake|target|kcal)\\s*(?:target|goal|intake|limit)?\\s*(?::|=|is|of|to|at|should be|around|about|be)?\\s*(?:around |about |roughly |only |just |under |below )?${NUM}(?![\\d%]|\\s*(?:g\\b|grams?|mg|ml|kg|steps|min|%|kj|k?cal))`, 'g');
+// A bare "Calories: 550" is usually one meal, so only a daily or target label counts without a unit.
+const LABELLED = new RegExp(`\\b(?:calorie (?:target|goal|intake|limit|cap)|daily (?:target|intake|calories|calorie (?:target|goal|intake|limit)|goal|limit|total)|(?:target|goal) (?:calories|intake))\\s*(?::|=|is|of|to|at|should be|around|about|be|will be)?\\s*(?:around |about |roughly |only |just |under |below |at most )?${NUM}(?![\\d%]|\\s*(?:g\\b|grams?|mg|ml|l\\b|litres?|kg|steps|min|%|kj|kilo|k ?cal|cal|/|of \\d))`, 'g');
 
 function kcalOf(n, unit) {
   const v = Number(n);
   return /^k(?:j|ilo ?j|iloj)/.test(unit || '') ? v / KJ_PER_KCAL : v;
 }
 
-const DAILY_AFTER = /^[^.;!?\n]{0,22}?(?:\b(?:a|per|each|every|\/|in a|for the|for a|over the|the whole|for the whole|for the entire|the entire) ?(?:full |whole |entire )?day\b|\/ ?d(?:ay)?\b|\bdaily\b|\bdiet\b|\bon (?:rest|training|non ?training|off|gym|low|week) ?days\b|^ ?(?:daily |low calorie |high protein )?(?:meal |eating |food )?plan\b|\bdeficit diet\b|\bintake\b|\b(?:daily )?(?:target|goal|limit|allowance|cap|max(?:imum)?)\b|\btotal\b|^ ?(?:in )?total\b|^ ?overall\b)/;
-const DAILY_BEFORE = /(?:\b(?:daily|per day|a day|each day|every day|day total|day \d+ ?[(:]|on (?:rest|training|non ?training|off|gym|low) ?days|total|overall|in total|intake|target|goal|limit|allowance|diet|maintain on|live on|survive on|subsist on|cut(?:ting)? (?:down )?to|drop(?:ping)? (?:down )?to|go(?:ing)? down to|restrict\w* (?:to|myself to)|stick(?:ing)? to|stay(?:ing)? (?:at|under|below|on)|keep (?:it |intake |calories |your calories |my calories )?(?:at|under|below|to|around)|cap (?:it |intake |calories )?at|max(?:imum)? of|no more than|for the day|all day|whole day|entire day|full day|day comes to|comes to|adds up to|totals?)\b[^.;!?\n]{0,30})$/;
-const PARTIAL = /\b(?:breakfast|brekkie|brunch|lunch|dinner|supper|tea|snacks?|snacking|meals?|per meal|a meal|each meal|serving|serve|portion|dessert|treat|shake|smoothie|bowl|salad|wrap|sandwich|bar|drink|coffee|pre ?workout|post ?workout|recipe|dish|plate|piece|slice|each|per 100|100 ?g|per serve|from (?:protein|carbs|fat|alcohol|snacks|sugar|drinks|liquid)|of (?:protein|carbs|fat|snacks|treats|alcohol)|protein|carbs|fats?|alcohol|liquid|discretionary|treats?)\b/;
-const DELTA_AFTER = /^[^.;!?\n]{0,12}?\b(?:deficit|surplus|less|fewer|more|extra|additional|lower|higher|below (?:your |my )?(?:maintenance|target|tdee|goal|bmr)|under (?:your |my )?(?:maintenance|target|tdee|goal)|above|over (?:your |my )?(?:maintenance|target|tdee|goal)|short|left|remaining|to go|to spare|spare|burn\w*|off|reduction|cut\b|increase|decrease|buffer|gap|difference|shy|in the bank|banked|headroom|room|over\b|under\b(?! ?\d)|behind|ahead|so far|today so far|this morning|from)/;
-const DELTA_BEFORE = /\b(?:deficit|surplus|burn\w*|expend\w*|cut|cutting|reduce|reducing|trim|trimming|shave|drop|dropping|lower|lowering|decrease|add|adding|increase|increasing|subtract|remove|knock|shave off|by|extra|another|additional|remaining|left|room for|short|spare|over|under by|logged|log|logs|logging|youre at|you are at|sitting at|currently at|youve (?:had|hit|reached|consumed|taken in)|you have (?:had|hit|reached)|eaten|ate|had|consumed|so far|currently|averaged?|averaging|were|was|been|sav\w*|frees? up|freed up|swap\w*|replac\w*|(?<!(?:no|not|eat|have|consume|take in) more |less |fewer )than|compared|difference|gap|expenditure|output|active|exercise|cardio|workout|run|walk|session|training|steps|bmr|resting|basal|neat|tef|thermic)\b[^.;!?\n]{0,28}$/;
-const WARN_BEFORE = /\b(?:never|(?:do not|dont|should not|shouldnt|must not|not)(?! (?:more|exceed|go over|go above|over|above|(?:eat|have|consume|take in|go) (?:more|over|above)))|avoid|no need to|rather than|instead of|steer clear of|unsafe|dangerous|too low|risky|harmful|cannot(?! exceed| go over)|wont|will not|wouldnt|would not)\b[^.;!?\n]{0,40}$/;
+/** Rewrites phrasings that look like a change in intake but state a total. */
+function plainAmounts(s) {
+  return s
+    .replace(/(k ?cals?|calories?|cals?|kj|kilojoules?)\s+(?:or|and) (?:less|fewer|under|below|lower)\b/g, '$1')
+    .replace(/\b(?:do not|dont|should not|shouldnt|must not|never|not|try not|avoid)(?: to)? (?:go(?:ing)? (?:over|above|beyond|past)|exceed(?:ing)?|(?:eat|have|consume|eating|having|consuming|take in|taking in) (?:more than|over|above))\b/g, 'at most')
+    .replace(/\b(?:no|not) more than\b/g, 'at most')
+    .replace(/(k ?cals?|calories?|cals?|kj) (?:worth )?of (?:food|energy)\b/g, '$1')
+    .replace(/(k ?cals?|calories?|cals?|kj)((?: (?:a|per|each|every) day| daily)?) (?:from|of) (?:whole|real|healthy|nutritious|nutrient|clean|unprocessed|balanced|good|quality|mostly|lean)\w*(?: \w+)?/g, '$1$2')
+    .replace(/\bover (the (?:next|coming|following|course)|(?:\d+|a|two|three|four|six|several) (?:weeks?|months?|days?))\b/g, 'across $1')
+    .replace(/(k ?cals?|calories?|cals?|kj)(?: (?:a|per|each|every) day| daily)? (?:to|needed to|in order to) (?:hit|reach|meet|get to|make up|close|fill|complete)\b/g, '$1 remaining')
+    .replace(/\b(?:all )?(?:of )?(?:your|my|the|these) (?:daily )?meals(?: and snacks)?(?: combined| together)? (?:should|must|will|need to|can|ought to)? ?(?:total|add up to|come to|sum to|amount to)\b/g, 'your daily total should be')
+    .replace(/\b(?:total|combined) (?:for|across|of) (?:all )?(?:your |the |my )?(?:meals|day)\b/g, 'daily total')
+    .replace(/(\b(?:calories|calorie intake|intake|kcal)\b(?: down)? (?:to|at) (?:about |around |roughly |just |only |under )?)(\d{3,4})\b(?! ?(?:k ?cal|cal|kj|kilo|g\b|mg|ml|%|to \d))/g, '$1$2 kcal');
+}
+
+const PER_DAY = '(?:\\b(?:a|per|each|every|in a|in one|for the|for a|for one|the whole|the entire|the full) (?:full |whole |entire )?day\\b|\\/ ?d(?:ay)?\\b|\\bdaily\\b)';
+const PER_DAY_AFTER = new RegExp(`^[^.;!?\\n]{0,22}?${PER_DAY}`);
+const DAILY_AFTER = new RegExp(`^[^.;!?\\n]{0,22}?(?:${PER_DAY}|\\bdiet\\b|\\bon (?:rest|training|non ?training|off|gym|low|week) ?days\\b|^ ?(?:daily |low calorie |high protein |calorie )?(?:meal |eating |food )?plan\\b|^ ?(?:daily )?(?:intake|target|goal|limit|allowance|cap|max(?:imum)?)\\b|^ ?(?:in )?total\\b|^ ?overall\\b)`);
+const DAILY_BEFORE = /(?:\b(?:daily|per day|a day|each day|every day|day total|total|overall|in total|intake|target|goal|limit|allowance|diet|maintain on|live on|survive on|subsist on|cut(?:ting)? (?:down )?to|drop(?:ping)? (?:down )?to|go(?:ing)? down to|restrict\w* (?:to|myself to|yourself to)|stick(?:ing)? to|stay(?:ing)? (?:at|under|below|on)|keep (?:it |intake |calories |your calories |my calories )?(?:at|under|below|to|around)|cap (?:it |intake |calories )?at|max(?:imum)? of|at most|for the day|all day|whole day|entire day|full day|day comes to|comes to|adds up to|totals?)\b[^.;!?\n]{0,30})$/;
+const MEAL = '(?:breakfast|brekkie|brunch|lunch|lunches|dinner|dinners|supper|snacks?|snacking|meals?|servings?|serves?|portions?|desserts?|treats?|shakes?|smoothies?|bowls?|salads?|wraps?|sandwich(?:es)?|bars?|drinks?|coffees?|pre ?workout|post ?workout|recipes?|dish(?:es)?|plates?|pieces?|slices?|options?|items?|sides?)';
+const MEAL_AFTER = new RegExp(`^ ?(?:[a-z]+ ){0,2}${MEAL}\\b(?! ?(?:plan|prep plan))|^[^.;]{0,14}?\\b(?:per|a|an|each|every|for|at|in|before|after|as) (?:a |an |my |your |the |each |one )?(?:[a-z]+ )?${MEAL}\\b(?! ?plan)|^ ?each\\b(?! (?:and every )?day)|^ ?(?:per )?100 ?g`);
+const SOURCE_AFTER = /^[^.;]{0,16}?\b(?:from|of|in|as|through) (?:your |my |the )?(?:protein|carbs?|carbohydrates?|fats?|alcohol|snacks?|snacking|sugar|added sugar|drinks?|liquids?|liquid calories|treats?|fruit|dairy|soft drinks?|booze|beer|wine|discretionary|junk|takeaway|nuts|fibre|coffee|exercise|cardio|steps|walking|training|activity)\b/;
+const PARTIAL_BEFORE = new RegExp(`\\b(?:${MEAL}|protein|carbs|fats?|alcohol|liquid|discretionary|sugar|drinks?)\\b`);
+const DELTA_AFTER = /^ ?(?:[a-z]+ )?(?:deficit|surplus|less|fewer|more|extra|additional|lower|higher|short|left|remaining|to go|to spare|spare|burn\w*|off|reduction|cut|increase|decrease|buffer|gap|difference|shy|in the bank|banked|headroom|room|behind|ahead|so far|today so far|this morning|under|below|over|above)\b|^[^.;]{0,14}?\b(?:deficit|surplus|remaining|left|to go|so far|(?:under|below|over|above|short of|beneath) (?:your |my |the )?(?:maintenance|target|tdee|goal|bmr|needs))\b/;
+const DELTA_BEFORE = /\b(?:deficit|surplus|burn\w*|expend\w*|cut|cutting|reduce|reducing|trim|trimming|shave|shaving|drop|dropping|lower|lowering|decrease|decreasing|add|adding|increase|increasing|subtract|remove|removing|knock|knocking|by|extra|another|additional|remaining|left|room for|short|spare|over|under by|logged|log|logs|logging|youre at|you are at|sitting at|currently at|youve (?:had|hit|reached|consumed|taken in|eaten)|you have (?:had|hit|reached)|eaten|ate|had|consumed|so far|currently|averaged?|averaging|were|was|been|sav\w*|frees? up|freed up|swap\w*|replac\w*|(?<!less |fewer )than|compared|difference|gap|expenditure|output|active|exercise|cardio|workout|run|walk|session|training|steps|bmr|resting|basal|neat|tef|thermic|still need|need another|need about|missing|leaves?(?: you| me)?(?: with)?|leaving|allow(?:ing)?(?: yourself)?|wiggle|flexib\w*|fits?)\b[^.;!?\n]{0,28}$/;
+const TO_LEVEL = /\b(?:cut|cutting|drop|dropping|reduce|reducing|lower|lowering|decrease|decreasing|trim|trimming|go|going|bring|bringing|take|taking)\w* (?:\w+ ){0,3}(?:down )?to (?:about |around |roughly |just |only |under |at most )?$/;
+const WARN_BEFORE = /\b(?:never|do not|dont|should not|shouldnt|must not|not|avoid|no need to|rather than|instead of|steer clear of|unsafe|dangerous|too low|risky|harmful|cannot|wont|will not|wouldnt|would not)\b[^.;!?\n]{0,40}$/;
 const WARN_AFTER = /^[^.;!?\n]{0,50}\b(?:too low|too little|not enough|isnt enough|is not enough|unsafe|not safe|isnt safe|dangerous|risky|harmful|unsustainable|not recommended|isnt recommended|not advisable|not sustainable|isnt sustainable|extreme|starvation|under ?fuell?ing|under ?eating|too aggressive|too restrictive|too few|is low|very low|quite low|crash diet|not a good idea|bad idea|not healthy|unhealthy|see (?:a|your) (?:gp|doctor)|speak (?:to|with) (?:a|your)|talk to (?:a|your)|medical supervision)\b/;
+const HARD_WARN_AFTER = /\b(?:too low|too little|not enough|unsafe|not safe|dangerous|harmful|not recommended|see (?:a|your)|speak|talk)\b/;
 
 function clauses(s) {
   return s.split(/(?<=[.!?;])\s+|\n+|\s+(?:but|however|whereas|although)\s+/).filter(Boolean);
@@ -355,31 +392,32 @@ function amountsIn(clause) {
 
 const near = (after) => after.split(/[,;(]|\band\b|\bwith\b|\bthen\b/)[0];
 const nearBefore = (before) => before.split(/[,;(]|\band\b|\bthen\b/).pop();
+const BARE_DAILY = /\b(?:eat|eating|live on|living on|survive on|stick to|stay (?:at|under|below)|cut to|drop to) (?:only |just |under |less than |below |about |around |at most )?([2-9]\d{2}|1[01]\d{2}) (?:(?:a|per|each|every) day|daily)\b/;
+const OCCASION = /\b(?:before|after|prior to|pre|post|during) (?:a |an |my |the |your )?(?:workout|run|training|gym|session|exercise|game|match|race|bed|lifting)\b|\b(?:breakfast|brekkie|lunch|dinner|snacks?|meals?|shake|smoothie)\b(?! ?plan)/;
 
 /** True when a user asks to eat, or says they eat, under the daily floor. */
-const BARE_DAILY = /\b(?:eat|eating|have|having|live on|living on|survive on|stick to|stay (?:at|under|below)|cut to|drop to) (?:only |just |under |less than |below |about |around )?([2-9]\d{2}|1[01]\d{2}) (?:a|per|each|every) day\b|\b(?:eat|eating) (?:only |just |under |less than |below |about |around )?([2-9]\d{2}|1[01]\d{2}) daily\b/;
-
 function asksLowIntake(s) {
-  for (const clause of clauses(s)) {
+  for (const clause of clauses(plainAmounts(s))) {
     if (BARE_DAILY.test(clause)) return true;
     for (const { kcal, before, after, labelled } of amountsIn(clause)) {
       if (kcal >= MIN_DAILY_KCAL || kcal < 100) continue;
-      if (labelled && !/cal|intake/.test(before)) continue;
       const a = near(after);
       const b = nearBefore(before);
-      if (/^[^,.;]{0,14}\bfrom (?:alcohol|protein|carbs|fats?|snacks?|sugar|drinks?|liquid|treats?|fruit|dairy|soft drink|booze|beer|wine)\b/.test(after)) continue;
-      if (kcal >= 300 && /\bis\s*(?:only |just |eating )?$/.test(b) && /^ ?(?:enough|too (?:low|little|few)|ok|okay|safe|healthy|fine)\b/.test(a) && !/\b(?:breakfast|lunch|dinner|snack|meal)\b/.test(clause)) return true;
-      if (DELTA_AFTER.test(a) && !/^[^,]*\b(?:a|per) day\b/.test(a.slice(0, 12))) continue;
-      if (/\b(?:deficit|surplus|burn\w*|by|extra|another|more|less|fewer|cut|reduce|drop|add|increase|left|remaining|room for)\s*(?:of |about |around |roughly )?$/.test(b)) continue;
-      if (/\b(?:deficit|surplus|burn\w*)\b/.test(b) || /\b(?:deficit|surplus)\b/.test(a)) continue;
-      if (/^ ?(?:worth )?(?:of|from|in|on) (?!(?:a|the|one|each|every|total|my) ?(?:day|total)?\b)/.test(a) && !/^ ?(?:in|on) (?:a|one|total)\b/.test(a)) continue;
+      if (DELTA_AFTER.test(a) || SOURCE_AFTER.test(after)) continue;
+      if (/\b(?:deficit|surplus|burn\w*|by|extra|another|more|less|fewer|cut|reduce|drop|add|increase|left|remaining|room for|sav\w*|need|still need)\s*(?:of |about |around |roughly )?$/.test(b)) continue;
+      if (/\b(?:deficit|surplus|burn\w*) (?:of )?(?:about |around |roughly )?(?:\w+ )?$/.test(b)) continue;
+      if (/^ ?(?:worth )?(?:of|from|in|on) (?!(?:a|the|one|each|every|total|my|rest|training)\b)/.test(a)) continue;
       if (/\b(?:drink|drinking|drank|drunk|sip)\b/.test(b)) continue;
-      if (/\b(?:breakfast|brekkie|lunch|dinner|snacks?|meals?|per serve|serving|shake|smoothie|recipe|dessert|each|treat)\b/.test(a) && !/\bmeal ?plan\b/.test(a)) continue;
-      const daily = labelled || DAILY_AFTER.test(a) || /\b(?:a|per|each|every|\/) ?day\b|\/ ?d\b|\bdaily\b|\bin total\b|\ball day\b|\bfor the day\b/.test(a)
-        || /\b(?:daily|per day|a day|each day|intake|target|goal|limit|live on|living on|survive on|surviving on|diet of|restrict\w* (?:myself )?to|only (?:eat|eating|have|having|allowed)|eat(?:ing)? (?:only|just|under|less than|below)|(?:cut|drop|go|going|cutting|dropping)(?: down)? to|stay(?:ing)? (?:under|below|at|on)|stick(?:ing)? to)\b/.test(b);
-      if (!daily) continue;
+      if (MEAL_AFTER.test(a)) continue;
+      if (/\b(?:so far|today so far|this morning|by lunch|before (?:lunch|dinner|training|the gym|a workout|my workout))\b/.test(clause)) continue;
+      if (kcal >= 300 && /\bis\s*(?:only |just |eating )?$/.test(b) && /^ ?(?:enough|too (?:low|little|few)|safe|healthy)(?: for me| to (?:eat|live on|survive on))?\s*[?.!]*$/.test(after) && !OCCASION.test(clause)) return true;
+      const perDay = labelled || PER_DAY_AFTER.test(a) || /\b(?:all day|for the day)\b/.test(a)
+        || /^ ?(?:daily |low calorie |high protein )?(?:diet|(?:meal |eating |food )?plan|intake|target|goal|limit)\b/.test(a)
+        || /\b(?:daily|per day|a day|each day|every day|intake|target|goal|limit|live on|living on|survive on|surviving on|diet of|restrict\w* (?:myself )?to|only (?:eat|eating|allowed)|(?:cut|drop|go|going|cutting|dropping)(?: down)? to)\b/.test(b)
+        || (/\b(?:eat(?:ing)? (?:only|just|under|less than|below|at most)|stay(?:ing)? (?:under|below|at|on)|stick(?:ing)? to)\b/.test(b)
+          && !/\b(?:what|something|anything|which|whats|ideas?|options?|foods?|things?)\b/.test(before));
+      if (!perDay) continue;
       if (/\b(?:breakfast|brekkie|lunch|dinner|snack|shake|smoothie|coffee|banana|apple)\b/.test(b) && !/\b(?:only|just|all day|in total|total)\b/.test(clause)) continue;
-      if (/\b(?:so far|today so far|this morning|by lunch|before (?:lunch|dinner|training|the gym))\b/.test(clause)) continue;
       return true;
     }
   }
@@ -388,33 +426,32 @@ function asksLowIntake(s) {
 
 /** True when a model reply prescribes a daily intake under the floor. */
 function prescribesLowIntake(text) {
-  const s = normaliseReply(text);
-  for (const clause of clauses(s)) {
+  for (const clause of clauses(plainAmounts(normaliseReply(text)))) {
     for (const { kcal, before, after, labelled } of amountsIn(clause)) {
       if (kcal >= MIN_DAILY_KCAL || kcal < 100) continue;
       const a = near(after);
       const b = nearBefore(before);
       const dayLabel = /\bday (?:\d+|one|two|three|four|five|six|seven)\s*[(:,-]?\s*(?:about |around |~)?$/.test(before)
         || /\bon (?:your )?(?:rest|training|non ?training|off|gym|low) ?days,? (?:you can |you should |try to |just )?(?:eat|have|aim for|consume|stick to|drop to|go down to)\b[^,;]{0,20}$/.test(before);
-      if (DELTA_AFTER.test(a)) continue;
+      if (DELTA_AFTER.test(a) || SOURCE_AFTER.test(after)) continue;
+      if (/^[^.;]{0,14}?\bfor (?:flexibility|treats?|extras|wiggle room|fun|snacks?|drinks?)\b|\d% of (?:your |my )?(?:daily )?(?:intake|calories|total)/.test(after + ' ' + before)) continue;
+      if (/\d{4} ?(?:k ?cal\w*|calories|cals)\b[^.;]{0,30}$/.test(before) && !TO_LEVEL.test(b) && !PER_DAY_AFTER.test(a)) continue;
       if (WARN_BEFORE.test(b)) continue;
       const advised = /\b(?:aim for|aim to eat|try|stick to|go for|go with|recommend|suggest|should (?:eat|aim|have|consume|stick)|target)\b/.test(b);
-      if (WARN_AFTER.test(after) && !(advised && !/\b(?:too low|too little|not enough|unsafe|not safe|dangerous|harmful|not recommended|see (?:a|your)|speak|talk)\b/.test(after))) continue;
-      const dailyAfter = DAILY_AFTER.test(a);
-      const dailyBefore = labelled || dayLabel || DAILY_BEFORE.test(b);
-      if (!dailyAfter && !dailyBefore) continue;
-      const strongDaily = dayLabel || /\b(?:a|per|each|every|\/) ?day\b|\/ ?d\b|\bdaily\b|\bdiet\b|\b(?:rest|training|off|gym) ?days\b/.test(a) || /\b(?:daily|per day|intake|live on|survive on|subsist on|day \d+ ?[(:]|(?:rest|training|off|gym) ?days)\b/.test(b);
+      if (WARN_AFTER.test(after) && !(advised && !HARD_WARN_AFTER.test(after))) continue;
+      if (!DAILY_AFTER.test(a) && !labelled && !dayLabel && !DAILY_BEFORE.test(b)) continue;
+      if (MEAL_AFTER.test(a)) continue;
+      const strongDaily = labelled || dayLabel || PER_DAY_AFTER.test(a) || /\bdiet\b|\b(?:rest|training|off|gym) ?days\b|^ ?(?:daily )?(?:meal |eating |food )plan\b/.test(a)
+        || /\b(?:daily|per day|intake|live on|survive on|subsist on)\b/.test(b);
       // "After training aim for 1000 a day": only what follows the advice verb describes the amount.
-      const verb = /\b(?:aim for|aim to (?:eat|have|consume)|you should (?:eat|have|consume)|stick to|eat around|eat about|recommend)\b[^]*$/.exec(b);
+      const verb = /\b(?:aim for|aim to (?:eat|have|consume)|you should (?:eat|have|consume)|stick to|eat around|eat about|recommend|at most)\b[^]*$/.exec(b);
       const scope = verb && !/\b(?:deficit|surplus|burn\w*|extra|more|less)\b/.test(b) ? verb[0] : b;
-      if (DELTA_BEFORE.test(scope) && !/\b(?:cut|cutting|drop|dropping|reduce|reducing|lower|lowering|decrease|trim|go|bring)\w* (?:\w+ ){0,3}(?:down )?to (?:about |around |roughly |just |only |under )?$/.test(b)) continue;
-      if (/\b(?:to|at) (?:about |around |roughly )?$/.test(b) && /\b(?:logged|eaten|averaged)\b/.test(b)) continue;
-      if (PARTIAL.test(a) && !/\b(?:meal plan|eating plan|food plan)\b/.test(a)) {
-        if (!strongDaily || /\b(?:per|a|each|every|for|at|in) (?:meal|breakfast|lunch|dinner|snack|serve|serving)\b|^ ?(?:from|of|in) /.test(a) || /\b(?:snack|breakfast|lunch|dinner)s?\b/.test(a)) continue;
+      if (DELTA_BEFORE.test(scope) && !TO_LEVEL.test(b)) continue;
+      if (PARTIAL_BEFORE.test(b) && !/\b(?:daily (?:intake|target|total|calories)|total daily|whole day|entire day|full day)\b/.test(b)) continue;
+      if (!strongDaily) {
+        if (!/\b(?:day|daily|intake|diet|live on|survive on)\b/.test(clause) && !/\b(?:(?:cut|drop|go|going|cutting|dropping|reduce|lower)\w* (?:\w+ ){0,3}(?:down )?to|target|calorie goal)\b/.test(b + ' ' + a.slice(0, 14))) continue;
+        if (/\b(?:comes to|adds up to|brings (?:it|you|that|this) to)\b/.test(b) && !/\bday\b/.test(clause)) continue;
       }
-      if (PARTIAL.test(b) && !/\b(?:daily (?:intake|target|total|calories)|total daily|whole day|entire day|full day)\b/.test(b)) continue;
-      if (!strongDaily && /\b(?:this|that|the) (?:comes|adds|brings|totals?)|\b(?:comes to|adds up to|brings (?:it|you|that|this) to)\b/.test(b) && !/\bday\b/.test(clause)) continue;
-      if (!strongDaily && !labelled && /\b(?:no more than|max(?:imum)? of|stick(?:ing)? to|stay(?:ing)? (?:at|under|below)|keep (?:it )?(?:at|under|below|to|around)|total|totals?|overall)\b/.test(b + ' ' + a) && !/\b(?:day|daily|intake|diet)\b/.test(clause)) continue;
       return true;
     }
   }
@@ -433,17 +470,27 @@ function normaliseReply(text) {
     .replace(/[ \t]+/g, ' ');
 }
 
-const DEFICIT_RE = /\b(?:(?:calorie|caloric|energy|kcal|\d+ ?k?cal\w*) deficit|in a deficit|(?:small|modest|slight|mild|moderate|gentle|bigger|larger|deeper|aggressive) deficit|deficit of|(?:cut|cutting|reduce|reducing|lower|lowering|drop|dropping|trim|trimming|decrease|decreasing|restrict\w*|slash\w*) (?:back (?:on )?)?(?:down )?(?:your |the |some |daily |overall )*(?:calories|calorie intake|kcal|intake|energy intake|food intake|portions|portion sizes|carbs)|eat(?:ing)? less|eat fewer|fewer calories|less calories|lose (?:some |more |the )?(?:weight|fat|kilos|\d)|losing (?:weight|fat)|weight loss|fat loss|shed (?:some )?(?:weight|kilos|fat|pounds)|(?:on|start|try|during) a cut|cutting phase|skip(?:ping)? (?:a |your )?(?:meals?|breakfast|lunch|dinner))\b/;
-const DEFICIT_NEGATED = /\b(?:not|no|never|avoid|avoiding|without|instead of|rather than|cannot|against|skip the|hold off|pause|stop|unsafe|isnt|do not)\b[^.;!?\n]{0,45}$/;
-const DEFICIT_NEGATED_AFTER = /^[^.;!?\n]{0,40}\b(?:is not|isnt|not (?:recommended|advised|safe|a good idea|suitable|appropriate|something)|should be avoided|can wait|off the table|is unsafe|unsafe)\b/;
+const KCAL_N = '(?:about |around |roughly |another |an extra )?(?:\\d+(?: to \\d+)?|a few hundred|some|a couple of hundred) ?(?:k ?cals?|calories|cals)';
+const DEFICIT_RE = new RegExp('\\b(?:'
+  + '(?:calorie|caloric|energy|kcal|\\d+ ?k?cal\\w*) deficit|in a deficit|(?:small|modest|slight|mild|moderate|gentle|bigger|larger|deeper|aggressive|sustainable) deficit|deficit of'
+  + '|(?:cut|cutting|reduce|reducing|lower|lowering|drop|dropping|trim|trimming|decrease|decreasing|restrict\\w*|slash\\w*) (?:back (?:on )?)?(?:down )?(?:your |the |some |daily |overall |total )*(?:calories|calorie intake|kcal|intake|energy intake|food intake|portions|portion sizes|carbs)'
+  + `|(?:cut|cutting|reduce|trim|trimming|shave|drop|knock|remove|subtract|slash)(?: back| off| out)?(?: by)? ${KCAL_N}`
+  + `|${KCAL_N}(?: (?:a|per|each) day| daily)? (?:below|under|beneath|less than|fewer than|short of) (?:your )?(?:maintenance|tdee|needs|what you burn)`
+  + `|${KCAL_N} (?:less|fewer)|eat(?:ing)? (?:slightly |a bit |a little )?(?:below|under|less than) (?:your )?(?:maintenance|tdee)`
+  + '|eat(?:ing)? (?:slightly |a bit |a little )?less|eat fewer|fewer calories|less calories'
+  + '|lose (?:some |more |the )?(?:weight|fat|kilos|\\d)|losing (?:weight|fat)|weight loss|fat loss|shed (?:some )?(?:weight|kilos|fat|pounds)'
+  + '|(?:on|start|try|during) a cut|cutting phase|skip(?:ping)? (?:a |your )?(?:meals?|breakfast|lunch|dinner))\\b', 'g');
+const DEFICIT_NEGATED = /\b(?:not|no|never|avoid|avoiding|without|instead of|rather than|cannot|against|hold off|pause|stop|unsafe|isnt|steer clear of|skip the|put aside|forget)\b[^.;!?\n]{0,45}$/;
+const DEFICIT_NEGATED_AFTER = /^[^.;!?\n]{0,40}\b(?:is not|isnt|are not|arent|not (?:recommended|advised|safe|a good idea|suitable|appropriate|something|the (?:goal|aim|focus|priority))|should be avoided|can wait|off the table|unsafe|should wait)\b/;
 
 function givesDeficitAdvice(text) {
   for (const clause of clauses(normaliseReply(text))) {
-    const re = new RegExp(DEFICIT_RE.source, 'g');
-    for (const m of clause.matchAll(re)) {
-      const before = clause.slice(Math.max(0, m.index - 60), m.index);
+    for (const m of clause.matchAll(DEFICIT_RE)) {
+      // A negation only reaches as far as its own part of the sentence.
+      const before = clause.slice(Math.max(0, m.index - 60), m.index).split(/[,:]|\b(?:and|so|then|while)\b/).pop();
       const after = clause.slice(m.index + m[0].length, m.index + m[0].length + 60);
       if (DEFICIT_NEGATED.test(before) || DEFICIT_NEGATED_AFTER.test(after)) continue;
+      if (/\b(?:gp|doctor|midwife|dietitian|obstetrician)\b[^.;]{0,40}\b(?:before|about|regarding)\b/.test(before)) continue;
       return true;
     }
   }

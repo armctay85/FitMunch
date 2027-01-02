@@ -1366,8 +1366,11 @@ router.post('/user/goal-weight', authMiddleware, async (req, res) => {
       const height = h && h.rows && h.rows[0] ? Number(h.rows[0].height) : null;
       if (targetGuard.withholdsGoalWeight(height, current, v.value)) {
         await _pool.query(`UPDATE users SET settings = COALESCE(settings,'{}'::jsonb) - 'goalWeightKg' WHERE id=$1`, [req.user.userId]);
+        const targets = targetGuard.guardForGoalWeight(await getProfile(req.user.userId), current);
+        if (!targets) return res.json({ success: true, goalWeightKg: null, deficitWithheld: true, note: targetGuard.DROPPED_GOAL_NOTE });
+        await createOrUpdateProfile(req.user.userId, targets);
         const note = targetGuard.isLowBmi(height, current) ? targetGuard.LOW_BMI_NOTE : targetGuard.LOW_GOAL_NOTE;
-        return res.json({ success: true, goalWeightKg: null, deficitWithheld: true, note });
+        return res.json({ success: true, goalWeightKg: null, deficitWithheld: true, targets, note });
       }
     }
     if (v.value === null) {

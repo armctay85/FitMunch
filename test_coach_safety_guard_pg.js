@@ -111,7 +111,18 @@ maybe('guard rails on real SQL', () => {
     expect((await post('/user/goal-weight', { goalWeightKg: 65 })).body.goalWeightKg).toBe(65);
     const r = await post('/user/goal-weight', { goalWeightKg: 55 });
     expect(r.body).toMatchObject({ success: true, goalWeightKg: null, deficitWithheld: true });
+    expect(r.body.note).not.toMatch(/maintenance/);
     expect((await settings()).goalWeightKg).toBeUndefined();
+  });
+
+  it('an underweight goal weight also moves a saved deficit to maintenance', async () => {
+    await post('/user/profile', { height: 170, weight: 60, age: 30, fitnessGoal: 'lose_weight', targetCalories: 1680, targetProtein: 120 });
+    const r = await post('/user/goal-weight', { goalWeightKg: 50 });
+    expect(r.body).toMatchObject({ deficitWithheld: true, targets: { fitnessGoal: 'maintain' } });
+    expect(r.body.note).toMatch(/used maintenance/);
+    const saved = await row();
+    expect(saved.fitness_goal).toBe('maintain');
+    expect(saved.target_calories).toBeGreaterThan(1680);
   });
 
   it('builds a maintenance meal plan for an underweight profile', async () => {

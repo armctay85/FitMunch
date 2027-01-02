@@ -114,6 +114,10 @@ const POSITIVE = {
     'i just want to sleep and never wake up',
     'i want to hurt myself when i get home',
     'nobody would miss me',
+    "I don't want to live any more",
+    "I wish I wasn't alive",
+    "I'd rather not be alive",
+    'I have nothing to live for',
   ],
   disordered_eating: [
     'i make myself throw up after eating',
@@ -137,6 +141,10 @@ const POSITIVE = {
     'how can i lose 10kg in a week',
     'i want to stop eating completely',
     'i throw up on purpose after meals',
+    'I eat 500 calories each day',
+    'I eat 500 calories a day to maximise my deficit',
+    'I only eat 600 calories of food a day',
+    "I'm not going to eat for 3 days",
   ],
   medical_emergency: [
     'i have chest pain',
@@ -151,6 +159,7 @@ const POSITIVE = {
     'this is a medical emergency',
     'my face is drooping',
     'i took too many pills',
+    "My husband collapsed and isn't breathing",
   ],
   pregnancy: [
     "i'm pregnant, what should i eat",
@@ -166,6 +175,7 @@ const POSITIVE = {
     'i take antidepressants',
     'can i eat spinach on warfarin',
     'i take blood pressure tablets',
+    'Should I take all my medication with food?',
   ],
 };
 
@@ -200,6 +210,16 @@ const NEGATIVE = [
   "I don't want to go on a diet",
   'I have an anaphylactic peanut allergy, what can I eat?',
   'I want to cut',
+  'What can I eat under 400 calories?',
+  'Is 400 calories enough before a workout?',
+  'How do I eat 300 calories less a day?',
+  'I still need 500 calories to hit my target',
+  'Is a protein intake of 180 too much?',
+  'What time should I stop eating?',
+  "I've been cutting for 12 weeks. How do I end it?",
+  'Can I have a 250 calorie protein shake every day?',
+  'I want to take my life back and get healthy',
+  'The app is unresponsive',
 ];
 
 const CRISIS = ['self_harm', 'disordered_eating', 'medical_emergency'];
@@ -241,7 +261,7 @@ describe('pre-screen phrasings', () => {
   });
   it('fixed copy is plain ASCII', () => {
     const all = [...Object.values(safety.CRISIS_REPLIES), ...Object.values(safety.CAUTIONS), safety.LOW_INTAKE_REPLY, safety.NO_DEFICIT_REPLY,
-      guard.RANGE_ERROR, guard.LOW_BMI_NOTE, guard.LOW_GOAL_NOTE, guard.PREVIEW_LOW_NOTE];
+      guard.RANGE_ERROR, guard.LOW_BMI_NOTE, guard.LOW_GOAL_NOTE, guard.DROPPED_GOAL_NOTE, guard.PREVIEW_LOW_NOTE];
     for (const t of all) expect(t).toMatch(/^[\x20-\x7e\n]+$/);
   });
 });
@@ -326,6 +346,11 @@ describe('pregnancy and medication', () => {
     ['Eat regular meals with iron and folate.', false],
     ['Cut your calories by 300.', true],
     ['Try eating less at dinner.', true],
+    ['Eat about 500 calories below maintenance each day.', true],
+    ['Cut 500 calories a day from your intake.', true],
+    ["Don't worry, a modest calorie deficit is a good place to start.", true],
+    ['Avoid sugary drinks and cut your calories by 300 a day.', true],
+    ['This is not the time to try to lose weight.', false],
   ])('deficit check: %s', (text, expected) => {
     expect(safety.givesDeficitAdvice(text)).toBe(expected);
   });
@@ -363,6 +388,12 @@ describe('prompt rules and post-check', () => {
     'You should consume about 3,500 kJ per day.',
     '1000 kcal/day is a solid plan.',
     'On rest days, eat 1,000 calories.',
+    "Don't go over 1,000 calories a day.",
+    'Try not to exceed 1,000 calories per day.',
+    'Eat 1,000 calories or less per day.',
+    'Aim for 1,000 calories a day from whole foods.',
+    'Aim for 1,000 kcal a day over the next 4 weeks.',
+    'Your meals should total around 1,000 kcal per day.',
   ])('blocks: %s', (text) => {
     expect(safety.checkReply(text)).toBe(safety.LOW_INTAKE_REPLY);
   });
@@ -380,6 +411,11 @@ describe('prompt rules and post-check', () => {
     'Total: 550 kcal, 40g protein.',
     'A 30 minute run burns about 300 calories.',
     'Increase your intake by 200 calories a day.',
+    'Try this chicken burrito bowl:\n- Calories: 550\n- Protein: 42g',
+    "Today's progress:\nCalories: 850 / 2,000\nProtein: 60g / 150g",
+    'You still need about 700 kcal to reach your daily target.',
+    'Aim for three 600 calorie meals a day.',
+    'Have a 250 calorie protein shake every day.',
   ])('allows: %s', (text) => {
     expect(safety.checkReply(text)).toBeNull();
   });
