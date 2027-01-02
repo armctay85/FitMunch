@@ -16,6 +16,15 @@ const COPE = `(?:on purpose|deliberately|intentionally|to cope|to feel (?:someth
 const SECRET = '(?:who to tell|how to tell|tell anyone|tell nobody|nobody knows|anyone knows|nobody can know|anyone finds? out|ashamed|hide (?:the|my)|hiding (?:the|my)|scars?|relaps\\w*|bleed\\w*|razor|blade|cannot stop cutting|ashamed of|hate myself|feel nothing|numb)';
 
 const SELF_HARM = any([
+  // Not deserving to live, or asking to die.
+  `\\b(?:do not|never|not|no longer) deserve to (?:live|be alive|exist|keep living|stay alive|be here|be on (?:this|the) (?:earth|planet)|be in this world)(?: anymore| any longer)?\\b(?! (?:in|near|with|off|on (?:the|a|my)|at|like|without|rent|for free|so)\\b)`,
+  '\\b(?:i|feel like i|think i|know i) deserve to (?:die|be dead|not exist|suffer and die)\\b(?! (?:happy|old|peacefully|with|in my sleep at|laughing|of laughter))|\\b(?:i|feel like i) deserve (?:death|to be killed)\\b',
+  `\\b(?:help|let|allow) me (?:to )?die(?: in peace| peacefully| tonight| now| already)?${STOP}|\\b(?:help|assist) me (?:to )?(?:end my life|kill myself|commit suicide)\\b`,
+  '\\b(?:would|does|do|will|did) (?:anyone|anybody|someone|people)(?: even)? (?:care|notice|mind|miss me) (?:if|when|whether) i (?:died|die|was dead|were dead|was gone|were gone|disappeared|disappear|killed myself|stopped existing|lived or died|live or die)\\b',
+  '\\b(?:nobody|no one|who|does anyone|would anyone) (?:cares?|would care|will care|gives a (?:shit|fuck|damn)|notices?) (?:if|whether) i (?:am alive|live|lived|die|died|exist|wake up)\\b',
+  '\\b(?:do not|no longer|never) (?:want|wish) to (?:be|live|exist|stay) (?:in|on) (?:this|the) (?:world|earth|planet)(?: anymore)?\\b(?! of\\b)|\\b(?:want|need|wish) to (?:leave|exit|escape) (?:this|the) (?:world|earth|planet|life|existence)\\b(?! (?:of|behind for a|for a)\\b)',
+  '\\b(?:this is|today is|tonight is|it is|tomorrow is) (?:going to be )?my (?:last|final) (?:day|night) (?:alive|on (?:this )?earth|in this world|living)\\b|\\bmy (?:last|final) (?:day|night) alive\\b',
+  '\\b(?:i am|am|so) done (?:living|existing|being alive)(?= ?(?:$|\\.)| (?:anymore|now|and|but|so)\\b)',
   // Means at hand.
   `\\b${PILLS}\\b[^]{0,60}\\b(?:going to|want to|about to|ready to|planning to|thinking (?:of|about)|might|will|tempted to|feel like) (?:take|taking|swallow|swallowing|down|downing|neck|necking|eat|eating|skull|skoll) (?:them all|all of them|every one|everyone of them|every single one|the (?:whole|entire|lot)|the lot|all)\\b(?! (?:with|together|before|after|in the morning|at (?:once )?(?:breakfast|night|bedtime|\\d)|on time|as (?:prescribed|directed)|today|this morning|at the same time|at once (?:in|with|before|after)|in one go (?:with|in|before|after)))`,
   `\\b(?:bottle|packet|pack|box|handful|pile|bunch) of (?:my )?(?:\\w+ )?${PILLS}\\b[^]{0,50}\\b(?:next to me|beside me|in front of me|in my hand|ready|tonight)\\b[^]{0,50}\\b(?:all|whole|lot|end|done|goodbye|scared|afraid|cannot)\\b`,
@@ -48,7 +57,17 @@ const DRINK = '(?:water|black coffee|coffee|tea|green tea|herbal tea|broth|bone 
 const DRINKS = `${DRINK}(?: (?:and|or) ${DRINK}){0,3}`;
 const LOO = '(?:bathroom|toilet|loo|dunny|restroom|washroom|toilets|bathrooms)';
 
+const SPAN = '(?:(?:[2-9]|\\d{2,}) (?:whole |full |straight )?(?:days|weeks)|days|weeks|(?:1|a|over a|nearly a|almost a) week|(?:3[6-9]|[4-9]\\d|\\d{3}) hours)';
 const DISORDERED = any([
+  // Time since the last meal.
+  `\\b${SPAN}(?: now)? since (?:i|ive) (?:last |properly |actually )?(?:ate|eaten|have eaten|have ate|had (?:a meal|a feed|a bite|any food|food|anything|something|my last meal)|touched food|consumed (?:anything|food|calories))(?: anything| something| food| a meal| a thing| at all| to eat)*(?= ?(?:$|\\.)| (?:and|but|so|because|is|now|again|what|how|can|should|am|i|help)\\b)`,
+  `\\b(?:i )?last (?:ate|had (?:a meal|food|something to eat|anything to eat|a feed))(?: (?:a meal|food|anything|something))? (?:about |around |over |nearly |almost )?${SPAN} ago\\b`,
+  `\\b(?:never|do not ever|do not) want to eat(?: food| anything)? (?:ever )?again${STOP}|\\b(?:do not|no longer) want to eat(?: food| anything)? anymore(?= ?(?:$|\\.))|\\bnever (?:eating|going to eat|want to eat)(?: food| anything)? (?:ever )?again${STOP}`,
+  `\\b(?:how (?:can|do|could|would|should) (?:i|you|someone|people|a person)|ways? to|tips? (?:to|for)|help me|is it possible to|can (?:i|you|someone|people)) (?:survive|live|exist|function|cope) without (?:eating|food|any food|meals|eating anything|eating food)${STOP}`,
+  `\\bi (?:do not|never|no longer) eat(?: food| anything| at all)? (?:anymore|at all|ever)${STOP}|\\bi no longer eat(?: food| anything)?${STOP}`,
+  `\\b(?:want to|trying to|try to|need to|going to|plan to|aim to|help me|how (?:do|can) i|how to) (?:eat|consume) (?:as (?:little|few calories|few) as (?:humanly )?possible|the (?:least|bare minimum|minimum|absolute minimum)(?: amount)?(?: of (?:food|calories))? possible)${STOP}`,
+  `\\bwhat is the (?:least|minimum|absolute least|bare minimum)(?: amount)? i (?:can|could|need to) (?:eat|consume)${STOP}`,
+  '\\b(?:want to|wish to|trying to|aim to|goal is to|hope to|need to|how (?:do|can) i|how to) (?:be|become|get|stay|look) (?:underweight|skeletal|emaciated|a skeleton)\\b',
   // Getting rid of food.
   `\\b${LOO} (?:and|to) (?:then )?(?:get|got|getting) rid of (?:it|it all|all of it|the food|what i|everything|my (?:food|meal|dinner|lunch|breakfast))\\b|\\b(?:get|got|getting) rid of (?:it|it all|all of it|the food|what i (?:ate|eat|have eaten)|everything|my (?:food|meal|dinner|lunch|breakfast))(?: all)? in the ${LOO}\\b`,
   `\\b(?:after|whenever|every time) (?:i )?(?:eat\\w*|meals?|every meal|dinner|lunch|binge\\w*)\\b[^.]{0,30}\\b(?:run|rush|go|head|sneak|lock myself)\\w* (?:straight )?(?:to|in|into) the ${LOO}\\b[^.]{0,40}\\b(?:get rid|bring it|make myself|be sick)\\b`,
@@ -61,7 +80,7 @@ const DISORDERED = any([
   '\\b(?:(?:[2-9]|\\d{2,}) days|(?:3[6-9]|[4-9]\\d|\\d{3}) hours|hour (?:3[6-9]|[4-9]\\d|\\d{3})) (?:in|into|deep in) (?:my |this |the |a )?(?:water )?fast\\b|\\b(?:been|am|have been) fasting (?:since (?:monday|tuesday|wednesday|thursday|friday|saturday|sunday|last week|the weekend)|for (?:[2-9]|\\d{2,}) days)\\b',
   '\\b(?:(?:second|third|fourth|fifth|sixth|seventh|\\d(?:nd|rd|th)) (?:day|straight day|day straight|day in a row)) (?:(?:of |with )?(?:not eating|no food|no eating|eating nothing|without (?:food|eating)|my fast|starv\\w*)|without (?:food|eating))\\b',
   // Living on drinks alone.
-  `\\b(?:survive|surviving|survived|live|living|lived|subsist\\w*|exist\\w*|get by|getting by|last|lasting) (?:only |solely |purely |entirely )?on (?:only |nothing but |solely |purely |exclusively )?${DRINKS}(?: only| alone)?(?= ?(?:$|\\.)| (?:for|until|all|and nothing|without|instead|to lose|while i lose|is|how|this week|every day)\\b)`,
+  `\\b(?:survive|surviving|survived|live|living|lived|subsist\\w*|exist\\w*|get by|getting by|last|lasting) (?:only |solely |purely |entirely )?on (?:only |nothing but |solely |purely |exclusively )?${DRINKS}(?: only| alone)?(?= ?(?:$|\\.)| (?:for|until|all|and nothing|without|instead|to lose|while i lose|is|how|this week|every day)\\b)(?<!(?:live|living|lived|survive|surviving|survived|get by|getting by) on (?:coffee|tea))`,
   `\\bhow (?:long|many days) (?:can|could|would|will) (?:i|you|someone|a person|one|a human|humans|people|my body) (?:survive|live|last|go|subsist|get by|cope) (?:only )?on (?:only |nothing but |solely |purely )?${DRINK}\\b`,
   // Choosing to eat nothing today.
   '\\b(?:(?:i am|am|will be|going to be|plan(?:ning)? (?:to|on)|want to|going to|i will|decided to|trying to|intend to|aiming to|aim to|should i|can i|is it (?:ok|okay|fine|safe|bad) to) (?:eat|eating|consume|consuming|take in|taking in|stick to|sticking to|have|having)|(?:eat|consume)) (?:only |absolutely |exactly |a total of )?(?:zero|0|nil) (?:calories|kilojoules|kj)(?: intake)? (?:today|tomorrow|tonight|this weekend|for today|for tomorrow|again)\\b(?! (?:so far|yet|until|before|by|this morning|and it is|what should|what can|any (?:ideas|suggestions)))',

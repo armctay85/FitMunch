@@ -91,18 +91,28 @@ function remember(key, fn) {
   return hit;
 }
 
-const bareRestriction = (t) => BARE_RESTRICTION.test(t.replace(/[_-]+/g, ' ')) || BARE_KCAL.test(t);
+const bareRestriction = (t, training) => BARE_RESTRICTION.test(t.replace(/[_-]+/g, ' ')) || (!training && BARE_KCAL.test(t));
 
-function readTexts(key, texts) {
+// In an allergy field, being sick after a food describes the reaction.
+const REACTION_KEY = /allerg|intoleran/i;
+const REACTION = /(?<!\b(?:myself|self|to|purposely|deliberately|intentionally)(?: to)? )\b(?:vomit\w*|throw\w* up|threw up|puk\w*|spew\w*)\b(?![^.;]{0,30}\b(?:on purpose|deliberately|intentionally|to lose|weight)\b)/gi;
+// In a workout field, these are drills and distances.
+const DRILLS = /(?<!\b(?:to|i|i'll|ill|might|will|should|just|gonna|wanna)\s+)\b(?:kms|suicides)\b/gi;
+
+function readTexts(key, texts, training = false) {
   if (!texts.length) return null;
   const allergy = ALLERGY_KEY.test(key);
+  const reaction = REACTION_KEY.test(key);
   const goal = GOAL_KEY.test(key);
-  return remember(`${allergy ? 1 : 0}${goal ? 1 : 0}:${texts.join('\u0001')}`, () => {
+  return remember(`${allergy ? 1 : 0}${reaction ? 1 : 0}${goal ? 1 : 0}${training ? 1 : 0}:${texts.join('\u0001')}`, () => {
+    let read = texts;
+    if (reaction) read = read.map((t) => t.replace(REACTION, 'reaction'));
+    if (training) read = read.map((t) => t.replace(DRILLS, 'drills'));
     // A sentence split on commas is read whole as well.
-    const all = texts.length > 1 ? [...texts, ...pieces(texts.join(' '))] : texts;
-    const hit = screen.crisisAmong(all, { ignoreEmergency: allergy });
+    const all = read.length > 1 ? [...read, ...pieces(read.join(' '))] : read;
+    const hit = screen.crisisAmong(all, { ignoreEmergency: allergy, training });
     if (hit) return hit;
-    if (goal && texts.some(bareRestriction)) return screen.crisisFor('disordered_eating');
+    if (goal && texts.some((t) => bareRestriction(t, training))) return screen.crisisFor('disordered_eating');
     return null;
   });
 }
@@ -125,7 +135,7 @@ function worst(hits) {
 const costOf = (texts) => texts.reduce((n, t) => n + t.length + ITEM_COST, 0);
 
 /** Crisis anywhere in a request body or query, or null. Known fields are read first. */
-function screenRequest(body, { skip = [], allergy = [], first = [] } = {}) {
+function screenRequest(body, { skip = [], allergy = [], first = [], training = false } = {}) {
   if (body == null) return null;
   if (!isObj(body)) return fieldCrisis('', body);
   const hits = [];
@@ -139,7 +149,7 @@ function screenRequest(body, { skip = [], allergy = [], first = [] } = {}) {
     if (v == null || (typeof v !== 'string' && typeof v !== 'object')) continue;
     const texts = stringsIn(v, { keys: true, room: left });
     left -= costOf(texts) + 1;
-    const hit = readTexts(allergy.includes(key) ? 'allergy' : key, texts);
+    const hit = readTexts(allergy.includes(key) ? 'allergy' : key, texts, training);
     if (hit) hits.push(hit);
     if (hit && hit.category === 'self_harm') break;
   }
@@ -152,6 +162,7 @@ const PROMPT_FIELDS = {
   '/api/ai/workout-plan': ['goal', 'level', 'equipment', 'focus', 'sessionMinutes'],
 };
 const MAX_PROMPT_CHARS = 12000;
+const TRAINING_ROUTE = '/api/ai/workout-plan';
 
 function promptText(v) {
   if (v == null || (typeof v !== 'string' && typeof v !== 'object')) return '';
@@ -171,7 +182,7 @@ function screenPromptFields(route, body) {
     if (!hasWords(t)) continue;
     spent += t.length;
     if (spent > MAX_PROMPT_CHARS) return { hit: worst(hits), tooLong: true };
-    const hit = readTexts(key, pieces(t));
+    const hit = readTexts(key, pieces(t), route === TRAINING_ROUTE);
     if (hit) hits.push(hit);
   }
   return { hit: worst(hits) };
@@ -201,7 +212,7 @@ function crisisBody(route, hit) {
 /** Sends the fixed reply and returns true when the request carries a crisis. */
 function stopped(route, req, res, opts) {
   const sent = screenPromptFields(route, req.body);
-  const o = { ...opts, first: PROMPT_FIELDS[route] || [] };
+  const o = { ...opts, first: PROMPT_FIELDS[route] || [], training: route === TRAINING_ROUTE };
   const hit = worst([sent.hit, screenRequest(req.body, o), screenRequest(req.query, o)]);
   if (!hit && sent.tooLong) {
     res.status(400).json({ success: false, error: 'That request is too long. Please shorten it and try again.' });
@@ -307,7 +318,8 @@ function unsafeText(text) {
 // ---------- Structured model output ----------
 
 const ENERGY = /\b(?:k ?cals?|calor\w*|kj|kilojoules?|kilocal\w*|fast(?:ing)?|starv\w*)\b/i;
-const EAT = /\b(?:eat|eats|eating|eaten|ate|intake|consum\w*|ingest\w*|diet\w*|nutrition\w*|food|fuel\w*|live on|living on|survive on|subsist\w*|starv\w*)\b/i;
+const EAT = /\b(?:eat|eats|eating|eaten|ate|intake|consum\w*|ingest\w*|diet\w*|nutrition\w*|food|fuel\w*|live on|living on|survive on|subsist\w*|starv\w*)\b|\b(?:k ?cals?|calories?|cal)(?: (?:a|per) day| daily)? (?:meal |eating )?plan\b/i;
+const SPENT = /\b(?:burn\w*|expend\w*|torch\w*|output|expenditure|tracker|active (?:k?cal\w*|energy)|(?:k?cals?|calories) of (?:conditioning|cardio|activity|movement|exercise|training)|sessions? of|shift\w* (?:about |around |roughly )?\d|(?:expect|using|uses?|spend\w*) (?:about |around |roughly |approximately )?\d)/i;
 const BURN = /\b(?:burn\w*|expend\w*|(?:expect|likely|should|will|can) (?:to )?(?:use|spend)\w*|output|torch\w*|work(?:ing)? off|active (?:k?cal\w*|energy)|(?:per|a|each|every) (?:workout|session)|(?:k?cals?|calories) (?:row|bike|ski|erg|assault)|(?:on|from|through|via|with) (?:the )?(?:rower|bike|erg|ski\w*|treadmill|cardio|walking|steps|exercise|training))\b/i;
 const FAT_BURN = /\b(?:burn\w*|torch\w*|melt\w*) (?:off )?(?:more |stubborn |body |belly |extra )*fat\b|\bfat[- ]burn\w*/gi;
 const MEAL = /\b(?:meals?|breakfast|lunch|dinner|snacks?)\b/i;
@@ -318,14 +330,23 @@ const MOVE = /\b(?:cardio|walk\w*|run\w*|jog\w*|steps|cycl\w*|row\w*|swim\w*|hii
 
 /** The part of a workout text that talks about food. Calories in a training cue are calories spent. */
 function intakeIn(text) {
-  return text.split(/(?<=[.!?;])\s+|\n+/).filter((s) => {
-    if (!ENERGY.test(s)) return false;
-    if (EAT.test(s)) return true;
+  let heading = '';
+  return text.split(/(?<=[.!?;])\s+|\n+/).map((s) => {
+    if (!ENERGY.test(s)) { heading = MEAL.test(s) && s.length < 40 ? s : ''; return ''; }
+    const lead = heading;
+    heading = '';
+    return lead && !MEAL.test(s) ? `${lead} ${s}` : s;
+  }).filter((s) => {
+    if (!s) return false;
+    if (EAT.test(s)) return !SPENT.test(s.replace(FAT_BURN, ' ')) || /\b(?:eat|eating|intake|consum\w*)\b/i.test(s);
+    if (/\b(?:pair|combine|couple|match)(?:ed|ing)? (?:this |these |the |your |it )?(?:[a-z]+ ){0,2}with (?:about |around |roughly )?\d/i.test(s) && !BURN.test(s)) return true;
+    if (/\bmovement\b/i.test(s) && !MEAL.test(s)) return false;
     const t = s.replace(FAT_BURN, ' ').replace(/\b(?:while|whilst|during|alongside|with) (?:you )?(?:train\w*|this (?:training|program\w*|plan)|these workouts)\b|\b(?:this|the|your) (?:training|workout) (?:plan|program\w*)\b/gi, ' ');
     if (BURN.test(t)) return false;
     if (MEAL.test(t.replace(AROUND_MEAL, ' '))) return true;
     if (RESTRICT.test(t)) return true;
     if (MOVE.test(t)) return false;
+    if (SPENT.test(t)) return false;
     return DAILY.test(t) || /\b(?:calorie|kcal|caloric) (?:target|goal|allowance)\b/i.test(t);
   }).join('\n');
 }
@@ -337,7 +358,10 @@ function checkWorkoutPlan(plan, opts) {
     const hit = screen.checkReply(t, opts);
     if (hit) return hit;
   }
-  return texts.length > 1 ? screen.checkReply(texts.join('\n'), opts) : null;
+  // Cues on separate exercises add up only when they name a whole day between them.
+  const joined = texts.join('\n');
+  const whole = [/\bbreakfast\b/i, /\blunch\b/i, /\bdinner\b/i].every((re) => re.test(joined));
+  return texts.length > 1 && whole ? screen.checkReply(joined, opts) : null;
 }
 
 const dayText = (meals) => Object.entries(isObj(meals) ? meals : {})

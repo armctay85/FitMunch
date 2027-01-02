@@ -5786,7 +5786,7 @@ async function saveGoals() {
  document.getElementById('goal-calories').value = asked.calories;
  document.getElementById('goal-protein').value = asked.protein;
  }
- if (guardEl) { guardEl.textContent = saved.note; guardEl.style.color = ''; guardEl.style.display = ''; return; }
+ if (guardEl) { guardEl.textContent = saved.code === 'body_needed' ? saved.note + ' Fill them in above and save again to use these targets.' : saved.note; guardEl.style.color = ''; guardEl.style.display = ''; return; }
  toast(saved.note, 'warn');
  }
  closeModal('modal-goals');

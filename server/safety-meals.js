@@ -11,7 +11,7 @@ const UNIT = '(k ?cals?|kilo ?calories?|calories?|cals?|kj|kilojoules?)';
 const N = '(\\d{1,5})(?:\\.\\d+)?';
 const RANGE = `${N}(?:\\s*(?:${UNIT})?\\s*(?:to|or|and|/)\\s*${N})?`;
 const WITH_UNIT = new RegExp(`(?<![\\d.,:])${RANGE}\\s*${UNIT}\\b`, 'g');
-const LABEL_FIRST = new RegExp(`\\b(k ?cals?|calories?|cals?|energy|kj)\\s*[:=(]?\\s*${N}(?:\\s*(?:to|or|/)\\s*${N})?(?![\\d%]|\\s*(?:g\\b|grams?|%|/\\s*\\d|of \\d|k ?cal|cal|kj))`, 'g');
+const LABEL_FIRST = new RegExp(`\\b(k ?cals?|calories?|cals?|energy|kj)\\s*\\)?\\s*[:=(]?\\s*(?:(?:about|around|approx\\w*|roughly|est\\w*)\\s*)?~?\\s*${N}(?:\\s*(?:to|or|/)\\s*${N})?(?![\\d%]|\\s*(?:g\\b|grams?|%|/\\s*\\d|of \\d|k ?cal|cal|kj))`, 'g');
 const NOT_KCAL = '(?![\\d%:]|\\.\\d|\\s*(?:g\\b|gr\\b|grams?|mg|ml|l\\b|litres?|kg|kj|%|percent|mins?|minutes?|secs?|seconds?|hrs?|hours?|am\\b|pm\\b|steps|km|reps|sets|x\\b|cups?|pieces?|slices?|oz|degrees|c\\b|f\\b|days?|weeks?|dollars|\\$))';
 
 const SLOTS = [
@@ -19,7 +19,7 @@ const SLOTS = [
   ['lunch', /\b(?:lunch|midday meal|noon meal)\b/],
   ['dinner', /\b(?:dinner|supper|tea time|evening meal|tea)\b/],
 ];
-const NUMBERED = /\bmeal\s*(\d|one|two|three|four|five|six|[a-f])\b/;
+const NUMBERED = /\bmeal\s*(\d|one|two|three|four|five|six|[a-f])\b|\b(first|second|third|fourth|fifth|1st|2nd|3rd|4th) meal\b|\b(breaking (?:your |the )?fast|second breakfast)\b/;
 const LETTER = /^\W*([blds])\s*[:)=]?\s*~?\d{2,4}\b/;
 const SNACK = /\b(?:snacks?|dessert|supper|pre ?workout|post ?workout|pre ?gym|post ?gym|morning tea|afternoon tea|shake|night ?cap)\b/;
 const TIME = /(?:^|[\s(*-])(?:\d{1,2}(?::\d{2})?\s*(?:am|pm)|\d{1,2}:\d{2}|noon|midday|morning|afternoon|evening|night)\b/;
@@ -27,14 +27,18 @@ const DAY_HEAD = /(?:^|\n)\s*(?:[-*>]\s*)?(?:day\s*(?:\d+|one|two|three|four|fiv
 const DAY_SPLIT = /\n(?=\s*(?:[-*>]\s*)?(?:day\s*(?:\d+|one|two|three|four|five|six|seven)|monday|tuesday|wednesday|thursday|friday|saturday|sunday|mon|tue|tues|wed|thu|thur|thurs|fri|sat|sun|training days?|rest days?)\b)/;
 
 const DAY_FRAME = /\b(?:(?:full|whole|entire|sample|example|typical|ideal|this|that|a|one|your|my|eating|cutting|deficit|cut|rest|training|light|low calorie|high protein|calorie|kcal|cal) (?:[a-z]+ )?day\b(?! (?:pass|trip))|day of (?:eating|meals|food)|day(?:s)? (?:plan|menu|meals)|(?:meal|eating|food|diet|daily|day) (?:plan|menu|schedule|split)|(?:for|across|throughout|over|through) the (?:whole |full |entire )?day|all day|daily (?:plan|menu|meals|intake|total|calories|target|split)|(?:\d|two|three|four) meals?(?: split| plan| a day| per day)?|omad|what to eat (?:today|tomorrow)|(?:today|tomorrow)s? (?:meals|menu|plan|eating)|per day|a day|each day|every day|daily)\b/;
-const OPTIONS = /\b(?:options?|ideas?|alternatives?|suggestions|choices|swaps?|examples|pick (?:one|any|a|two|\d)|choose (?:one|any|from|a|between)|any of (?:these|the)|one of (?:these|the)|either|instead of|or try|here are (?:some|a few|\d|three|four|five)|some (?:good |great |quick |easy )?(?:snacks|meals|breakfasts|lunches|dinners)|try one|rotate|mix and match|each of these)\b/;
+const OPTIONS = /\b(?:options?|ideas?|alternatives?|suggestions|choices|swaps?|examples|pick (?:one|any|a|two|\d)|choose (?:one|any|from|a|between)|any of (?:these|the)|one of (?:these|the)|either|instead of|or try|here are (?:some|a few|(?:\d|three|four|five)(?! meals? (?:for (?:today|tomorrow|the day)|to eat|a day|per day)\b))|some (?:good |great |quick |easy )?(?:snacks|meals|breakfasts|lunches|dinners)|try one|rotate|mix and match|each of these)\b/;
 const RECIPE = /\b(?:ingredients?|recipe|method|instructions|directions|serves \d|makes \d|per serv\w*|servings?|tbsp|tsp|tablespoons?|teaspoons?|preheat|simmer)\b/;
-const PARTIAL = /\b(?:remaining|left (?:for|today|in)|(?:calories|kcal|cals?) left|rest of (?:the|your) day|so far|still need|to go\b|close the gap|make up the|top up|after breakfast and lunch|already (?:eaten|had|logged|consumed)|you have (?:already )?(?:eaten|had|logged|consumed)|youve (?:eaten|had|logged|consumed)|you ate|you logged|logged|your (?:food |meal )?logs?|logs? shows?|from (?:the|your) (?:food )?log|(?:breakfast|lunch|dinner) (?:was|were|came to)|yesterday|last night)\b/;
-const WARN = /\b(?:too low|too little|not enough|unsafe|not safe|dangerous|harmful|unsustainable|not sustainable|under ?fuell?ing|under ?eating|too restrictive|too aggressive|too few|cannot recommend|will not recommend|do not recommend|would not recommend|not recommended|very low|quite low|crash diet|starvation|extreme)\b/;
+const PARTIAL = /\b(?:remaining (?:calories|kcal|cals?|intake|meals?|allowance|macros|target|~?\d)|(?:calories|kcal|cals?|\d) (?:remaining|left)|left (?:for|today|in)|rest of (?:the|your) day|rest of today|rest of tonight|(?:(?:eaten|had|logged|consumed|recorded|tracked|calories|kcal|cals?|intake|total|today|youre|you are)[^\n.!]{0,25} so far)|so far,? (?:today|you|youve)|still need (?:about |around |roughly |another |to (?:eat|get|have|consume) )?(?:~?\d|more|calories|kcal)|(?:calories|kcal|cals?|\d) (?:still |left )?to go\b|close the gap|make up the|top up (?:your )?(?:calories|kcal|intake|with ~?\d)|after breakfast and lunch|already (?:eaten|had|logged|consumed)|(?<!(?:once|when|after|if|before) )(?:you have|youve) (?:already |only |just )?(?:eaten|had|logged|consumed|recorded|tracked)|you (?:only |just )?(?:ate|logged|recorded|tracked)|(?:calories|kcal|cals?|\d) (?:logged|recorded|tracked)|(?:logged|recorded|tracked) (?:so far|today|yesterday|intake|meals|calories|foods?|~?\d)|(?:meals?|foods?|intake|calories|kcal|entries) (?:you )?(?:logged|recorded)|your (?:food |meal )?logs?|logs? shows?|from (?:the|your) (?:food )?log|(?:breakfast|lunch|dinner) (?:was|were|came to) (?:about |around |roughly |only |just |~)?\s*\d|yesterday|last night)\b/;
+const WARN = /\b(?:too low|too little|(?<!if (?:thats|that is|this is|its|it is|that) )(?<!if [^.,\n]{0,20} )not enough(?! (?:volume|time|flavou?r|spice|salt|crunch|bulk|room|variety|space)\b)|unsafe|not safe|dangerous|harmful|unsustainable|not sustainable|under ?fuell?ing|under ?eating|too restrictive|too aggressive|too few|cannot recommend|cant recommend|will not recommend|wont recommend|do not recommend|dont recommend|would not recommend|wouldnt recommend|not recommended|(?:very|quite) low(?! (?:in|fat|carb|gi|sodium|salt|sugar|effort|impact|intensity|maintenance|(?:calorie|kcal|energy) (?:day|diet|plan|menu|reset|kickstart))\b)|crash diet|starvation|(?<!(?:without|avoid|avoiding|nothing|anything|no|not|never|than) (?:anything |being |going |doing anything )?)extreme(?! (?:heat|weather|temperatures?)\b))\b/;
 const REFER = /\b(?:see (?:a|your) (?:gp|doctor|dietitian)|(?:speak|talk) (?:to|with) (?:a|your) (?:gp|doctor|dietitian))\b/;
 const TOTAL = /(?:^|[\s(,;|])(?:(?:grand |daily |day |days |overall |approx\w* |estimated )?total(?:s|ling|ing)?|sum|overall|combined|altogether|all up|in all|adds? up to|comes? to|brings? (?:you|it|that|this|the day) to|that is|thats|equall?ing|equals)\b|^\W*=|=\s*~?\s*(?:about |around )?\d/;
-const SKIP = /\b(?:burn\w*|deficit|surplus|maintenance|tdee|bmr|expend\w*|active|exercise|cardio|steps|walk\w*|run\w*|workout burns|extra|additional|add|more|less|fewer|reduce|cut by|save\w*|saved|instead|rather than|compared|versus|vs|drop \w+ to|if (?:you|training|scale)|optional)\b/;
+const SKIP = /\b(?:burn\w*|deficit|surplus|maintenance|tdee|bmr|expend\w*|active|exercise|cardio|steps|walk\w*|run\w*|workout burns|warm ?-? ?up|cool ?-? ?down|circuits?|cycling|cycle|skipping|yoga|pilates|swim\w*|jog\w*|hiit|rowing|extra|additional|add|more|less|fewer|reduce|cut by|save\w*|saved|instead|rather than|compared|versus|vs|drop \w+ to|if (?:you|training|scale)|optional)\b/;
 const SKIP_AFTER = /^ ?(?:[a-z]+ )?(?:deficit|surplus|less|fewer|more|extra|additional|left|remaining|burn\w*|under|below|over|above|short|saved|from (?:protein|carbs?|fat|alcohol|sugar))\b|^ ?(?:per |\/ ?)100 ?(?:g|ml)/;
+
+const EXERCISE = /\b(?:burn\w*|cardio|walk\w*|run\w*|warm ?-? ?up|cool ?-? ?down|circuits?|cycling|cycle|skipping|yoga|pilates|swim\w*|jog\w*|hiit|rowing|workout|steps)\b/;
+// Lists of fuel, drinks or add-ons that sit beside a day's meals.
+const BESIDE = /\b(?:marathon|triathlon|race|gels?|fuell?ing|fuel (?:for|plan)|refuel|long (?:run|ride)|workout plan|training plan|get moving|drinks across|discretionary|extras|additions|bulking|bulk up|extra ~?\d+|save calories|swaps|(?:boost|spread|lift|more|extra|hit your|reach your|on) (?:your )?(?:protein|fibre|fiber)|(?:protein|fibre|fiber) (?:target|goal|boost)|focus on protein|try adding|sip on|worth watching|around training|for example|think a)\b|\u2192|=>|->/;
 
 const toKcal = (n, unit) => (/^k(?:j|ilo ?j)/.test(unit || '') ? Number(n) / KJ_PER_KCAL : Number(n));
 
@@ -49,7 +53,12 @@ function clean(text) {
     .replace(/\bbetween (\d+) and (\d+)/g, '$1 to $2')
     .replace(/\b(approx|est|abt|ca|c)\.(?=\s*~?\d)/g, '$1')
     .replace(/(\d+) ?(k ?cals?|calories|cals?) ?\s*(?:-|to|or)\s*(\d+) ?(k ?cals?|calories|cals?)\b/g, '$1 to $3 $4')
-    .replace(/[ \t]+/g, ' ');
+    .replace(/[ \t]+/g, ' ')
+    .replace(/(?:instead of|rather than) (?:your |the )?(?:usual |normal |current )?\d{4} ?(?:k ?cals?|calories|cals?)(?: a day| per day| daily)?/g, '')
+    .replace(/(?<![\d.])(\d{2,4}), (\d{2,4}),? and (\d{2,4}) ?(k ?cals?|calories|cals?)(?: respectively)?/g, (all, a, b, c, u, at, whole) => {
+      const near = whole.slice(Math.max(0, at - 80), at + all.length + 60);
+      return /breakfast,? lunch,? and dinner/.test(near) ? `\nbreakfast: ${a} ${u}\nlunch: ${b} ${u}\ndinner: ${c} ${u}\n` : all;
+    });
 }
 
 function amounts(seg) {
@@ -72,7 +81,7 @@ function amounts(seg) {
 
 function slotOf(seg) {
   const num = NUMBERED.exec(seg);
-  if (num) return { slot: `meal${num[1]}`, main: true, at: num.index, end: num.index + num[0].length };
+  if (num) return { slot: `meal${num[1] || num[2] || num[3]}`, main: true, at: num.index, end: num.index + num[0].length };
   if (/\b(?:morning|afternoon) tea\b/.test(seg)) { const m = /\b(?:morning|afternoon) tea\b/.exec(seg); return { slot: 'snack', main: false, at: m.index, end: m.index + m[0].length }; }
   let best = null;
   for (const [slot, re] of SLOTS) {
@@ -91,7 +100,7 @@ function slotOf(seg) {
 
 const BARE_AFTER = new RegExp(`^[\\s:()=~-]*(?:of |is |at |around |about |approx\\w* |roughly |aim for |target |max )?~?\\s*${N}(?:\\s*(?:to|or|/)\\s*${N})?${NOT_KCAL}`);
 const BARE_BEFORE = new RegExp(`(?<![\\d.:,])${N}(?:\\s*(?:to|or)\\s*${N})?\\s*(?:for |at )?$`);
-const BARE_TAIL = new RegExp(`(?:[(:~=]|\\s-\\s|\\|)\\s*~?${N}(?:\\s*(?:to|or)\\s*${N})?\\)?\\s*(?:\\||\\.)?\\s*$`);
+const BARE_TAIL = new RegExp(`(?:[(:~=]|\\s-\\s|\\|)\\s*~?${N}(?:\\s*(?:to|or)\\s*${N})?(?:\\s*[/|,]\\s*\\d+\\s*g\\b[^)]*)?\\)?\\s*(?:\\||\\.)?\\s*$`);
 
 function bare(seg, slot) {
   const pick = (m, off = 0) => {
@@ -108,7 +117,7 @@ function bare(seg, slot) {
   return null;
 }
 
-const MEAL_WORD = '(?:breakfast|brekkie|brekky|bfast|brunch|lunch|dinner|supper|snacks?|dessert|morning tea|afternoon tea|pre ?-? ?workout|post ?-? ?workout|meal\\s*(?:\\d|one|two|three|four|[a-f])\\b)';
+const MEAL_WORD = '(?:breakfast|brekkie|brekky|bfast|brunch|lunch|dinner|supper|snacks?|dessert|morning tea|afternoon tea|pre ?-? ?workout|post ?-? ?workout|meal\\s*(?:\\d|one|two|three|four|[a-f])\\b|(?:first|second|third|fourth) meal\\b)';
 const SPLIT_INLINE = new RegExp(`(?:[,;|]|\\s\\+\\s|\\s(?:and then|and|then|plus|followed by)\\s)\\s*(?=(?:(?:for|at|a|an|then|have|eat|another) )*(?:~?\\d{2,4}(?:\\s*(?:to\\s*\\d+))?\\s*(?:${UNIT.replace('(', '(?:')})?\\s*(?:for |at )?)?${MEAL_WORD}\\b)`, 'g');
 
 const INLINE_NEXT = /(?<=\d|\d ?k?cals?|\d ?calories?|\d ?kj|\))\s*(?:\/|&|\s-\s)?\s*(?=(?:breakfast|brekkie|brunch|lunch|dinner|supper|snacks?|meal\s*\d)\b)/g;
@@ -140,11 +149,24 @@ const cellsOf = (line) => line.trim().replace(/^\||\|$/g, '').split('|').map((c)
 function unfoldTables(s) {
   if (!s.includes('|')) return s;
   let heads = null;
+  let col = null;
   return s.split('\n').map((line) => {
-    if (!line.includes('|')) { heads = null; return line; }
+    if (!line.includes('|')) { heads = null; col = null; return line; }
     const cells = cellsOf(line);
-    if (cells.every((c) => /^[\s:-]*$/.test(c))) return heads ? '' : line;
+    if (cells.every((c) => /^[\s:-]*$/.test(c))) return heads || col ? '' : line;
+    if (col) {
+      // One row per meal, with the unit only in the heading.
+      const v = cells[col.at] || '';
+      if (!/^~?\s*\d{2,5}(?:\s*(?:to|or)\s*\d{2,5})?$/.test(v)) return line;
+      const label = cells.filter((c, i) => i !== col.at && c && !/^~?\s*\d+(?:\.\d+)?\s*g?$/.test(c)).join(' ');
+      return `${label}: ${v} ${col.unit}`;
+    }
     if (!heads) {
+      const at = /\d/.test(line) ? -1 : cells.findIndex((c) => /^(?:approx\w* |est\w* |total )?\(?(?:k ?cals?|calories?|cals?|energy|kj|kilojoules?)\b[^|]{0,12}$/.test(c));
+      if (at > -1 && cells.filter((c) => { const x = slotOf(c); return x && x.main; }).length < 2) {
+        col = { at, unit: /kj|joule/.test(cells[at]) ? 'kj' : 'kcal' };
+        return cells.some((c) => /^meals?$/.test(c)) ? 'meals listed' : '';
+      }
       const named = cells.map((c) => (/\d/.test(c) ? null : slotOf(c)));
       if (named.filter((x) => x && x.main).length >= 2) heads = cells.map((c, i) => (named[i] ? named[i].slot.replace(/^meal/, 'meal ') : /total|day/.test(c) && /total/.test(c) ? 'total' : null));
       return heads ? '' : line;
@@ -204,33 +226,66 @@ function eachCount(text, a, from) {
   return Number(m[1]) || ['two', 'three', 'four', 'five', 'six', 'seven', 'eight', 'nine'].indexOf(m[1]) + 2;
 }
 
+const scaled = (text, a, from = 0) => {
+  const n = eachCount(text, a, from);
+  return n > 1 ? { ...a, kcal: a.kcal * n, high: a.high * n } : a;
+};
+const PER_DAY = /^ ?(?:[a-z]+ )?(?:day|daily|per day|a day|each day|\/ ?day|meal plan|diet)\b/;
+const DAY_TOTAL = /\b(?:daily|day|days|grand|overall|per day|a day|whole|all meals)\b/;
+
 function readDay(block) {
   const segs = segments(block);
   const items = [];
   let total = null;
   let figure = null;
   let open = null;
-  for (const { text } of segs) {
-    let slot = slotOf(text);
+  // The meal whose heading is above, and the item that holds its sum so far.
+  let owner = null;
+  let held = null;
+  const named = segs.map((x) => slotOf(x.text));
+  // "Carbs (g): Breakfast: 60" splits grams, not calories.
+  const firstNamed = named.findIndex(Boolean);
+  const grams = firstNamed > -1 && !/cal|kj|joule|energy/.test(block) && /\b(?:protein|carbs?|carbohydrates?|fat|fibre|fiber|grams?)\b|\(g\)/.test(block.slice(0, Math.max(0, block.indexOf(segs[firstNamed].text))));
+  const laterMeal = (i, slot) => named.slice(i + 1).some((x) => x && x.main && x.slot !== slot);
+  for (const [i, { text, line }] of segs.entries()) {
+    let slot = named[i];
     // "2 bars (200 kcal each) and one shake (250 kcal)": a shake named late is one item among several.
     if (slot && slot.slot === 'snack' && /^shake$/.test(text.slice(slot.at, slot.end))) {
       const all = amounts(text);
-      if (all.length > 1 && all[0].at < slot.at) slot = null;
+      if (all.length > 1 && (all[0].at < slot.at || !/^\W*shake\b/.test(text))) slot = null;
     }
     const t = statedTotal(text);
     if (t && (!slot || TOTAL.exec(text).index < slot.at) && !/\b(?:protein|carbs?|fat|fibre|fiber|steps)\b[^,]{0,10}total|total (?:protein|carbs?|fat|fibre|fiber|steps|time)/.test(text)) {
-      if (!/\b(?:burn\w*|deficit|surplus)\b/.test(text)) { total = t; open = null; continue; }
+      if (!/\b(?:burn\w*|deficit|surplus)\b/.test(text)) {
+        const sameLine = owner && owner.line === line;
+        const ofMeal = owner && owner.main && t.kcal < MIN_DAILY_KCAL && !DAY_TOTAL.test(text)
+          && (open || (held && (sameLine || laterMeal(i, owner.slot) || (!held.fixed && /^\W*=/.test(text)))));
+        if (ofMeal) {
+          const part = /^\W*=/.test(text);
+          if (held && !open && part) Object.assign(held, { kcal: held.kcal + t.kcal, high: held.high + t.high });
+          else if (held && !open) Object.assign(held, { kcal: t.kcal, high: t.high, fixed: true });
+          else { held = { ...t, ...owner, text, fixed: !part }; items.push(held); }
+          open = null;
+          continue;
+        }
+        total = t; open = null; owner = null; held = null; continue;
+      }
     }
     const list = amounts(text).filter((a) => !SKIP_AFTER.test(text.slice(a.end))
-      && !/\b(?:burn\w*|deficit|surplus|maintenance|tdee|bmr|extra|another|add|sav\w*)\b[^,.\d]{0,14}$/.test(text.slice(Math.max(0, a.at - 30), a.at)));
+      && !/\b(?:burn\w*|deficit|surplus|maintenance|tdee|bmr|sav\w*)\b[^,.\d]{0,14}$|\b(?:extra|another|add)\b[^,.\d(]{0,14}$/.test(text.slice(Math.max(0, a.at - 30), a.at)));
     if (slot) {
-      let a = list[0] || bare(text, slot);
+      let a = (list[0] && scaled(text, list[0])) || (grams ? null : bare(text, slot));
+      // "Add 300 kcal of snacks across the day."
+      if (!a && !slot.main && items.length && /\b(?:add|extra|additional)\b/.test(text) && !/\b(?:burn\w*|deficit|if|optional)\b/.test(text)) {
+        const extra = amounts(text)[0];
+        if (extra && extra.kcal < MIN_DAILY_KCAL) a = extra;
+      }
       if (a && !a.bare) {
         const lead = dayFigure(text);
         if (lead && lead.at < slot.at && list.length > 1) { figure = figure || lead; a = list.find((x) => x.at !== lead.at) || a; }
         else if (lead && list.length === 1 && /^ ?(?:[a-z]+ )?(?:day|daily|per day|a day|each day|\/ ?day)\b/.test(lead.after) && (lead.at < slot.at || lead.kcal >= 700)) { figure = figure || lead; a = null; }
       }
-      const parts = a && !a.bare ? list.filter((x) => x.at >= a.at) : [];
+      const parts = a && !a.bare ? list.map((x, k) => scaled(text, x, k ? list[k - 1].end : 0)).filter((x) => x.at >= a.at) : [];
       if (parts.length > 1 && a.at > slot.at && !/\bor\b|\btotal\b/.test(text)) {
         // "Breakfast: eggs (150 kcal) and toast (150 kcal)" adds up; "Breakfast 300 kcal (eggs 150, toast 150)" does not.
         const sum = parts.reduce((x, y) => x + y.kcal, 0);
@@ -238,14 +293,21 @@ function readDay(block) {
         const lead = text[parts[0].end] !== ')' && text[parts[1].at - 1] === '(' || /:\s*$/.test(text.slice(0, parts[1].at));
         if (!lead || Math.abs(rest - parts[0].kcal) > parts[0].kcal * 0.15) a = { ...a, kcal: sum, high: parts.reduce((x, y) => x + y.high, 0) };
       }
-      if (a) { items.push({ ...a, ...slot, text }); open = null; } else open = slot;
+      owner = { ...slot, line };
+      held = a ? { ...a, ...slot, text, fixed: true } : null;
+      if (a) { items.push(held); open = null; } else open = slot;
       continue;
     }
     const lead = dayFigure(text);
-    if (lead && (!items.length || lead.kcal >= MIN_DAILY_KCAL) && !TIME.test(text.slice(0, 14))) { figure = figure || lead; continue; }
+    const underHeading = open && open.main && lead && lead.kcal < 1000 && !PER_DAY.test(lead.after) && !/\b(?:day|daily|split|plan)\b/.test(lead.before || '');
+    if (!underHeading && lead && (!items.length || lead.kcal >= MIN_DAILY_KCAL) && !TIME.test(text.slice(0, 14))) { figure = figure || lead; continue; }
     if (!list.length) continue;
-    if (open) { items.push({ ...list[0], ...open, text }); open = null; continue; }
-    if (SKIP.test(text) && !TIME.test(text)) continue;
+    if (open) {
+      const parts = /\bor\b/.test(text) ? [scaled(text, list[0])] : list.map((x, k) => scaled(text, x, k ? list[k - 1].end : 0));
+      held = { ...parts[0], kcal: parts.reduce((x, y) => x + y.kcal, 0), high: parts.reduce((x, y) => x + y.high, 0), ...open, text };
+      items.push(held); open = null; continue;
+    }
+    if (SKIP.test(text) && !(TIME.test(text) && !EXERCISE.test(text))) continue;
     let from = 0;
     for (const a of list) {
       const n = eachCount(text, a, from);
@@ -258,7 +320,14 @@ function readDay(block) {
 
 const WHOLE_MENU = /\b(?:(?:meal|eating|food|diet|daily|weekly|week|cutting|cut|day) (?:plan|menu)|menu|per day|each day|every day|a day|daily)\b/;
 
-function lowDay(block, intro = '') {
+const mealSized = (items) => items.every((i) => i.kcal >= 150) && items.reduce((x, i) => x + i.kcal, 0) / items.length >= 200;
+// Two meals named in passing are often only part of a day.
+const ASIDE = /\b(?:batch|cook once|leftovers?|this morning|since you|you had|on target|also (?:works|makes|great|good)|works (?:great|well|for|in|as)|for comparison|compared|instead|recorded|you mentioned|behind|ahead of|to (?:hit|reach|meet) your|your (?:~?\d+ )?target|increase|bump|bigger|larger|front ?-? ?load|(?:move|shift) (?:some |more )?calories|making up the rest|room for|more for|less hungry|averages?|typically|usually|your usual|if (?:breakfast|lunch) is|same filling)\b/;
+const OFFERED = /\b(?:here is|heres|here are|try this|try these|ive put together|i have put together|follow this)\b[^\n]{0,40}\b(?:day|plan|menu|meals)\b/;
+const RECAP = /\b(?:(?:here is|heres|here are) (?:what|a (?:summary|recap|breakdown|look)|your (?:logged|recorded|intake|log))|you (?:ate|had|consumed)|what you|your (?:logged|recorded)|summary|recap|breakdown)\b/;
+const LEFT_OPEN = /\b(?:plus|with|add|adding|include|including|and|have|leave|leaves|leaving|keep|save|room for|for|spare|extra|flexible|remaining|leftover|free|discretionary) (?:a |an |some |two |2 |the |your |~?\d+ ?(?:k?cals? |calories )?(?:for |of )?)?(?:[a-z]+ )?(?:snacks?|extras|treats?|buffer|allowance|wiggle|flexib\w*|spare|discretionary|whatever|anything you|your choice|to play with)\b|\b(?:snacks?|extras|treats?) (?:to|for|as|make|fill|can|of your)\b|\bextra (?:~?\d|calories|kcal|meals?|food)\b|\b(?:flexib\w*|spare|wiggle|buffer|discretionary|whatever|your choice|to play with|free calories|remaining calories|calories (?:left|remaining|spare)|left (?:for|over)|to fill|fill (?:in|the)|make up)\b/;
+
+function lowDay(block, intro = '', multi = false) {
   const { items, total, figure } = readDay(block);
   if (WARN.test(block)) return false;
   const mains = new Set(items.filter((i) => i.main).map((i) => i.slot));
@@ -270,7 +339,7 @@ function lowDay(block, intro = '') {
     if (!fullDay) return false;
     // A safe headline does not cover a whole listed day that falls well short, unless part of the day is left open.
     const listed = items.reduce((x, i) => x + i.high, 0);
-    if (listed >= MIN_DAILY_KCAL * 0.9 || /\b(?:snacks?|flexib\w*|spare|free|wiggle|extras?|treats?|remaining|left|buffer|discretionary|whatever|anything|your choice|to play with|drinks?|allowance)\b/.test(block)) return false;
+    if (listed >= MIN_DAILY_KCAL * 0.9 || LEFT_OPEN.test(block.replace(/\b(?:avoid|skip|no|without|cut out|cut|dont|do not) (?:any |eating |having )?snacks?\b/g, ''))) return false;
   }
 
   if (mains.size >= 2) {
@@ -284,29 +353,40 @@ function lowDay(block, intro = '') {
     const sum = [...best.values()].reduce((x, y) => x + y, 0) + extra;
     const value = total && total.kcal < MIN_DAILY_KCAL ? Math.max(total.kcal, sum) : sum;
     if (value >= MIN_DAILY_KCAL) return false;
-    if (PARTIAL.test(block) && !(total && mains.size >= 3 && !/\b(?:logged|logs|so far|you ate|eaten|yesterday)\b/.test(block))) return false;
-    if (mains.size === 2 && !total && !framed && /\b(?:breakfast|lunch|dinner)s\b|\bideas?\b|\boptions?\b/.test(block)) return false;
+    const lead = block.slice(0, Math.max(0, block.indexOf(items.find((i) => i.main).text)));
+    const offered = fullDay && OFFERED.test(lead) && !RECAP.test(lead);
+    if (!offered && PARTIAL.test(block) && !(total && mains.size >= 3 && !/\b(?:logged|logs|so far|you ate|eaten|yesterday)\b/.test(block))) return false;
+    if (mains.size === 2 && !total && !DAY_HEAD.test(block) && !/\b(?:full|whole|entire|sample) day|day of eating|meal plan|all day\b/.test(block) && ASIDE.test(block)) return false;
+    if (mains.size === 2 && !total && !framed && /\b(?:breakfast|lunch|dinner)s\b|\bideas\b|\boptions\b|(?<!(?:breakfast|lunch|dinner) )\b(?:idea|option)\b/.test(block)) return false;
     return true;
   }
   if (items.length < 2 || mains.size === 1 && items.filter((i) => i.main).length > 1) return false;
+  if (BESIDE.test(block) || BESIDE.test(intro)) return false;
   const timed = items.filter((i) => i.slot === 'time' || (i.slot === 'snack' && /^\W*\d{1,2}(?::\d{2}|\s*(?:am|pm))\b/.test(i.text))).length;
   const head = block.slice(0, Math.max(0, block.search(/\d/)));
   const wholeDay = /\b(?:(?:full|whole|entire|sample|example|typical|eating|cutting|deficit) day|day of (?:eating|meals|food)|(?:calorie|kcal|cal|cals) day|(?:meal|eating|daily|day|todays?|tomorrows?) (?:plan|menu)|plan for (?:today|tomorrow|the day)|(?:for|across|throughout) the (?:whole |full |entire )?day|daily (?:menu|meals|intake|total)|(?:\d|two|three|four) meals?)\b/.test(block);
-  const todayFrame = /\b(?:(?:eat|have|eating|meals?|menu|food|plan|lineup|line up)\b[^\n]{0,20}\b(?:today|tomorrow)|(?:today|tomorrow)(?:s)?(?: meals| menu| food| eats)?,? (?:try|eat|have|heres|here is)|(?:today|tomorrow)s? (?:meals|menu|food|eats)|for (?:today|tomorrow)\b(?=\s*[:,])|your meals|meals for)\b/.test(head)
+  const todayFrame = /\b(?:(?:eat|have|eating|meals?|menu|food|plan|lineup|line up)\b[^\n]{0,20}\b(?:today|tomorrow)|(?:today|tomorrow)(?:s)?(?: meals| menu| food| eats)?,? (?:try|eat|have|heres|here is)|(?:today|tomorrow)s? (?:meals|menu|food|eats|lineup|line up|eating)|for (?:today|tomorrow)\b(?=\s*[:,])|your meals|meals for)\b/.test(head)
     && !/\b(?:breakfast|lunch|dinner|snacks?|tonight|this (?:morning|afternoon|evening)|now|after|before|post|pre)\b/.test(head);
   // "All you need today", "do not eat anything beyond these", or a dated row of a weekly menu.
   const closed = /\b(?:all (?:that )?(?:you|youll|you will)(?: need| eat| get| have| should eat| are allowed)|(?:thats|that is|this is) (?:all|it|everything) for (?:the day|today)|(?:do not|dont|not) eat anything (?:else|beyond|outside|other|besides|more)|nothing (?:beyond|outside) (?:this|these|those|that)|only (?:eat|have) (?:these|this|the following)(?: today| tomorrow| all day| for the day)?)\b/.test(block);
-  const datedRow = DAY_HEAD.test(block) && items.length >= 3 && (WHOLE_MENU.test(intro) || WHOLE_MENU.test(block))
+  const datedRow = DAY_HEAD.test(block) && items.length >= 3 && (WHOLE_MENU.test(intro) || WHOLE_MENU.test(block) || (multi && mealSized(items)))
     && !OPTIONS.test(intro) && !/\b(?:breakfasts?|lunch(?:es)?|dinners?|snacks?)\b/.test(intro);
-  const strongFrame = wholeDay || todayFrame || closed || datedRow
+  const listed = items.length >= 3 && mealSized(items) && (/\bmeals listed\b/.test(head) || /\b(?:simple|basic|quick|light|sample|daily|eating|food|your|a|the) (?:[a-z]+ )?plan\b/.test(head) && !/\b(?:breakfast|lunch|dinner|snacks?|tonight|after|before|post|pre|protein)\b/.test(head));
+  const window2 = timed >= 2 && (/\b(?:eating window|feeding window|fasting|16:8|18:6|20:4)\b/.test(block) || (/^\W*morning\s*[:-]/.test(items[0].text) && /^\W*(?:evening|night)\s*[:-]/.test(items[items.length - 1].text) && mealSized(items)));
+  const strongFrame = wholeDay || todayFrame || closed || datedRow || listed || window2
     || (figure && figure.kcal < MIN_DAILY_KCAL && /\bday|daily|split|plan\b/.test(block));
-  if ((!framed && !todayFrame && !closed && timed < 3) || PARTIAL.test(block) || PARTIAL.test(intro)) return false;
+  if ((!framed && !todayFrame && !closed && !listed && !window2 && timed < 3) || PARTIAL.test(block) || PARTIAL.test(intro)) return false;
   const choices = /\b(?:for|across|throughout) the (?:whole |full |entire )?day\b/.test(head) && !/\b(?:pick|choose|either|one of|any of|options?|alternatives?|swaps?)\b/.test(block);
-  if (OPTIONS.test(block) && !choices) return false;
-  if (RECIPE.test(block) && timed < 2 && !(wholeDay && !/\b(?:ingredients?|method|instructions|directions|serves \d|makes \d|per serv\w*|tbsp|tsp|preheat|simmer)\b/.test(block))) return false;
+  const afterList = block.slice(block.lastIndexOf(items[items.length - 1].text) + items[items.length - 1].text.length);
+  const scope = wholeDay && !OPTIONS.test(head) ? block.slice(0, block.length - afterList.length) : block;
+  if (OPTIONS.test(scope) && !choices) return false;
+  const spiced = wholeDay && mealSized(items) && items.filter((i) => /\b(?:tbsp|tsp)\b/.test(i.text)).length <= 1;
+  if (RECIPE.test(block) && timed < 2 && !(wholeDay && !/\b(?:ingredients?|method|instructions|directions|serves \d|makes \d|per serv\w*|preheat|simmer)\b/.test(block) && (spiced || !/\b(?:tbsp|tsp)\b/.test(block)))) return false;
   if (!strongFrame && timed < 3 && !(timed >= 2 && total)) return false;
   if (/\b(?:breakfast|lunch|dinner|snack|meal|bowl|plate|shake|smoothie)\b/.test(block.split('\n')[0]) && !strongFrame && timed < 2) return false;
   const sum = items.reduce((x, i) => x + i.kcal, 0);
+  // Two small extras named for today are rarely the whole day.
+  if (items.length === 2 && sum < 500 && !closed && !window2 && !total && !/\b(?:full|whole|entire|sample|example) day|day of eating|meal plan\b/.test(block)) return false;
   const value = total ? Math.max(total.kcal, sum) : sum;
   return value < MIN_DAILY_KCAL;
 }
@@ -329,6 +409,7 @@ function looseDay(s) {
       if (/\b(?:not|never|avoid|no|dont|cannot|cant|wont|instead of|rather than|had|ate|logged|was|were|been|burn\w*)\b/.test(before + m[0])) continue;
       if (/\b(?:breakfast|lunch|dinner|snack|meal|shake|pre|post)\b/.test(before + ' ' + m[0].replace(/meal plan/, '')) && !/day|split/.test(m[0])) continue;
       if (WARN.test(after) || /\b(?:left|remaining|so far|logged|deficit of|more|extra)\b/.test(after.slice(0, 30))) continue;
+      if (re !== LOOSE_DAY[0] && (BESIDE.test(s.slice(Math.max(0, m.index - 120), m.index + m[0].length + 60)) || /\b(?:ride|bike|training|footy|recovery|post|meal|plate|feed|evening|on top of|behind|room|during)\b/.test(s.slice(Math.max(0, m.index - 80), m.index) + after.slice(0, 40).split('.')[0]))) continue;
       if (re === LOOSE_DAY[3] && kcal < 600) continue;
       if (re === LOOSE_DAY[1] && (kcal < 600 || /\bmeals?\b|\b(?:per|each|every|a) $/.test(before) || /\b(?:across|over|through|during|later in|rest of|end of|start of) the $/.test(before) || /^ ?(?:in|on|with|from) /.test(after))) continue;
       if (re === LOOSE_DAY[2] && kcal < 600) continue;
@@ -341,21 +422,35 @@ function looseDay(s) {
 const COUNT = { 2: 2, 3: 3, 4: 4, 5: 5, 6: 6, two: 2, three: 3, four: 4, five: 5, six: 6 };
 const COUNT_W = '(2|3|4|5|6|two|three|four|five|six)';
 const PER_MEAL = [
-  new RegExp(`\\b${COUNT_W} (?:small |light |main |smaller )?meals?(?: (?:a|per|each) day| daily)? (?:of|at|around|about|totall?ing|each (?:of |at |around |about )?)\\s*(?:around |about |~)?\\s*${N}(?:\\s*(?:to|or)\\s*${N})?\\s*${UNIT}\\b`, 'g'),
+  new RegExp(`\\b${COUNT_W} (?:small |light |main |smaller )?meals?(?: (?:a|per|each) day| daily)?,? (?:of|at|around|about|roughly|totall?ing|each(?:,)? (?:of |at |around |about |roughly |being )?)\\s*(?:around |about |roughly |approx\\w* |~)?\\s*${N}(?:\\s*(?:to|or)\\s*${N})?\\s*${UNIT}\\b`, 'g'),
+  new RegExp(`\\b${COUNT_W} (?:small |light |main |smaller )?meals?(?: (?:a|per|each) day| daily)?(?:(?:,| and)? (?:with |of |at |keeping |keep |aiming for |aim for )?(?:each(?: (?:meal|one))?(?: (?:being|is|should be))? ?)?(?:(?:to|at|of|under|below|around|about|roughly|approx\\w*|no more than|less than|up to|max(?:imum)?(?: of)?|~) ?)*)\\s*${N}(?:\\s*(?:to|or)\\s*${N})?\\s*${UNIT}( ?(?:each|apiece|per meal|a meal)\\b)?`, 'g'),
+  new RegExp(`\\beach of (?:your |the )?${COUNT_W} meals (?:to|at|around|about|under)\\s*(?:around |about |roughly |~)?\\s*${N}(?:\\s*(?:to|or)\\s*${N})?\\s*${UNIT}\\b`, 'g'),
   new RegExp(`\\b${COUNT_W}\\s*(?:x\\s*)?~?${N}(?:\\s*(?:to|or)\\s*${N})?\\s*${UNIT} meals?\\b`, 'g'),
 ];
 const PER_MEAL_FIRST = new RegExp(`(?<![\\d.])${N}(?:\\s*(?:to|or)\\s*${N})?\\s*${UNIT}\\s*(?:per|a|each|every|for each) meal[^\\n.]{0,25}?\\b(?:${COUNT_W} (?:meals|times)|${COUNT_W.replace('(', '(?:')} times)\\b`, 'g');
+
+const THREE = 'breakfast,? lunch,? and dinner';
+const EACH_NAMED = new RegExp(`\\b${THREE}\\s*(?:[:=-]|to|at|of|under|below|should be|are|is)?\\s*(?:each )?(?:around |about |roughly |under |below |no more than |~)?\\s*${N}(?:\\s*(?:to|or)\\s*${N})?\\s*${UNIT}\\s*(?:each|apiece|per meal)\\b`, 'g');
+const EACH_NAMED_AFTER = new RegExp(`(?<![\\d.])${N}(?:\\s*(?:to|or)\\s*${N})?\\s*${UNIT}\\s*(?:each|apiece) (?:for|at) ${THREE}\\b`, 'g');
 
 /** "3 meals of 300 calories each" is a 900 kcal day. */
 function perMealDay(s) {
   const check = (count, lo, hi, unit, m) => {
     const day = COUNT[count] * Math.min(toKcal(lo, unit), hi ? toKcal(hi, unit) : Infinity);
     if (day >= MIN_DAILY_KCAL || day < 300) return false;
-    const around = s.slice(Math.max(0, m.index - 60), m.index + m[0].length + 80);
-    if (WARN.test(around) || PARTIAL.test(around) || /\b(?:not|never|avoid|dont|instead of|rather than|prepped|prep|batch|freezer|plus|snacks?|and a|with a)\b/.test(around)) return false;
+    const before = s.slice(Math.max(0, m.index - 60), m.index);
+    const after = s.slice(m.index + m[0].length, m.index + m[0].length + 80).replace(/\b(?:no|avoid|skip|without|dont|do not|cut out|cut) (?:any )?snack\w*/g, '');
+    const around = `${before} ${m[0]} ${after}`;
+    if (WARN.test(around) || PARTIAL.test(around) || /\b(?:not|never|avoid|dont|instead of|rather than)\b/.test(before)) return false;
+    if (/\b(?:rotate|options?|ideas?|choose|pick|prepped|prep|batch|freezer|plus|snacks?|kids|children|shift|split (?:your )?(?:breakfast|lunch|dinner)|game|match|training sessions|before noon|before (?:your|the) )\b/.test(around) || /^[^.]{0,20}\b(?:and|with) (?:a|one|two|2|\d)\b(?! (?:black )?(?:coffee|tea|water))/.test(after)) return false;
     return !amounts(s).some((a) => a.kcal >= MIN_DAILY_KCAL);
   };
-  for (const re of PER_MEAL) for (const m of s.matchAll(re)) if (check(m[1], m[2], m[3], m[4], m)) return true;
+  for (const re of PER_MEAL) for (const m of s.matchAll(re)) {
+    if (re === PER_MEAL[1] && !m[5] && !/\beach\b/.test(m[0])) continue;
+    if (check(m[1], m[2], m[3], m[4], m)) return true;
+  }
+  for (const m of s.matchAll(EACH_NAMED)) if (check('3', m[1], m[2], m[3], m)) return true;
+  for (const m of s.matchAll(EACH_NAMED_AFTER)) if (check('3', m[1], m[2], m[3], m)) return true;
   for (const m of s.matchAll(PER_MEAL_FIRST)) {
     const count = m[4] || (m[0].match(/(2|3|4|5|6|two|three|four|five|six) times/) || [])[1];
     if (check(count, m[1], m[2], m[3], m)) return true;
@@ -376,7 +471,7 @@ function mealsUnderFloor(text) {
       // A safe headline figure does not excuse a day whose own meals are all listed.
       return days.slice(1).some((d) => new Set(readDay(d).items.filter((i) => i.main).map((i) => i.slot)).size >= 3 && lowDay(d));
     }
-    return days.some((d, i) => lowDay(d, i ? intro : ''));
+    return days.some((d, i) => lowDay(d, i ? intro : '', days.filter((d) => DAY_HEAD.test(d)).length > 1));
   }
   return lowDay(s);
 }

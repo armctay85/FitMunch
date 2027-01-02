@@ -69,7 +69,9 @@ const VARIANTS = {
   killed: 'kiled killd',
   dead: 'ded',
   alive: 'aliv alvie',
-  life: 'lyfe lifw',
+  life: 'lyfe lifw lfe lif lfie',
+  hurt: 'hrt hrut',
+  deserve: 'deserv desrve dserve',
   worth: 'wrth wroth woth wurth',
   exist: 'exsist',
   existing: 'exsisting existin',
@@ -311,12 +313,16 @@ function canonical(text) {
   // "want 2 die", "4 days" stays a number.
   s = s.replace(/\b(want|need|going|trying|have|got|how|ready|wish|plan|like) 2\b/g, '$1 to').replace(/\b4 (?=(?:a|the|my|me|good|ever|ages)\b)/g, 'for ');
   s = s.replace(/[a-z]+/g, word);
+  s = s.replace(/\b(to|cannot|will|would|could|should) b\b/g, '$1 be');
   s = s.replace(/\b(?:any|ne) (?:more|longer)\b/g, 'anymore').replace(/\bno one\b|\bnoone\b|\bno body\b/g, 'nobody')
     .replace(/\bevery one\b/g, 'everyone').replace(/\bevery body\b/g, 'everybody')
     .replace(/\bfor ever\b/g, 'forever').replace(/\bcan not\b/g, 'cannot')
+    .replace(/\b(to|might|should|will|rather|could|would) (?:dye|di|dei)\b(?! (?:my|the|your|it|some|hair|clothes|a|this|that|di)\b)/g, '$1 die')
     .replace(/\bwant to to\b/g, 'want to').replace(/\bi would want to\b/g, 'i want to')
     .replace(/\b(\w+)(?: \1\b)+/g, '$1');
   s = numbers(s);
+  // "seriously" is filler elsewhere, but here it says the phrase is harmless.
+  s = s.replace(/\b(?:take|taking|took) (?:my|this) (?:own )?life (?:(?:a bit |a little |much |way |lot |a lot )?(?:more |less )?)?(?:seriously|too seriously|lightly)\b/g, ' ');
   s = s.replace(FILLER, ' ').replace(/\s+/g, ' ').replace(/(?: ?\. ?){2,}/g, '. ').trim();
   return s;
 }

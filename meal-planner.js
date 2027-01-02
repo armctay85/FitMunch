@@ -403,6 +403,10 @@ router.post('/generate', requireAuth, async (req, res) => {
     }
     guardPlan(res, input, profile, accountSettings);
     if (saved === null || saved.length) return await filteredPlan(saved || [], !!(stored && stored.pastBudget));
+    // Saved text raised a concern: the checked builder week, with no model call and no credit.
+    if (safetyGate.savedCrisis(profile, accountSettings)) {
+      return res.json({ success: true, plan: builtPlan(input, dietGuard.combineFilters(profile, input.dietary), !!(stored && stored.pastBudget)), source: 'builder', provider: null });
+    }
     if (hasAi && mealJob.enabled()) {
       // Job path (FM_MEAL_JOBS): read the shared allowance, take the one live slot, charge only on delivery.
       jobTier = await userTier(req.user.userId);
