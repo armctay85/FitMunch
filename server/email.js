@@ -22,10 +22,16 @@ function fromAddress() {
 }
 
 // One reply-to address. Newlines would become extra headers, so they are dropped.
+// Strict local@domain.tld. Only support@fitmunch.com.au is allowed on the own domain.
+const REPLY_TO_RE = /^[A-Za-z0-9.!#$%&'*+\/=?^_`{|}~-]+@[A-Za-z0-9](?:[A-Za-z0-9-]*[A-Za-z0-9])?(?:\.[A-Za-z0-9](?:[A-Za-z0-9-]*[A-Za-z0-9])?)+$/;
+const OWN_DOMAIN = 'fitmunch.com.au';
 function singleReplyTo(value) {
   const raw = Array.isArray(value) ? value[0] : value;
   const text = String(raw || '').replace(/[\r\n]/g, '').trim();
-  if (!text || /[\s,;<>]/.test(text) || (text.match(/@/g) || []).length !== 1) return '';
+  if (!text || text.length > 254 || !REPLY_TO_RE.test(text)) return '';
+  const at = text.lastIndexOf('@');
+  const domain = text.slice(at + 1).toLowerCase();
+  if ((domain === OWN_DOMAIN || domain.endsWith(`.${OWN_DOMAIN}`)) && text.toLowerCase() !== 'support@fitmunch.com.au') return '';
   return text;
 }
 
@@ -33,7 +39,12 @@ const DEFAULT_REPLY_TO = 'support@fitmunch.com.au';
 
 // RESEND_REPLY_TO when it is one valid address, else the support inbox.
 function defaultReplyTo() {
-  return singleReplyTo(process.env.RESEND_REPLY_TO) || DEFAULT_REPLY_TO;
+  const configured = singleReplyTo(process.env.RESEND_REPLY_TO);
+  if (!configured) {
+    if (process.env.RESEND_REPLY_TO) console.warn('[email] RESEND_REPLY_TO rejected, using the support address');
+    return DEFAULT_REPLY_TO;
+  }
+  return configured;
 }
 
 /**
@@ -62,7 +73,12 @@ async function sendEmail(opts) {
     text: opts.bodyText || undefined,
   };
   // Explicit replyTo wins. Otherwise a customer reply goes to the support inbox.
-  const replyTo = singleReplyTo(opts.replyTo || opts.reply_to) || defaultReplyTo();
+  const requestedReplyTo = opts.replyTo || opts.reply_to;
+  let replyTo = singleReplyTo(requestedReplyTo);
+  if (!replyTo) {
+    if (requestedReplyTo) console.warn('[email] reply-to rejected, using the default reply address');
+    replyTo = defaultReplyTo();
+  }
   if (replyTo) payload.reply_to = replyTo;
   if (opts.headers) payload.headers = opts.headers;
 
@@ -315,8 +331,9 @@ async function sendPaymentFailedOwnerAlert(to, details) {
 }
 
 /**
- * Owner heads-up for each new account. `to` is the ALERT_EMAIL_TO value (comma
- * list allowed); one send per address. Never throws. Caller gates on
+ * Owner heads-up for each new account. `to` is the OWNER_SIGNUP_NOTIFY_TO value
+ * (comma list allowed); one send per address. The note carries the account id and
+ * signup time only, with no name or email. Never throws. Caller gates on
  * OWNER_SIGNUP_NOTIFY_ENABLED === "1".
  */
 async function sendOwnerSignupEmail(to, details) {
@@ -325,24 +342,29 @@ async function sendOwnerSignupEmail(to, details) {
     const oneLine = (v) => String(v || '').replace(/[\r\n\t]+/g, ' ').trim().slice(0, 200);
     const lines = [
       'A new FitMunch account was created.',
-      `Name: ${oneLine(info.name) || '(none)'}`,
-      `Email: ${oneLine(info.email)}`,
+      `Account id: ${oneLine(info.userId || info.id) || '(unknown)'}`,
       `Signed up: ${oneLine(info.signedUpAt) || new Date().toISOString()}`,
     ];
     const bodyHtml = lines.map((line) => `<p style="font-size:16px;color:#0c1210;line-height:1.6">${escapeHtml(line)}</p>`).join('');
     const recipients = String(to || '').split(',').map((s) => s.trim()).filter(Boolean);
     const results = [];
     for (const recipient of recipients) {
-      results.push(await sendEmail({
+      const sent = await sendEmail({
         to: recipient,
         subject: 'FitMunch: new signup',
         bodyHtml,
         bodyText: lines.join('\n\n'),
-      }));
+      });
+      if (!sent || sent.success === false) {
+        const m = /Resend error: (\d{3})/.exec(String((sent && sent.error) || ''));
+        console.warn(`[owner-signup-note] send failed (${m ? `http_${m[1]}` : 'send_failed'})`);
+      }
+      results.push(sent);
     }
     return results.length ? results[0] : { success: false, error: 'No owner address' };
   } catch (e) {
-    return { success: false, error: e.message };
+    console.warn(`[owner-signup-note] send failed (${e && e.code ? e.code : 'error'})`);
+    return { success: false, error: 'send failed' };
   }
 }
 
@@ -350,6 +372,7 @@ async function sendOwnerSignupEmail(to, details) {
 // is where a trial can be cancelled. A portal session URL would expire.
 const TRIAL_CANCEL_URL = 'https://www.fitmunch.com.au/login.html?next=billing';
 const APP_URL = 'https://www.fitmunch.com.au/app.html';
+const TRIAL_OPEN_URL = 'https://www.fitmunch.com.au/login.html#login';
 
 function plainPersonName(value) {
   const name = String(value || '').replace(/[\r\n\t]+/g, ' ').trim();
@@ -358,7 +381,7 @@ function plainPersonName(value) {
 
 function brandedNote({ headline, lede, paragraphs, buttonUrl, buttonLabel, senderLine, secondaryUrl, secondaryLabel }) {
   const secondaryHtml = secondaryUrl && secondaryLabel
-    ? `\n    <p style="font-size:15px;color:#0c1210;line-height:1.6;margin:0 0 8px"><a href="${escapeHtml(secondaryUrl)}" style="color:#16803c;font-weight:600">${escapeHtml(secondaryLabel)}</a></p>`
+    ? `\n    <p style="font-size:15px;color:#0c1210;line-height:1.6;margin:0 0 8px"><a href="${escapeHtml(secondaryUrl)}" style="color:#16803c;font-weight:600;display:inline-block;padding:14px 8px;line-height:20px">${escapeHtml(secondaryLabel)}</a></p>`
     : '';
   const secondaryText = secondaryUrl && secondaryLabel ? `${secondaryLabel}: ${secondaryUrl}\n\n` : '';
   const senderHtml = senderLine ? `<br>\n      ${escapeHtml(senderLine)}` : '';
@@ -403,10 +426,10 @@ async function sendTrialReminderEmail(to, options = {}) {
   const cancelUrl = TRIAL_CANCEL_URL;
   const paragraphs = [
     `Hi ${name},`,
-    'Your planned week is waiting in FitMunch, with your meals, your shopping list and your scans in one place.',
+    'Plan your week in FitMunch, with your meals, your shopping list and your scans in one place.',
     `Your trial ends on ${phrase}.`,
     `After that, the plan continues at ${priceLabel}. Cancel before then and you are not charged.`,
-    'To cancel, sign in and Billing opens the Stripe page where you can cancel.',
+    'To cancel, use the link below, sign in and choose Cancel subscription.',
   ];
   // Signed retention unsubscribe link, only when the account id is known.
   const unsubUrl = retentionUnsubscribeUrl(options.userId);
@@ -414,7 +437,7 @@ async function sendTrialReminderEmail(to, options = {}) {
     headline: 'Your trial ends soon',
     lede: `Your trial ends on ${phrase}.`,
     paragraphs,
-    buttonUrl: APP_URL,
+    buttonUrl: TRIAL_OPEN_URL,
     buttonLabel: 'Open my week',
     secondaryUrl: cancelUrl,
     secondaryLabel: 'Cancel trial',

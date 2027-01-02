@@ -318,6 +318,43 @@ describe('retention nudges', () => {
     expect(retention.selectDueNudges([onlyPlan], NOW).due[0].thresholdDays).toBe(14);
   });
 
+  test('cancel intent opens the portal on the cancel step for the live subscription, and falls back to the portal home', async () => {
+    const user = paidUser(USER_A, { email: 'flow@example.com' });
+    storage.getUserById = async (id) => (id === user.id ? user : null);
+    const create = armCron([]);
+    const list = jest.fn(async () => ({ data: [{ id: 'sub_old', status: 'canceled' }, { id: 'sub_live', status: 'active' }] }));
+    app._private.setStripeForTests({ subscriptions: { list }, billingPortal: { sessions: { create } } });
+    const send = () => request(app)
+      .post('/api/billing-portal')
+      .set('Authorization', `Bearer ${tokenFor(user)}`)
+      .set('Origin', 'https://www.fitmunch.com.au')
+      .send({ returnTo: 'app', cancelIntent: true });
+
+    const ok = await send();
+    expect(ok.status).toBe(200);
+    expect(create.mock.calls[0][0].flow_data).toEqual({ type: 'subscription_cancel', subscription_cancel: { subscription: 'sub_live' } });
+
+    list.mockImplementationOnce(async () => { throw new Error('stripe down'); });
+    const fallback = await send();
+    expect(fallback.status).toBe(200);
+    expect(create.mock.calls[1][0].flow_data).toBeUndefined();
+
+    list.mockImplementationOnce(async () => ({ data: [] }));
+    const none = await send();
+    expect(none.status).toBe(200);
+    expect(create.mock.calls[2][0].flow_data).toBeUndefined();
+
+    // Card updates never look up subscriptions or use a flow.
+    list.mockClear();
+    await request(app)
+      .post('/api/billing-portal')
+      .set('Authorization', `Bearer ${tokenFor(user)}`)
+      .set('Origin', 'https://www.fitmunch.com.au')
+      .send({ returnTo: 'app' });
+    expect(list).not.toHaveBeenCalled();
+    expect(create.mock.calls[3][0].flow_data).toBeUndefined();
+  });
+
   test('cancel intent queues one dry-run win-back and does not change Stripe', async () => {
     const user = paidUser(USER_A, { email: 'cancel@example.com' });
     const other = paidUser(USER_B, { email: 'card@example.com' });

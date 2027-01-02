@@ -198,14 +198,56 @@ async function rememberConsumerBilling(userId, billing) {
   return snapshot;
 }
 
+function futureInstant(raw) {
+  if (!raw) return false;
+  const until = raw instanceof Date ? raw : new Date(raw);
+  return !Number.isNaN(until.getTime()) && until.getTime() > Date.now();
+}
+
+// Sandbox (TestFlight, App Review) RevenueCat purchases never touch the Stripe
+// tier or billing fields. They only set settings.sandboxPremiumUntil, which ends
+// at read time like compPremiumUntil. A null untilMs clears it.
+async function setSandboxPremiumUntil(userId, untilMs) {
+  if (!userId) return;
+  if (Number.isFinite(untilMs) && untilMs > Date.now()) {
+    await pool.query(
+      `UPDATE users SET settings = COALESCE(settings, '{}'::jsonb) || jsonb_build_object('sandboxPremiumUntil', $2::text), updated_at = NOW() WHERE id = $1`,
+      [userId, new Date(untilMs).toISOString()]
+    );
+    return;
+  }
+  await pool.query(
+    `UPDATE users SET settings = COALESCE(settings, '{}'::jsonb) - 'sandboxPremiumUntil', updated_at = NOW() WHERE id = $1 AND settings ? 'sandboxPremiumUntil'`,
+    [userId]
+  );
+}
+
+// Which kind of paid subscription an account holds, from stored data only (no Stripe call).
+// Stripe: a live consumer status (active, trialing, past_due), a Coach subscription id with a
+// live Coach tier, or a paid stored tier with a Stripe customer id (older accounts with no
+// consumerBilling snapshot). App Store: paid stored tier with no Stripe signal at all.
+// Comped and sandbox access keep the stored tier 'free', so they get neither.
+function billingSources(user) {
+  const settings = readUserSettings(user);
+  const storedTier = user && user.subscriptionTier ? String(user.subscriptionTier) : 'free';
+  const paid = storedTier !== 'free';
+  const status = consumerBillingFromUser(user).status;
+  const coach = settings.coach && typeof settings.coach === 'object' ? settings.coach : {};
+  const customerId = user && (user.stripeCustomerId || user.stripe_customer_id);
+  const consumerLive = ['active', 'trialing', 'past_due'].includes(status);
+  const coachLive = !!coach.subscriptionId && ['trial', 'active'].includes(coach.tier);
+  const legacyLive = paid && !!customerId;
+  const hasStripeSubscription = consumerLive || coachLive || legacyLive;
+  const hasAppStoreSubscription = paid && !hasStripeSubscription && !customerId;
+  return { hasStripeSubscription, hasAppStoreSubscription };
+}
+
 function effectiveTier(user) {
   const stored = user && user.subscriptionTier ? String(user.subscriptionTier) : 'free';
   if (stored !== 'free') return stored;
-  const untilRaw = readUserSettings(user).compPremiumUntil;
-  if (!untilRaw) return 'free';
-  const until = untilRaw instanceof Date ? untilRaw : new Date(untilRaw);
-  if (Number.isNaN(until.getTime()) || until.getTime() <= Date.now()) return 'free';
-  return 'premium';
+  const s = readUserSettings(user);
+  if (futureInstant(s.compPremiumUntil) || futureInstant(s.sandboxPremiumUntil)) return 'premium';
+  return 'free';
 }
 
 async function ensureUserExists(userId, email = null, name = 'Anonymous User') {
@@ -558,6 +600,8 @@ module.exports = {
   rememberConsumerBilling,
   consumerBillingFromUser,
   effectiveTier,
+  setSandboxPremiumUntil,
+  billingSources,
   withStripeCustomerLock,
   ensureUserExists,
   createOrUpdateProfile,

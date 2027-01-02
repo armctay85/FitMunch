@@ -89,8 +89,8 @@ describe('F1 Billing view controls', () => {
     expect(card.getAttribute('onclick')).toBe('openBillingPortal(this)');
   });
 
-  test('active subscriber sees Manage subscription and Cancel subscription', () => {
-    paint({ subscriptionTier: 'premium', subscriptionStatus: 'active' });
+  test('active Stripe subscriber sees Manage subscription and Cancel subscription', () => {
+    paint({ subscriptionTier: 'premium', subscriptionStatus: 'active', hasStripeSubscription: true });
     const row = document.getElementById('billing-manage-row');
     expect(row.hidden).toBe(false);
     expect(document.getElementById('billing-manage-sub').textContent.trim()).toBe('Manage subscription');
@@ -101,13 +101,42 @@ describe('F1 Billing view controls', () => {
   });
 
   test('trialing customer sees them too', () => {
-    paint({ subscriptionTier: 'premium', subscriptionStatus: 'trialing', trialEndsAt: '2027-01-14T00:00:00Z' });
+    paint({ subscriptionTier: 'premium', subscriptionStatus: 'trialing', trialEndsAt: '2027-01-14T00:00:00Z', hasStripeSubscription: true });
     expect(document.getElementById('billing-manage-row').hidden).toBe(false);
+    expect(document.getElementById('billing-appstore-row').hidden).toBe(true);
+  });
+
+  test('Coach subscriber with a Stripe subscription sees Manage and Cancel too', () => {
+    paint({ subscriptionTier: 'premium', hasStripeSubscription: true, hasAppStoreSubscription: false });
+    expect(document.getElementById('billing-manage-row').hidden).toBe(false);
+    expect(document.getElementById('billing-cancel-sub').getAttribute('onclick')).toContain('cancelIntent: true');
+  });
+
+  test('App Store (RevenueCat) subscriber sees Manage in App Store, not Manage or Cancel', () => {
+    paint({ subscriptionTier: 'premium', hasStripeSubscription: false, hasAppStoreSubscription: true });
+    expect(document.getElementById('billing-manage-row').hidden).toBe(true);
+    const row = document.getElementById('billing-appstore-row');
+    expect(row.hidden).toBe(false);
+    const link = document.getElementById('billing-appstore-manage');
+    expect(link.textContent.trim()).toBe('Manage in App Store');
+    expect(link.getAttribute('href')).toBe('https://apps.apple.com/account/subscriptions');
+  });
+
+  test('comped or sandbox user (premium access, no Stripe, no App Store) sees neither', () => {
+    paint({ subscriptionTier: 'premium', hasStripeSubscription: false, hasAppStoreSubscription: false });
+    expect(document.getElementById('billing-manage-row').hidden).toBe(true);
+    expect(document.getElementById('billing-appstore-row').hidden).toBe(true);
+  });
+
+  test('older payloads without the new fields show no Manage or Cancel', () => {
+    paint({ subscriptionTier: 'premium', subscriptionStatus: 'active' });
+    expect(document.getElementById('billing-manage-row').hidden).toBe(true);
   });
 
   test('free user does not see them, and the free view is intact', () => {
     paint({ subscriptionTier: 'free' });
     expect(document.getElementById('billing-manage-row').hidden).toBe(true);
+    expect(document.getElementById('billing-appstore-row').hidden).toBe(true);
     expect(document.getElementById('billing-update-card')).toBeTruthy();
     expect(document.getElementById('billing-premium-cta').disabled).toBe(false);
   });

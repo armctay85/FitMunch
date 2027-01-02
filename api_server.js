@@ -15,6 +15,8 @@ const {
   updateUserSubscription,
   setAIDataConsent,
   effectiveTier,
+  setSandboxPremiumUntil,
+  billingSources,
   consumerBillingFromUser,
   createOrUpdateProfile,
   getProfile,
@@ -766,12 +768,21 @@ router.post('/auth/register', async (req, res) => {
     // Owner heads-up per signup. Off unless OWNER_SIGNUP_NOTIFY_ENABLED is exactly "1".
     // Background only: it can never fail or slow the signup.
     try {
-      const ownerTo = String(process.env.ALERT_EMAIL_TO || '').trim();
+      const ownerTo = String(process.env.OWNER_SIGNUP_NOTIFY_TO || '').trim();
       if (process.env.OWNER_SIGNUP_NOTIFY_ENABLED === '1' && ownerTo) {
-        backgroundTask(require('./server/email.js').sendOwnerSignupEmail(ownerTo, {
-          name: user.name,
-          email: user.email,
-          signedUpAt: new Date().toISOString(),
+        const ownerAccountId = user.id;
+        backgroundTask((async () => {
+          // One shared cap of 20 notes per hour across all instances. If the counter
+          // is unavailable the note is skipped.
+          const { hitRateCounter } = require('./lib/shared-counters');
+          const hits = await hitRateCounter('owner-signup-note-hour', 'all', { windowMs: HOUR_MS, failClosed: true });
+          if (hits > 20) return;
+          await require('./server/email.js').sendOwnerSignupEmail(ownerTo, {
+            userId: ownerAccountId,
+            signedUpAt: new Date().toISOString(),
+          });
+        })().catch((e) => {
+          console.warn(`[owner-signup-note] not sent (${e && e.code ? e.code : 'error'})`);
         }));
       }
     } catch (_) {
@@ -1119,11 +1130,14 @@ router.post('/revenuecat/webhook', async (req, res) => {
   }
   try {
     const event = req.body?.event || {};
-    // Sandbox purchases (TestFlight, store test accounts) must not change real
-    // accounts. Preview or testing can opt in with REVENUECAT_ALLOW_SANDBOX=1.
-    if (String(event.environment || '').toUpperCase() === 'SANDBOX' && process.env.REVENUECAT_ALLOW_SANDBOX !== '1') {
-      console.log(`[revenuecat] skipped SANDBOX event (${String(event.type || 'unknown').slice(0, 40)})`);
-      return res.json({ success: true, skipped: 'sandbox' });
+    // Only PRODUCTION events change the tier. SANDBOX (TestFlight, App Review)
+    // grants a time-limited settings.sandboxPremiumUntil and never touches the
+    // Stripe tier or billing fields. Missing or unknown environment changes nothing.
+    const envName = String(event.environment || '').trim().toUpperCase();
+    const evType = String(event.type || 'unknown').slice(0, 40);
+    if (envName !== 'PRODUCTION' && envName !== 'SANDBOX') {
+      console.log(`[revenuecat] ignored event with missing or unknown environment (${evType})`);
+      return res.json({ success: true, skipped: 'environment' });
     }
     const userId = event.app_user_id;
     if (!userId || /^\$RCAnonymousID/.test(userId)) {
@@ -1134,10 +1148,28 @@ router.post('/revenuecat/webhook', async (req, res) => {
 
     const PREMIUM_EVENTS = ['INITIAL_PURCHASE', 'RENEWAL', 'UNCANCELLATION', 'PRODUCT_CHANGE', 'SUBSCRIPTION_EXTENDED'];
     const FREE_EVENTS = ['EXPIRATION'];
+
+    if (envName === 'SANDBOX') {
+      const expMs = Number(event.expiration_at_ms);
+      if (PREMIUM_EVENTS.includes(event.type)) {
+        if (Number.isFinite(expMs) && expMs > Date.now()) {
+          await setSandboxPremiumUntil(userId, expMs);
+          console.log(`[revenuecat] sandbox entitlement set (${evType})`);
+        } else {
+          console.log(`[revenuecat] sandbox ${evType} without a future expiration, no entitlement`);
+        }
+      } else if (FREE_EVENTS.includes(event.type)) {
+        await setSandboxPremiumUntil(userId, null);
+        console.log(`[revenuecat] sandbox entitlement cleared (${evType})`);
+      }
+      // CANCELLATION: still entitled until expiration_at_ms, which ends it at read time.
+      return res.json({ success: true, sandbox: true });
+    }
+
     let newTier = null;
     if (PREMIUM_EVENTS.includes(event.type)) newTier = 'premium';
     else if (FREE_EVENTS.includes(event.type)) newTier = 'free';
-    // CANCELLATION = auto-renew off but still entitled until expiration — no change.
+    // CANCELLATION = auto-renew off but still entitled until expiration, no change.
 
     if (newTier && (user.subscriptionTier || 'free') !== newTier) {
       const expiresAt = event.expiration_at_ms ? new Date(event.expiration_at_ms) : null;
@@ -1231,6 +1263,7 @@ router.get('/auth/me', async (req, res) => {
     const ptId = roleRow.rows[0]?.pt_id;
     const consent = choiceFromSettings(user.settings);
     const billing = consumerBillingFromUser(user);
+    const sources = billingSources(user);
     res.json({
       success: true,
       user: {
@@ -1240,6 +1273,8 @@ router.get('/auth/me', async (req, res) => {
         subscriptionTier: effectiveTier(user),
         subscriptionStatus: billing.status || null,
         trialEndsAt: billing.trialEnd || null,
+        hasStripeSubscription: sources.hasStripeSubscription,
+        hasAppStoreSubscription: sources.hasAppStoreSubscription,
         role,
         ptId,
         aiDataConsent: consent === 'allow' ? true : consent === 'deny' ? false : null,

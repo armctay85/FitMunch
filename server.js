@@ -1620,13 +1620,43 @@ app.post('/api/billing-portal', async (req, res) => {
     // In-app opens return to Billing in the app; other callers keep /pricing.
     const inApp = req.body && req.body.returnTo === 'app';
     const returnPath = inApp ? '/app.html#billing' : '/pricing';
-    const portal = await stripe.billingPortal.sessions.create(
-      {
-        customer: customerId,
-        return_url: `${origin}${returnPath}`,
-      },
-      { idempotencyKey: stripeIdempotencyKey(['portal', user.id, customerId, inApp ? 'app' : 'web']) }
-    );
+    // Cancel opens the portal on the cancel step for the live subscription. If the
+    // subscription cannot be found, or the lookup fails, the portal home is used.
+    const cancelIntent = !!(req.body && req.body.cancelIntent === true);
+    let cancelSubId = null;
+    if (cancelIntent) {
+      try {
+        const subs = await stripe.subscriptions.list({ customer: customerId, status: 'all', limit: 10 });
+        const live = ((subs && subs.data) || []).find((s) => s && ['active', 'trialing', 'past_due'].includes(s.status));
+        if (live && live.id) cancelSubId = live.id;
+      } catch (_) {
+        cancelSubId = null;
+      }
+      if (!cancelSubId) {
+        const coachSub = user.settings && user.settings.coach && user.settings.coach.subscriptionId;
+        if (typeof coachSub === 'string' && /^sub_[A-Za-z0-9]+$/.test(coachSub)) cancelSubId = coachSub;
+      }
+    }
+    const portalParams = {
+      customer: customerId,
+      return_url: `${origin}${returnPath}`,
+    };
+    if (cancelSubId) {
+      portalParams.flow_data = { type: 'subscription_cancel', subscription_cancel: { subscription: cancelSubId } };
+    }
+    const idemParts = ['portal', user.id, customerId, inApp ? 'app' : 'web'];
+    if (cancelSubId) idemParts.push('cancel', cancelSubId);
+    let portal;
+    try {
+      portal = await stripe.billingPortal.sessions.create(portalParams, { idempotencyKey: stripeIdempotencyKey(idemParts) });
+    } catch (flowErr) {
+      if (!cancelSubId) throw flowErr;
+      // Stripe refused the cancel flow (for example a subscription that cannot be cancelled there).
+      portal = await stripe.billingPortal.sessions.create(
+        { customer: customerId, return_url: `${origin}${returnPath}` },
+        { idempotencyKey: stripeIdempotencyKey(['portal', user.id, customerId, inApp ? 'app' : 'web']) }
+      );
+    }
     // Cancel subscription links set cancelIntent. Card updates do not.
     // Stripe session params stay the same either way. The portal URL is
     // returned without waiting for the win-back write.
