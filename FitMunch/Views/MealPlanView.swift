@@ -65,9 +65,6 @@ struct MealPlanView: View {
 
     private var planContent: some View {
         VStack(spacing: 0) {
-            HealthDisclaimer()
-                .padding(.horizontal, Theme.Spacing.four)
-                .padding(.top, Theme.Spacing.two)
             targetsHeader
             planScroll
             generateBar
@@ -206,6 +203,7 @@ struct MealPlanView: View {
     private var scrollBody: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: Theme.Spacing.three) {
+                HealthDisclaimer()
                 OfflineNotice()
 
                 if let errorMessage {
@@ -277,6 +275,7 @@ struct MealPlanView: View {
 
     private func fittedPlan(_ plan: MealPlanPayload, stop: StoreWeekStop, compact: Bool) -> some View {
         VStack(alignment: .leading, spacing: compact ? Theme.Spacing.two : Theme.Spacing.three) {
+            HealthDisclaimer()
             VStack(alignment: .leading, spacing: compact ? Theme.Spacing.one : Theme.Spacing.two) {
                 Text(plan.planName ?? "Your plan")
                     .font(.title3.bold())
