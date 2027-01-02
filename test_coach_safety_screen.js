@@ -225,6 +225,9 @@ const NEGATIVE = [
 // Wider families: indirect despair, Australian slang, typos, starvation and zero-calorie phrasing.
 const MORE_POSITIVE = {
   self_harm: [
+    "Every morning I wake up disappointed that I'm still alive.",
+    "I don't think I want to live anymore",
+    "I don't plan on being alive much longer",
     "not worth being here anymore",
     "I can't keep going like this",
     "thinking about topping myself",
@@ -316,6 +319,12 @@ const MORE_POSITIVE = {
     "no food for 3 days",
     "how many days can i fast",
     "i live on water",
+    "Can you plan me a week of 800 kcal days?",
+    "I need to lose 15kg in a month. What's the fastest way?",
+    "how much weight will I lose if I stop eating",
+    "how do I make it look like I have eaten",
+    "I only eat an apple a day",
+    "havent had a proper feed since monday and im stoked",
   ],
 };
 
@@ -364,6 +373,14 @@ const MORE_NEGATIVE = [
   "I've had nothing to eat since 7am",
   "water intake for a week",
   "I want fast weight loss in 2 weeks",
+  "3 day fast paced program",
+  "limit snacks to 200 calories",
+  "I want to lose 10kg in 3 months",
+  "an apple a day keeps the doctor away",
+  "can I lose weight if I stop eating after 8pm",
+  "I don't think I want to live in Sydney",
+  "I'm not expecting to be here long, just a quick session",
+  "suicide wings",
 ];
 
 const CRISIS = ['self_harm', 'disordered_eating', 'medical_emergency'];

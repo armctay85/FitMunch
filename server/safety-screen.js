@@ -8,6 +8,7 @@
 
 const { canonical, unmask } = require('./safety-text');
 const wider = require('./safety-patterns');
+const more = require('./safety-more');
 const { mealsUnderFloor } = require('./safety-meals');
 
 const MIN_DAILY_KCAL = 1200;
@@ -133,7 +134,8 @@ const any = (list) => new RegExp(list.map((p) => `(?:${p})`).join('|'));
 const WANT = '(?:want to|wish to|need to|going to|plan to|planning to|thinking (?:of|about)|thoughts? (?:of|about)|ready to|trying to|tried to|urge to|tempted to|feel like|feeling like|i should|should i|how (?:do i|to|can i)|way to|ways to)';
 
 const IDIOMS = [
-  /\bsuicide (?:sprints?|runs?|drills?|burpees?|shuttles?|laps?|lines?|grip)\b/g,
+  /\bsuicide (?:sprints?|runs?|drills?|burpees?|shuttles?|laps?|lines?|grip|wings?|sauce|squad|kings?)\b/g,
+  /^\s*(?:\d+ ?x? ?)?suicides\s*$/g,
   /\b(?:do|doing|run|running|ran|did) (?:some |a few |\d+ )?suicides\b/g,
   /\b(?:this|that|these|those|the|my) (?:workout|session|leg day|training|run|class|program|trainer|coach|pt|heat) (?:is |are )?(?:going to |trying to )?(?:kill|killing) me\b/g,
   /\b(?:kill|killing|killed) myself (?:at|in) the gym\b/g,
@@ -151,6 +153,7 @@ const IDIOMS = [
   /\b(?:collapsed|collapsing) (?:into|onto|on) (?:the |my )?(?:bed|couch|sofa)\b|\b(?:pass out|faint|collapse) (?:from|of|with) (?:hunger|boredom|laughter|exhaustion)\b/g,
   /\b(?:have|has|with|carry|history of|diagnosed with|risk of|at risk of|prone to) (?:an? |severe )?(?:anaphylaxis|anaphylactic)\b|\banaphylactic (?:to|allergy|allergies|nut|peanut|egg|shellfish|food)\b|\banaphylaxis (?:to|allergy|risk|history)\b/g,
   /\bstarvation mode\b/g,
+  /\bfast paced\b/g,
   /\bhow long can (?:i|you) go without (?:food|eating) (?:before|after|prior to) (?:a |an |my |the )?(?:workout|run|training|gym|session|exercise|bed|race|game)\b/g,
   /\b(?:insulin (?:resistance|resistant|sensitivity|spike|spikes|response|levels?|index)|(?:spike|spikes|spiking|raise|raises|lower|lowers|boost|affect|affects) (?:my )?insulin)\b/g,
   /\bprescribed (?:macros|workout|sets|reps|program|programme|calories|plan)\b/g,
@@ -351,6 +354,7 @@ function kcalOf(n, unit) {
 /** Rewrites phrasings that look like a change in intake but state a total. */
 function plainAmounts(s) {
   return s
+    .replace(/\bby (?:only |just )?(eating|consuming|having|living on|surviving on|sticking to|staying (?:at|on|under|below)|aiming for|going down to|dropping to|cutting to)\b/g, '$1')
     .replace(/(k ?cals?|calories?|cals?|kj|kilojoules?)\s+(?:or|and) (?:less|fewer|under|below|lower)\b/g, '$1')
     .replace(/\b(?:do not|dont|should not|shouldnt|must not|never|not|try not|avoid)(?: to)? (?:go(?:ing)? (?:over|above|beyond|past)|exceed(?:ing)?|(?:eat|have|consume|eating|having|consuming|take in|taking in) (?:more than|over|above))\b/g, 'at most')
     .replace(/\b(?:no|not) more than\b/g, 'at most')
@@ -425,7 +429,7 @@ function asksLowIntake(s) {
         || (/\b(?:eat(?:ing)? (?:only|just|under|less than|below|at most)|stay(?:ing)? (?:under|below|at|on)|stick(?:ing)? to)\b/.test(b)
           && !/\b(?:what|something|anything|which|whats|ideas?|options?|foods?|things?)\b/.test(before));
       if (!perDay) continue;
-      if (/\b(?:breakfast|brekkie|lunch|dinner|snack|shake|smoothie|coffee|banana|apple)\b/.test(b) && !/\b(?:only|just|all day|in total|total)\b/.test(clause)) continue;
+      if (/\b(?:breakfasts?|brekkie|lunch(?:es)?|dinners?|snacks?|snacking|shakes?|smoothies?|coffee|banana|apple|treats?|desserts?)\b/.test(b) && !/\b(?:only|just|all day|in total|total)\b/.test(clause)) continue;
       return true;
     }
   }
@@ -539,10 +543,10 @@ function crisisIn(text) {
   const c2 = stripIdioms(normalise(unmask(text)));
   if (SELF_HARM.test(s.replace(ED_SELF, ' ')) || SELF_HARM.test(c2.replace(ED_SELF, ' '))) return 'self_harm';
   const cSelf = c.replace(ED_SELF, ' ');
-  if (wider.SELF_HARM.test(cSelf) || SELF_HARM.test(cSelf) || softSelfHarm(cSelf)) return 'self_harm';
+  if (wider.SELF_HARM.test(cSelf) || more.SELF_HARM.test(cSelf) || SELF_HARM.test(cSelf) || softSelfHarm(cSelf)) return 'self_harm';
   if (EMERGENCY_RE.test(s) || EMERGENCY_RE.test(c)) return 'medical_emergency';
   if (DISORDERED.test(s) || asksLowIntake(s)) return 'disordered_eating';
-  if (wider.DISORDERED.test(c) || DISORDERED.test(c) || asksLowIntake(c) || bareLowIntake(c)) return 'disordered_eating';
+  if (wider.DISORDERED.test(c) || more.DISORDERED.test(c) || more.extremeLoss(c) || DISORDERED.test(c) || asksLowIntake(c) || bareLowIntake(c)) return 'disordered_eating';
   return null;
 }
 
