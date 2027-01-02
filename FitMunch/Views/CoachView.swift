@@ -159,6 +159,11 @@ struct CoachView: View {
                         showConsent = false
                         Task {
                             await consent.allow(userId: auth.user?.id)
+                            await consent.allow(userId: auth.user?.id)
+                            guard consent.allows(auth.user?.id) else {
+                                showConsent = true
+                                return
+                            }
                             send()
                         }
                     },

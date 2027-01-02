@@ -184,6 +184,14 @@ final class AuthManager: ObservableObject {
             defaults.removeObject(forKey: key)
         }
         defaults.removeObject(forKey: "completedWorkoutDays")
+        defaults.removeObject(forKey: Constants.UserDefaultsKeys.dailyCalorieGoal)
+        defaults.removeObject(forKey: Constants.UserDefaultsKeys.dailyProteinGoal)
+        defaults.removeObject(forKey: Constants.UserDefaultsKeys.dailyCarbGoal)
+        defaults.removeObject(forKey: Constants.UserDefaultsKeys.dailyFatGoal)
+        if let userId = user?.id {
+            SavedWeekStore.clear(userId: userId)
+        }
+        SavedWeekStore.clear(userId: nil)
         NotificationCenter.default.post(name: Notification.Name("fitmunch.wipeLocalAccountData"), object: nil)
     }
 

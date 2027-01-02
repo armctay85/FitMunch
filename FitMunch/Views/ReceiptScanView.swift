@@ -111,6 +111,12 @@ struct ReceiptScanView: View {
                         pendingScan = nil
                         Task {
                             await consent.allow(userId: auth.user?.id)
+                            await consent.allow(userId: auth.user?.id)
+                            guard consent.allows(auth.user?.id) else {
+                                pendingScan = next
+                                showConsent = true
+                                return
+                            }
                             runScan(next)
                         }
                     },

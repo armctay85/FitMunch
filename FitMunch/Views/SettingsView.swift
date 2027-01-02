@@ -30,6 +30,7 @@ struct SettingsView: View {
     @State private var exportCSV: String?
     @State private var exportError: String?
     @State private var privacyExpanded = false
+    @State private var showConsent = false
     @ObservedObject private var premium = PremiumManager.shared
     @ObservedObject private var consent = AIDataConsent.shared
     @Environment(\.modelContext) private var modelContext
@@ -208,7 +209,7 @@ struct SettingsView: View {
                         get: { consent.allows(auth.user?.id) },
                         set: { turnedOn in
                             if turnedOn {
-                                Task { await consent.allow(userId: auth.user?.id) }
+                                showConsent = true
                             } else {
                                 consent.deny(userId: auth.user?.id)
                             }
@@ -224,7 +225,7 @@ struct SettingsView: View {
                         privacyExpanded.toggle()
                     }
                     if privacyExpanded || privacyRequest > 0 {
-                        Text("Coach sends up to 12 recent messages, including replies. The server keeps at most 20. Age, weight, height, goal, and diet come from the account profile. FitMunch may send this through OpenRouter (United States) to a model host with zero data retention, most likely in the United States. Otherwise, or if that fails, it tries xAI, then OpenAI, then Anthropic, all in the United States. A receipt photo may go through OpenRouter to a model host, or to xAI or OpenAI as fallbacks. It is processed most likely in the United States or in other countries outside China. FitMunch asks OpenRouter to skip providers based in China. It never goes to Anthropic. A failed read is not shown as your shop. A meal plan sends the goal as a label, calories, protein, and the number of days.")
+                        Text(consent.disclosure.paragraphs.joined(separator: " "))
                             .font(.footnote)
                             .foregroundStyle(.secondary)
                             .fixedSize(horizontal: false, vertical: true)
@@ -412,6 +413,19 @@ struct SettingsView: View {
             } message: {
                 Text(deleteErrorText)
             }
+            .sheet(isPresented: $showConsent) {
+                AIDataConsentSheet(
+                    onAllow: {
+                        showConsent = false
+                        Task { await consent.allow(userId: auth.user?.id) }
+                    },
+                    onNotNow: {
+                        showConsent = false
+                        consent.deny(userId: auth.user?.id)
+                    }
+                )
+            }
+            .task { await consent.loadDisclosure() }
             .alert("Reset Data", isPresented: $showResetAlert) {
                 Button("Cancel", role: .cancel) { }
                 Button("Reset", role: .destructive) {
@@ -496,9 +510,11 @@ struct SettingsView: View {
 
     private func wipeLocalAccountData() {
         resetLocalLogs()
+        auth.wipeLocalAccountData()
         if let userId = auth.user?.id {
             UserDefaults.standard.removeObject(forKey: "aiDataConsent.\(userId)")
             UserDefaults.standard.removeObject(forKey: "aiDataConsentVersion.\(userId)")
+            SavedWeekStore.clear(userId: userId)
         }
     }
 

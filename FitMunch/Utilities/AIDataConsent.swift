@@ -26,9 +26,13 @@ final class AIDataConsent: ObservableObject {
         return storedVersion(for: userId) < Self.currentVersion
     }
 
-    func allow(userId: String?) async {
-        set("allow", userId: userId, version: Self.currentVersion, sync: false)
-        await syncChoice(allowed: true, userId: userId)
+    @discardableResult
+    func allow(userId: String?) async -> Bool {
+        let saved = await syncChoice(allowed: true, userId: userId)
+        if saved {
+            set("allow", userId: userId, version: Self.currentVersion, sync: false)
+        }
+        return saved
     }
 
     func deny(userId: String?) {
@@ -51,7 +55,8 @@ final class AIDataConsent: ObservableObject {
         if let remote = try? await APIClient.request("/ai/consent-disclosure", authed: false, as: AIConsentDisclosureResponse.self),
            remote.success != false,
            let paragraphs = remote.paragraphs,
-           !paragraphs.isEmpty {
+           !paragraphs.isEmpty,
+           Self.namesProviders(paragraphs) {
             disclosure = AIConsentDisclosure(
                 version: remote.version ?? Self.currentVersion,
                 paragraphs: paragraphs,
@@ -60,14 +65,24 @@ final class AIDataConsent: ObservableObject {
         }
     }
 
-    private func syncChoice(allowed: Bool, userId: String?) async {
-        guard let userId, !userId.isEmpty else { return }
+    private func syncChoice(allowed: Bool, userId: String?) async -> Bool {
+        guard let userId, !userId.isEmpty else { return false }
         let body: [String: Any] = ["allowed": allowed, "version": Self.currentVersion]
-        let first = try? await APIClient.request("/auth/ai-consent", method: "POST", body: body, as: AIConsentSaveResponse.self)
-        if first?.success == true, first?.aiDataConsent == allowed, (first?.aiDataConsentVersion ?? first?.version) == Self.currentVersion {
-            return
-        }
-        _ = try? await APIClient.request("/auth/ai-consent", method: "POST", body: body, as: AIConsentSaveResponse.self)
+        if await postChoice(body: body, allowed: allowed) { return true }
+        guard choice(for: userId) == (allowed ? "allow" : "deny") || choice(for: userId) == nil else { return false }
+        return await postChoice(body: body, allowed: allowed)
+    }
+
+    private func postChoice(body: [String: Any], allowed: Bool) async -> Bool {
+        let saved = try? await APIClient.request("/auth/ai-consent", method: "POST", body: body, as: AIConsentSaveResponse.self)
+        return saved?.success == true
+            && saved?.aiDataConsent == allowed
+            && (saved?.aiDataConsentVersion ?? saved?.version) == Self.currentVersion
+    }
+
+    private static func namesProviders(_ paragraphs: [String]) -> Bool {
+        let text = paragraphs.joined(separator: " ")
+        return ["OpenRouter", "xAI", "OpenAI", "Anthropic"].allSatisfy { text.contains($0) }
     }
 
     private func choice(for userId: String?) -> String? {
@@ -115,7 +130,7 @@ struct AIConsentDisclosure: Equatable {
         version: 2,
         paragraphs: [
             "Coach, Scan, and Plan use this one choice. It is stored on your account.",
-            "Coach sends up to 12 recent messages, including the coach's replies. The server keeps at most 20. Age, weight, height, goal, diet, and allergies are added from your account profile. They are not typed into the chat. FitMunch may send this through OpenRouter (United States) to a model host with zero data retention, most likely in the United States. Otherwise, or if that fails, it tries xAI, then OpenAI, then Anthropic, all in the United States.",
+            "Coach sends up to 12 recent messages, including the coach's replies. The server keeps at most 20. Age, sex, weight, height, goal, activity, diet, allergies, daily targets, logged meals, training, and the saved meal plan are added from your account. They are not typed into the chat. FitMunch may send this through OpenRouter (United States) to a model host with zero data retention, most likely in the United States. Otherwise, or if that fails, it tries xAI, then OpenAI, then Anthropic, all in the United States.",
             "Receipt photos: FitMunch may send a receipt photo through OpenRouter to a model host, or to xAI or OpenAI as fallbacks. It is processed most likely in the United States or in other countries outside China. FitMunch asks OpenRouter to skip providers based in China. It never goes to Anthropic.",
             "A meal plan sends the goal as a label, calories, protein, the number of days, dietary requirements, and allergies. It uses that same provider order.",
             "Not now leaves Coach, Scan, Plan, insights, and the weekly review off. The rest of FitMunch keeps working. You can change this later in Me, Privacy.",

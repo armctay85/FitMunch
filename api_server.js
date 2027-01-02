@@ -1078,8 +1078,12 @@ router.delete('/auth/account', authMiddleware, async (req, res) => {
         }
       }
     } catch (e) {
-      console.warn('[delete-account] stripe cancel failed:', e.message);
-      return res.status(503).json({ success: false, error: 'Could not cancel the website subscription. Your account was not deleted. Try again.' });
+      if (e && e.code === 'resource_missing') {
+        console.warn('[delete-account] stripe customer already gone');
+      } else {
+        console.warn('[delete-account] stripe cancel failed:', e.message);
+        return res.status(503).json({ success: false, error: 'Could not cancel the website subscription. Your account was not deleted. Try again.' });
+      }
     }
 
     // users row deletion CASCADEs to profiles, logs, plans, favourites, etc.
